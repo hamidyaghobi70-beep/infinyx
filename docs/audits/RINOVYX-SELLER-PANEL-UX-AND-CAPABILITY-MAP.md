@@ -6,11 +6,15 @@ Status: implementation in progress; this document is not a release approval.
 
 The seller panel is the seller's day-to-day workspace. It should make the next useful action obvious without asking the seller to understand the platform's internal architecture. Navigation is grouped by work rather than by technical subsystem:
 
-1. Overview
-2. Store management
-3. Business growth
-4. Finance
-5. Account and access
+1. **میزکار:** خلاصه وضعیت، آمار فروشگاه، نرخ تبدیل و کارهای مهم.
+2. **ویترین و محصولات:** ساخت/ویرایش ویترین، لینک عمومی فروشگاه و کاتالوگ.
+3. **مشتری‌ها و پیگیری:** سرنخ‌ها، مشتریان و یادآوری‌های داخلی.
+4. **سفارش‌ها:** ثبت، تأیید، آماده‌سازی، ارسال، تحویل و پرونده‌های خریدار.
+5. **رشد و بازاریابی:** رینا، پیش‌نویس محتوا، کشف فرصت و لینک‌های رشد.
+6. **مالی و سهم رینوویکس:** سهم ۷٪، شرایط مالی و تنظیم روش دریافت مستقیم ۹۳٪.
+7. **حساب و تنظیمات:** مشخصات حساب و اعضای فروشگاه.
+
+Only one room is visible at a time. Each room is a focused workspace; its related workflows stay together rather than appearing as one long, simultaneously expanded page. The navigation is deliberately seven clear destinations, with no duplicate submenu entries.
 
 The Smart Marketing Agent remains a native seller capability and is owned by the separate marketing-agent workstream. This panel consumes its authenticated API; it does not fork or duplicate its business logic.
 
@@ -74,7 +78,7 @@ The following are intentionally not represented as working features in this pane
 
 Automated acceptance covers:
 - Dashboard and asset serving.
-- RTL navigation grouping, active-route state, and mobile menu behavior.
+- Seven-room navigation, one-visible-room isolation, direct-link-to-room resolution, active-route state, keyboard behavior and mobile menu behavior.
 - Profile settings, CSRF/session recovery, read-only roles, member identity redaction, and the safe read-only team state.
 - Existing seller onboarding, product/customer/follow-up/order lifecycle, marketing preview, commission submission, and platform-finance separation.
 

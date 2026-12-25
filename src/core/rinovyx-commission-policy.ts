@@ -7,6 +7,13 @@
  */
 export const MAX_RINOVYX_COMMISSION_RATE_BPS = 10_000;
 
+/** Founder-approved invariant V1 rate for every current and future category. */
+export const RINOVYX_V1_COMMISSION_RATE_BPS = 700;
+
+export function calculateRinovyxV1CommissionMinorUnits(commissionBasisMinorUnits: bigint): bigint {
+  return calculateRinovyxCommissionMinorUnits(commissionBasisMinorUnits, RINOVYX_V1_COMMISSION_RATE_BPS);
+}
+
 /**
  * Calculate commission in the order currency's integer minor units.
  * The caller must supply the already-verified commission basis.

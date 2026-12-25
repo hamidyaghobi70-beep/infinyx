@@ -8,7 +8,7 @@ Status: design gate only. This document does not enable checkout, apply a migrat
 - Migration 109 stores storefront buyer contact in the encrypted private-contact table; it does not place buyer PII in seller-visible CRM fields.
 - The deposit quote and order-intent paths now enforce the unified 700-basis-point rate and calculate 7% once on the complete merchandise subtotal. Per-line amounts are cumulative allocations whose sum equals the order-level deposit.
 - Migration 080 revoked the historical public buyer receipt-confirmation and order-status functions. Migration 108 establishes the append-only deposit ledger and intentionally denies direct application INSERT.
-- Platform-share recognition is database-blocked until delivery and buyer receipt confirmation; it is also blocked while a cancellation, return or complaint case is open/responded. Recognition serializes against buyer case creation using the order row lock.
+- Platform-share recognition is database-blocked until explicit buyer satisfaction or the server-enforced two-hour no-response expiry after a valid seller delivery notice; a timely objection or pre-settlement hold blocks recognition. Silence is not proof of receipt and does not waive later statutory remedies. A post-settlement complaint/return is a separate remedy; seller responsibility for the goods and seller-direct 93% remains with the seller. Recognition serializes against buyer case creation using the order row lock.
 - No authenticated buyer-to-order ownership binding, buyer receipt append function, independent bank verification path or real refund executor is currently available. Payment remains fail-closed.
 
 ## Historical architecture for the earlier mediated buyer-to-seller checkout (superseded)

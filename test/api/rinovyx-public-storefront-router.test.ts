@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { Script } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Pool } from "pg";
 import { createRinovyxPublicStorefrontRouter } from "../../src/api/rinovyx-public-storefront-router.js";
 import { createApiApp } from "../../src/api/app.js";
 import { encryptSellerReceivingDetails } from "../../src/security/rinovyx-seller-bank-details-encryption.js";
+import { encryptBuyerContactField } from "../../src/security/rinovyx-buyer-contact-encryption.js";
 
 describe("RINOVYX public storefront host routing", () => {
   beforeEach(() => {
@@ -26,6 +28,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
+      businessCity: "تهران",
       currencyCode: "IRR",
       currencyMinorUnitExponent: 0,
       products: [{
@@ -49,6 +52,22 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(200);
     expect(response.text.match(/https:\/\/staging\.rinovyx\.example\/marketplace/gu)).toHaveLength(3);
+    expect(response.text).toContain('class="marketplace-invite"');
+    expect(response.text).toContain('id="store-reviews"');
+    expect(response.text).toContain('id="buyer-review-panel"');
+    expect(response.text).toContain('id="buyer-review-form"');
+    expect(response.text).toContain("buyer-review-report:");
+    expect(response.text).toContain("/api/public/storefront/orders/reviews/");
+    expect(response.text).toContain("setReviewReportToken");
+    expect(response.text).toContain('result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"');
+    expect(response.text).toContain("Re-read authoritative token-scoped eligibility, including any open case/refund.");
+    expect(response.text).toContain("loadPublicOrderStatus();");
+    expect(response.text).toContain("result.data.reviewEligible===true");
+    expect(response.text).toContain("buyerReviewPanel.hidden=!reviewEligible");
+    expect(response.text).toContain("window.setReviewReportToken(reviewEligible?requestedToken:null)");
+    expect(response.text).toContain("buyerReviewForm.reset()");
+    expect(response.text).toContain("شاید چیزی که دنبالش بودی، توی یه فروشگاه دیگه منتظرته!");
+    expect(response.text).toContain('aria-label="کشف فروشگاه‌ها و محصولات در بازارچه RINOVYX"');
     expect(response.text).not.toContain("https://rinovyx.ir/marketplace");
   });
 
@@ -120,6 +139,7 @@ describe("RINOVYX public storefront host routing", () => {
       slug: "atelier",
       name: "Atelier",
       businessDescription: "Handmade products",
+      businessCity: "تهران",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
@@ -142,6 +162,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("<title>Handmade item | Atelier</title>");
+    expect(response.text).toContain("شهر فروشگاه: تهران");
     expect(response.text).toContain('class="store-topbar"');
     expect(response.text).toContain('src="/assets/rinovyx-official-logo.webp"');
     expect(response.text).toContain('id="store-product-search"');
@@ -166,7 +187,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(missing.text).toContain("در حال حاضر منتشر نشده");
   });
 
-  it("renders products with refundable buyer-deposit and direct seller-settlement disclosure", async () => {
+  it("renders products with immediate RINOVYX deposit revenue and direct seller settlement", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -198,18 +219,32 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('class="marketplace-art"');
     expect(response.text).toContain('href="https://rinovyx.ir/marketplace"');
     expect(response.text).toContain("هر ویترین، یه کشف تازه");
-    expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
+    // Do not emit a broken <img> URL while private object storage is unavailable.
+    expect(response.text).not.toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
+    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).not.toContain("بیعانه");
+    expect(response.text).toContain("هزینه ارسال جدا از مبلغ کالا و کارمزد است");
+    expect(response.text).toContain("مبلغ و روش ارسال و سایر شرایط تجاری فقط با توافق مستقیم فروشنده و خریدار مشخص می‌شود");
+    expect(response.text).toContain("هزینه ارسال و مالیات جداگانه‌اند");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
+    expect(response.text).not.toContain('id="deadline-extension-panel"');
+    expect(response.text).not.toContain('id="deadline-extension-accept-action"');
+    const inlineScripts = [...response.text.matchAll(/<script>([\s\S]*?)<\/script>/gu)];
+    expect(inlineScripts.length).toBeGreaterThan(0);
+    for (const script of inlineScripts) expect(() => new Script(script[1] ?? "")).not.toThrow();
+    expect(response.text).not.toContain('/api/public/storefront/orders/deadline-extension/accept');
     const checkoutStart = response.text.indexOf('id="checkout-section"');
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
     const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
     expect(deliveryPanelStart).toBeGreaterThan(checkoutEnd);
-    expect(response.text).toContain("پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
+    expect(response.text).toContain("پس از ثبت معتبر اعلام تحویل، خریدار دو ساعت فرصت دارد دریافت را تأیید کند یا اعتراض ثبت کند");
+    expect(response.text).toContain("تحویل بسته به شرکت پستی به‌تنهایی به معنی دریافت کالا توسط خریدار نیست");
+    expect(response.text).not.toContain("API پاسخ و کارگر پایان مهلت");
     expect(response.text).not.toContain("رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
     expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).not.toContain("هزینه ارسال با خریدار است");
@@ -222,12 +257,19 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
     expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
     expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
-    expect(response.text).toContain('auto_confirmed:"مهلت پاسخ پایان یافته است و بیعانه طبق قاعده دوساعته بابت کمیسیون رینوویکس منظور شده است؛ این ثبت خودکار به معنی رضایت یا اثبات دریافت کالا نیست. اگر اعتراضی داری، آن را ثبت کن."');
+    expect(response.text).toContain('auto_confirmed:"مهلت دو ساعته پاسخ به اعلام تحویل پایان یافته است؛ این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست. کارمزد پس از تأیید دستی دریافت، درآمد رینوویکس شده است. اگر اعتراضی داری، آن را ثبت کن."');
     expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('id="delivery-token-recovery"');
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
     expect(response.text).toContain('id="delivery-token-load-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
+    expect(response.text).toContain('id="buyer-deposit-section"');
+    expect(response.text).toContain('id="buyer-deposit-instructions-action"');
+    expect(response.text).toContain('id="buyer-deposit-transfer-reference"');
+    expect(response.text).toContain('/api/public/storefront/orders/platform-deposit-instructions');
+    expect(response.text).toContain('/api/public/storefront/orders/deposit-payment-declaration');
+    expect(response.text).toContain('verificationMode!=="manual_admin_review"');
+    expect(response.text).toContain("تا نمایش اطلاعات معتبر، هیچ وجهی واریز نکن");
     expect(response.text).toContain('var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);');
     expect(response.text).not.toContain('localStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).not.toContain('sessionStorage.setItem("deliveryConfirmationToken"');
@@ -235,20 +277,27 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
-    expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
-    expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
-    expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
-    expect(response.text).toContain("ثبت اعلام تحویل فروشنده، مهلت دوساعته، API پاسخ خریدار، پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
+    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
+    expect(response.text).toContain("پس از ثبت معتبر اعلام تحویل، خریدار دو ساعت فرصت دارد دریافت را تأیید کند یا اعتراض ثبت کند.");
+    expect(response.text).toContain("پایان این مهلت به‌تنهایی اثبات تحویل یا اسقاط حقوق قانونی خریدار نیست.");
+    expect(response.text).toContain("استرداد احتمالی کارمزد فقط در صورت احراز مبنای معتبر و از مسیر برگشت حسابداری مجاز انجام می‌شود.");
 
-    expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
-    expect(response.text).toContain("این رویداد رضایت خریدار یا اثبات دریافت کالا نیست");
+    expect(response.text).toContain("کل کارمزد درآمد رینوویکس محسوب می‌شود؛ این مبلغ وجه امانی یا طلب فروشنده نیست.");
+    expect(response.text).not.toContain("کمیسیون فروشنده");
+    expect(response.text).not.toContain("کارمزد قابل‌استرداد");
+    expect(response.text).toContain("این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست.");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
-    expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
-    expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
+    expect(response.text).not.toContain("اگر فروشنده تا پایان مهلت ۷۲ ساعته کالا رو به دستت نرسونه، تخلفش ثبت می‌شه");
+    expect(response.text).toContain("اطلاعات تماس و نشانی دقیق فقط در چارچوب سفارش و برای طرفین همان سفارش نمایش داده می‌شود.");
+    expect(response.text).not.toContain("تمدید مهلت فقط پس از ثبت سفارش و با توافق ثبت‌شده هر دو طرف امکان‌پذیر است");
+    expect(response.text).toContain("تا پیش از تأیید کارمزد شماره تماس و نشانی دقیق طرفین مخفی می‌ماند");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
+    expect(response.text).toContain("این کارمزد پس از تأیید دستی دریافت، درآمد رینوویکس محسوب می‌شود");
+    expect(response.text).toContain("دوستدار شما، RINOVYX");
+    expect(response.text).toContain('class="purchase-row"');
+    expect(response.text).toContain('class="deposit-note"');
     expect(response.text).toContain("تنظیمات حریم خصوصی");
     expect(response.text).toContain("موافقت با تحلیل بازدید");
     expect(response.text).toContain("عدم موافقت");
@@ -259,23 +308,27 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
     expect(response.text).toContain("اطلاعات تماس و نشانی من فقط برای هماهنگی همین سفارش استفاده شود");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
     expect(response.text).toContain("/api/public/storefront/attribution-proof");
-    expect(response.text).toContain('id="checkout-section" hidden');
-    expect(response.text).toContain('id="order-attribution-required"');
-    expect(response.text).toContain("از فروشنده بخواه لینک مخصوص شبکه‌های اجتماعی خودش رو برات بفرسته.");
-    expect(response.text).toContain("checkout.hidden=!proof");
-    expect(response.text).toContain("required.hidden=!!proof");
+    expect(response.text).toContain('id="checkout-section"');
+    expect(response.text).toContain('id="order-attribution-note"');
+    expect(response.text).toContain("اطلاعات معرفی در صورت معتبر بودن لینک ثبت می‌شود");
+    expect(response.text).toContain("بدون لینک هم می‌تونی سفارشت رو ثبت کنی.");
+    expect(response.text).not.toContain("checkout.hidden=!proof");
+    expect(response.text).not.toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
+    expect(response.text).toContain("await attributionProofPromise");
+    expect(response.text).toContain('credentials:"same-origin"');
+    expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
+    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
+    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
 
 
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
+    expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
 
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
@@ -316,6 +369,7 @@ describe("RINOVYX public storefront host routing", () => {
     const storefront = {
       slug: "atelier",
       name: "Atelier",
+      businessCity: "تهران",
       publicBusinessEmail: "hello@example.com",
       publicBusinessPhone: "+989121234567",
       websiteUrl: "https://atelier.example.com",
@@ -334,7 +388,7 @@ describe("RINOVYX public storefront host routing", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ storefront: {
-      slug: "atelier", name: "Atelier", currencyCode: "IRR", currencyMinorUnitExponent: 0,
+      slug: "atelier", name: "Atelier", businessCity: "تهران", currencyCode: "IRR", currencyMinorUnitExponent: 0,
       products: [{ productId: "product-1", name: "Handmade item", priceMinorUnits: "1200000" }]
     } });
     expect(response.body.storefront).not.toHaveProperty("publicBusinessEmail");
@@ -376,6 +430,7 @@ describe("RINOVYX public storefront host routing", () => {
     const response = await request(app)
       .post("/api/public/storefront/attribution-proof")
       .set("Host", "atelier.rinovyx.ir")
+      .set("X-Forwarded-Proto", "https")
       .send({ referralCode: "ABCDEF0123456789" });
 
     expect(response.status).toBe(201);
@@ -383,11 +438,58 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_issue_storefront_attribution_proof_with_continuity");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toBe("ABCDEF0123456789");
     expect(query.mock.calls[0]?.[1]?.[2]).toMatch(/^[a-f0-9]{64}$/u);
     expect(query.mock.calls[0]?.[1]?.[2]).not.toBe(response.body.proof);
+    const setCookie = response.headers["set-cookie"]?.[0] ?? "";
+    const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(setCookie);
+    expect(visitorMatch?.[1]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(JSON.stringify(response.body)).not.toContain(visitorMatch![1]!);
+    const nonCookieHeaders = Object.fromEntries(
+      Object.entries(response.headers).filter(([name]) => name.toLowerCase() !== "set-cookie")
+    );
+    expect(JSON.stringify(nonCookieHeaders)).not.toContain(visitorMatch![1]!);
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("Secure");
+    expect(setCookie).toContain("Path=/api/public/storefront");
+    expect(setCookie).not.toContain("Domain=");
+    expect(setCookie).toContain("SameSite=Lax");
+    expect(setCookie).toContain("Max-Age=2592000");
+    expect(query.mock.calls[0]?.[1]?.[3]).toBe(
+      createHash("sha256").update(visitorMatch![1]!, "utf8").digest("hex")
+    );
+  });
+
+  it("reuses and refreshes the same opaque host-only visitor cookie on repeat referral visits", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ issued: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const first = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ referralCode: "ABCDEF0123456789" });
+    const firstCookie = first.headers["set-cookie"]?.[0] ?? "";
+    const visitorMatch = /^rvx_attribution_visitor=([A-Za-z0-9_-]{43});/u.exec(firstCookie);
+    expect(visitorMatch?.[1]).toBeTruthy();
+
+    const second = await request(app)
+      .post("/api/public/storefront/attribution-proof")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorMatch![1])
+      .send({ referralCode: "ABCDEF0123456789" });
+
+    expect(second.status).toBe(201);
+    expect(second.headers["set-cookie"]?.[0]).toContain("rvx_attribution_visitor=" + visitorMatch![1]);
+    expect(query).toHaveBeenCalledTimes(2);
+    const expectedDigest = createHash("sha256").update(visitorMatch![1]!, "utf8").digest("hex");
+    expect(query.mock.calls[0]?.[1]?.[3]).toBe(expectedDigest);
+    expect(query.mock.calls[1]?.[1]?.[3]).toBe(expectedDigest);
+    expect(second.body.proof).not.toBe(first.body.proof);
   });
 
   it("does not issue attribution proofs for invalid referrals or unknown stores", async () => {
@@ -419,10 +521,12 @@ describe("RINOVYX public storefront host routing", () => {
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
+    const visitorKey = "B".repeat(43);
 
     const response = await request(app)
       .post("/api/public/storefront/orders")
       .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
       .send({
         name: "Buyer",
         phone: "+44123456789",
@@ -468,7 +572,7 @@ describe("RINOVYX public storefront host routing", () => {
       createHash("sha256").update(response.body.deliveryConfirmationToken, "utf8").digest()
     );
     expect(query.mock.calls[1]?.[1]).not.toContain(response.body.deliveryConfirmationToken);
-    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_encrypted_deposit_order_intent");
+    expect(query.mock.calls[0]?.[0]).toContain("rinovyx_submit_storefront_order_intent_with_attribution");
     expect(query.mock.calls[0]?.[1]?.[0]).toBe("atelier");
     expect(query.mock.calls[0]?.[1]?.[1]).toMatch(/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/u);
     expect(query.mock.calls[0]?.[1]?.[1]).not.toBe("Buyer");
@@ -483,6 +587,43 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query.mock.calls[0]?.[1]?.[12]).toBe(
       createHash("sha256").update(attributionProof, "utf8").digest("hex")
     );
+    expect(query.mock.calls[0]?.[1]?.[13]).toBe(
+      createHash("sha256").update(visitorKey, "utf8").digest("hex")
+    );
+  });
+
+  it("never logs the raw visitor cookie when an order-intent database result is malformed", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const visitorKey = "L".repeat(43);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { visitorKey } }]
+    });
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        address: "Sample address",
+        postalCode: "1234567890",
+        email: "buyer@example.com",
+        notes: "Please contact me",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-log-redaction-0001",
+        termsVersion: "storefront-deposit-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_intent_unavailable" });
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain(visitorKey);
   });
 
   it("returns a server-calculated deposit quote without creating an order", async () => {
@@ -536,6 +677,26 @@ describe("RINOVYX public storefront host routing", () => {
       "atelier",
       JSON.stringify([{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }])
     ]);
+  });
+
+  it("blocks deposit quotes until the seller accepts the currently published contract and rate policy", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const databaseError = Object.assign(
+      new Error("Store has not accepted the currently published V1 deposit seller terms"),
+      { code: "23514" }
+    );
+    const query = vi.fn().mockRejectedValue(databaseError);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/deposit-quote")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "seller_deposit_terms_not_accepted" });
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it("rejects duplicate product UUIDs regardless of hexadecimal case before querying the database", async () => {
@@ -608,9 +769,32 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("rejects direct order requests without a seller-social referral proof before encryption or database access", async () => {
+  it("records valid order intents with unknown provenance when attribution proof is missing or malformed", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
-    const query = vi.fn();
+    const orderOutcome = {
+      orderId: "00000000-0000-4000-8000-000000000099",
+      replayed: false,
+      productTotalMinorUnits: 1000000,
+      depositMinorUnits: 70000,
+      sellerRemainingMinorUnits: 930000,
+      currencyCode: "IRR",
+      currencyMinorUnitExponent: 0,
+      ratePolicyVersion: "rinovyx-flat-7-percent-eight-categories-v1",
+      depositLines: [{
+        productId: "00000000-0000-4000-8000-000000000002",
+        productName: "Product",
+        quantity: 1,
+        lineTotalMinorUnits: 1000000,
+        rateBps: 700,
+        depositMinorUnits: 70000,
+        sellerRemainingMinorUnits: 930000
+      }]
+    };
+    const query = vi.fn().mockImplementation((sql: string) =>
+      Promise.resolve(String(sql).includes("rinovyx_issue_buyer_delivery_confirmation")
+        ? { rows: [{ issued: true }] }
+        : { rows: [{ result: orderOutcome }] })
+    );
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
@@ -619,21 +803,92 @@ describe("RINOVYX public storefront host routing", () => {
       phone: "+44123456789",
       address: "خیابان نمونه، پلاک ۱۲",
       items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
-      idempotencyKey: "order-intent-key-000010",
       termsVersion: "storefront-deposit-v1",
       termsAccepted: true,
       shareContactWithSeller: true
     };
-    const [missing, malformed] = await Promise.all([
-      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir").send(common),
-      request(app).post("/api/public/storefront/orders").set("Host", "atelier.rinovyx.ir")
-        .send({ ...common, attributionProof: "not-a-proof" })
-    ]);
-    expect(missing.status).toBe(403);
-    expect(malformed.status).toBe(403);
-    expect(missing.body).toEqual({ error: "seller_social_referral_required" });
-    expect(malformed.body).toEqual({ error: "seller_social_referral_required" });
-    expect(query).not.toHaveBeenCalled();
+
+    const missing = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ ...common, idempotencyKey: "order-intent-key-000010" });
+    const malformed = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({ ...common, idempotencyKey: "order-intent-key-000011", attributionProof: "not-a-proof" });
+    const expiredOrReplayed = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .send({
+        ...common,
+        idempotencyKey: "order-intent-key-000012",
+        attributionProof: "A".repeat(43)
+      });
+    const visitorKey = "C".repeat(43);
+    const continuity = await request(app).post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
+      .send({ ...common, idempotencyKey: "order-intent-key-000013" });
+
+    expect(missing.status).toBe(201);
+    expect(malformed.status).toBe(201);
+    expect(expiredOrReplayed.status).toBe(201);
+    expect(continuity.status).toBe(201);
+    expect(missing.body.orderId).toBe(orderOutcome.orderId);
+    expect(malformed.body.orderId).toBe(orderOutcome.orderId);
+    expect(expiredOrReplayed.body.orderId).toBe(orderOutcome.orderId);
+    expect(query).toHaveBeenCalledTimes(8);
+    expect(query.mock.calls[0]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[2]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[4]?.[1]?.[12]).toBe(
+      createHash("sha256").update("A".repeat(43), "utf8").digest("hex")
+    );
+    expect(query.mock.calls[0]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[2]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[4]?.[1]?.[13]).toBe("");
+    expect(query.mock.calls[6]?.[1]?.[12]).toBe("");
+    expect(query.mock.calls[6]?.[1]?.[13]).toBe(
+      createHash("sha256").update(visitorKey, "utf8").digest("hex")
+    );
+    expect(query.mock.calls[1]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[3]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[5]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+    expect(query.mock.calls[7]?.[0]).toContain("rinovyx_issue_buyer_delivery_confirmation");
+  });
+
+
+  it("does not log a raw visitor cookie when the order database result is malformed", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const visitorKey = "D".repeat(43);
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ result: { orderId: "invalid-order-result", rawVisitorKey: visitorKey } }],
+      rowCount: 1
+    });
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders")
+      .set("Host", "atelier.rinovyx.ir")
+      .set("Cookie", "rvx_attribution_visitor=" + visitorKey)
+      .send({
+        name: "Buyer",
+        phone: "+44123456789",
+        address: "خیابان نمونه، پلاک ۱۲",
+        items: [{ productId: "00000000-0000-4000-8000-000000000002", quantity: 1 }],
+        idempotencyKey: "order-intent-key-000014",
+        termsVersion: "storefront-deposit-v1",
+        termsAccepted: true,
+        shareContactWithSeller: true
+      });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "order_intent_unavailable" });
+    expect(query).toHaveBeenCalledOnce();
+    expect(query.mock.calls[0]?.[1]?.[13]).toBe(
+      createHash("sha256").update(visitorKey, "utf8").digest("hex")
+    );
+    expect(query.mock.calls[0]?.[1]).not.toContain(visitorKey);
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain(visitorKey);
+    expect(JSON.stringify(response.body)).not.toContain(visitorKey);
   });
 
   it("rejects an empty order intent before database access", async () => {
@@ -893,6 +1148,134 @@ describe("RINOVYX public storefront host routing", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
+  it("strips retired seller delivery deadlines and extensions from the buyer order status", async () => {
+    const token = "c".repeat(64);
+    const order = {
+      orderId: "00000000-0000-4000-8000-000000000050",
+      status: "confirmed",
+      fulfillmentStatus: "not_started",
+      sellerDeliveryDueAt: "2026-12-25T08:00:00.000Z",
+      deadlineExtension: { status: "pending", requestId: "00000000-0000-4000-8000-000000000051" },
+      items: []
+    };
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ order_status: order }] })
+      .mockResolvedValueOnce({ rows: [{ eligible: true }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/current-status")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      order: { orderId: order.orderId, status: order.status, fulfillmentStatus: order.fulfillmentStatus, items: [] },
+      reviewEligible: true
+    });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
+  it("returns the verified-deposit timestamp without the retired seller delivery deadline", async () => {
+    const token = "f".repeat(64);
+    const order = {
+      orderId: "00000000-0000-4000-8000-000000000055",
+      status: "draft",
+      depositVerifiedAt: "2026-12-22T10:00:00.000Z",
+      sellerDeliveryDueAt: "2026-12-25T10:00:00.000Z"
+    };
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ order_status: order }] })
+      .mockResolvedValueOnce({ rows: [{ eligible: false }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/current-status")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.body).toEqual({
+      order: { orderId: order.orderId, status: order.status, depositVerifiedAt: order.depositVerifiedAt },
+      reviewEligible: false
+    });
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      "SELECT public.rinovyx_get_public_order_status($1::bytea) AS order_status",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      "SELECT public.rinovyx_get_public_order_review_eligibility($1::bytea) AS eligible",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
+  it("discloses seller phone, email and encrypted delivery address only through a verified order token", async () => {
+    const token = "d".repeat(64);
+    const addressCiphertext = encryptBuyerContactField("تهران، خیابان نمونه، پلاک ۱۲", "sellerDeliveryAddress");
+    const query = vi.fn().mockResolvedValue({
+      rows: [{
+        contact: {
+          city: "تهران",
+          phone: "+989121234567",
+          email: "seller@example.test",
+          websiteUrl: "https://seller.example.test",
+          deliveryAddressCiphertext: addressCiphertext
+        }
+      }]
+    });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/seller-contact")
+      .send({ token });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["referrer-policy"]).toBe("no-referrer");
+    expect(response.body).toEqual({
+      contact: {
+        city: "تهران",
+        phone: "+989121234567",
+        email: "seller@example.test",
+        websiteUrl: "https://seller.example.test",
+        deliveryAddress: "تهران، خیابان نمونه، پلاک ۱۲"
+      }
+    });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.rinovyx_get_buyer_seller_contact($1::bytea) AS contact",
+      [createHash("sha256").update(token, "utf8").digest()]
+    );
+  });
+
+  it("withholds seller contact when the order token has no verified deposit", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ contact: null }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/seller-contact")
+      .send({ token: "e".repeat(64) });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: "seller_contact_not_available_until_deposit_verified" });
+  });
+
   it("rejects malformed buyer order status tokens without querying the database", async () => {
     const query = vi.fn();
     const app = createApiApp({
@@ -929,8 +1312,10 @@ describe("RINOVYX public storefront host routing", () => {
       "buyer-deposit-declaration",
       "buyer-payment-instructions",
       "deposit-quote",
+      "marketplace-catalogue",
       "order-intent",
       "order-status",
+      "platform-deposit-instructions",
       "product-image",
       "receipt-confirmation",
       "receipt-evidence"
@@ -957,6 +1342,21 @@ describe("RINOVYX public storefront host routing", () => {
       [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001"]
     );
     expect(JSON.stringify(query.mock.calls)).not.toContain(token);
+  });
+
+  it("retires buyer deadline-extension acceptance without database access", async () => {
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+    const response = await request(app)
+      .post("/api/public/storefront/orders/deadline-extension/accept")
+      .send({ token: "b".repeat(64), requestId: "00000000-0000-4000-8000-000000000050", idempotencyKey: "buyer-extension-key-0001" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "delivery_deadline_management_retired" });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {
@@ -1132,6 +1532,31 @@ describe("RINOVYX public storefront host routing", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it("rejects public product image metadata above the 10 MiB per-file ceiling before storage access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      object_key: "product-images/oversized-private-object",
+      content_type: "image/png",
+      byte_size: 10 * 1024 * 1024 + 1,
+      sha256: Buffer.alloc(32, 7)
+    }] });
+    const storage = { createDownloadUrl: vi.fn() };
+    const fetcher = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "public_product_image_unavailable" });
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("does not expose a product image when its storefront or product is not publicly eligible", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockResolvedValue({ rows: [] });
@@ -1224,6 +1649,25 @@ describe("RINOVYX public storefront host routing", () => {
       "SELECT public.rinovyx_get_public_marketplace_catalogue($1, $2, $3, $4) AS catalogue",
       ["شمع", "handicrafts_art", 12, 0]
     );
+  });
+
+  it("rate limits public cross-store catalogue reads before database access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{ catalogue: { items: [], total: 0, limit: 24, offset: 0, categories: [] } }] });
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const responses = await Promise.all(Array.from({ length: 61 }, () =>
+      request(app).get("/api/public/marketplace/catalogue").set("Host", "rinovyx.ir")
+    ));
+
+    expect(responses.filter(response => response.status === 200)).toHaveLength(60);
+    expect(responses.filter(response => response.status === 429)).toHaveLength(1);
+    expect(responses.find(response => response.status === 429)?.body).toEqual({
+      error: "marketplace_catalogue_rate_limited"
+    });
+    expect(query).toHaveBeenCalledTimes(60);
   });
 
   it("does not expose the cross-store catalogue on an untrusted host", async () => {

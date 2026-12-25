@@ -732,13 +732,12 @@ exports.up = pgm => pgm.sql(`
   -- Cross-tenant recovery is reserved for a separately credentialed worker.
   DO $role$
   BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
-      EXECUTE 'CREATE ROLE rinovyx_financial_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE';
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
+      RAISE EXCEPTION 'RINOVYX financial worker role already exists; refusing to adopt unknown privileges';
     END IF;
+    EXECUTE 'CREATE ROLE rinovyx_financial_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION';
   END;
   $role$;
-  ALTER ROLE rinovyx_financial_worker
-    NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
   GRANT USAGE ON SCHEMA public TO rinovyx_financial_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
     TO rinovyx_financial_worker;

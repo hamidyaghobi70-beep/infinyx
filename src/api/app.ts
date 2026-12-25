@@ -37,6 +37,10 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   // Render terminates TLS and forwards one trusted proxy hop. This keeps
   // express-rate-limit client IP detection valid without trusting arbitrary chains.
   application.set("trust proxy", 1);
+  application.use((req, res, next) => {
+    if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
+    next();
+  });
   // Apply the request budget before parsing bodies so rejected traffic does not
   // consume JSON parsing work first. Keep the parser's explicit size ceiling.
   application.use(rateLimit({
@@ -58,6 +62,14 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   const sessionLifetimeSeconds = 8 * 60 * 60;
   const loginPage = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ورود امن | RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080b13;color:#f5f7fb;font-family:Tahoma,Arial,sans-serif;padding:20px}.panel{width:min(100%,420px);padding:30px;border:1px solid #26334b;border-radius:22px;background:#101827;box-shadow:0 24px 80px #0008}h1{font-size:25px;margin:0 0 8px}.sub{color:#a9b4c8;line-height:1.8;margin:0 0 24px}label{display:block;margin:14px 0 7px;color:#cbd5e1}input{width:100%;padding:14px;border-radius:11px;border:1px solid #34445e;background:#080f1d;color:white;font-size:16px}button{width:100%;padding:14px;margin-top:20px;border:0;border-radius:11px;background:#168cff;color:white;font-weight:bold;font-size:16px;cursor:pointer}.mark{color:#ff8124;font-weight:bold;letter-spacing:2px}.hint{font-size:12px;color:#8391a8;margin-top:18px}</style><main class="panel"><div class="mark">RINOVYX</div><h1>ورود به پنل آزمایشی</h1><p class="sub">این محیط خصوصی است. برای ورود، اطلاعات دسترسی را وارد کنید.</p><form method="post" action="/auth/login" autocomplete="on"><label for="username">نام کاربری</label><input id="username" name="username" value="rinovyx-demo" autocomplete="username" required><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">ورود امن</button></form><p class="hint">نشست ورود پس از ۸ ساعت منقضی می‌شود.</p></main></html>`;
   const financeLoginPage = `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ورود مسئول امور مالی | RINOVYX</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080b13;color:#f5f7fb;font-family:Tahoma,Arial,sans-serif;padding:20px}.panel{width:min(100%,420px);padding:30px;border:1px solid #26334b;border-radius:22px;background:#101827;box-shadow:0 24px 80px #0008}h1{font-size:25px;margin:0 0 8px}.sub{color:#a9b4c8;line-height:1.8;margin:0 0 24px}label{display:block;margin:14px 0 7px;color:#cbd5e1}input{width:100%;padding:14px;border-radius:11px;border:1px solid #34445e;background:#080f1d;color:white;font-size:16px}button{width:100%;padding:14px;margin-top:20px;border:0;border-radius:11px;background:#168cff;color:white;font-weight:bold;font-size:16px;cursor:pointer}.mark{color:#ff8124;font-weight:bold;letter-spacing:2px}.hint{font-size:12px;color:#8391a8;margin-top:18px}</style><main class="panel"><div class="mark">RINOVYX</div><h1>ورود مسئول مستقل امور مالی</h1><p class="sub">این بخش فقط برای مسئول امور مالی است. دسترسی فروشگاه در این صفحه پذیرفته نمی‌شود.</p><form method="post" action="/auth/finance/login" autocomplete="on"><label for="username">شناسه مسئول مالی</label><input id="username" name="username" value="rinovyx-finance" autocomplete="username" required><label for="password">رمز عبور مستقل</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">ورود به امور مالی</button></form><p class="hint">نشست مستقل پس از ۸ ساعت منقضی می‌شود.</p></main></html>`;
+  const setLoginPageSecurityHeaders = (res: express.Response): void => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  };
+
   const signSession = (expiresAt: number, subject = "rinovyx-demo"): string => {
     const payload = Buffer.from(JSON.stringify({ sub: subject, exp: expiresAt })).toString("base64url");
     const signature = createHmac("sha256", sessionSecret ?? "").update(payload).digest("base64url");
@@ -112,7 +124,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     application.use(["/demo", "/demo.webmanifest", "/demo-icon.svg", "/demo-apple-touch-icon.png", "/demo-sw.js"], demoSession);
   }
   application.get("/login", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setLoginPageSecurityHeaders(res);
     if (!expectedPassword || !sessionSecret || sessionSecret.length < 32) {
       res.status(503).send("Private demo access is not configured");
       return;
@@ -120,7 +132,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.type("html").send(loginPage);
   });
   application.get("/finance/login", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setLoginPageSecurityHeaders(res);
     if (!expectedFinancePassword || !sessionSecret || sessionSecret.length < 32) {
       res.status(503).send("Independent finance access is not configured");
       return;
@@ -128,7 +140,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.type("html").send(financeLoginPage);
   });
   application.post("/auth/finance/login", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setLoginPageSecurityHeaders(res);
     const origin = req.get("origin");
     const expectedOrigin = `${req.protocol}://${req.get("host")}`;
     if (!origin || origin !== expectedOrigin) { res.status(403).send("Invalid request origin"); return; }
@@ -158,7 +170,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.redirect(303, "/finance/login");
   });
   application.post("/auth/login", loginRateLimit, express.urlencoded({ extended: false, limit: "4kb" }), (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setLoginPageSecurityHeaders(res);
     const origin = req.get("origin");
     const expectedOrigin = `${req.protocol}://${req.get("host")}`;
     if (!origin || origin !== expectedOrigin) { res.status(403).send("Invalid request origin"); return; }
@@ -284,20 +296,40 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/order-support.html", { root: process.cwd() });
   });
 
-  application.get("/companion", (_req, res) => {
+  application.get("/buyer/wallet", (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
-    res.sendFile("public/companion.html", { root: process.cwd() });
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+    res.sendFile("public/buyer-wallet.html", { root: process.cwd() });
   });
 
-  application.get("/companion.js", (_req, res) => {
+  application.get("/buyer/saved-items", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+    res.sendFile("public/buyer-saved-items.html", { root: process.cwd() });
+  });
+
+  application.get("/buyer-saved-items.js", (_req, res) => {
     res.type("application/javascript");
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
-    res.sendFile("public/companion.js", { root: process.cwd() });
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/buyer-saved-items.js", { root: process.cwd() });
+  });
+
+  application.get("/buyer-wallet.js", (_req, res) => {
+    res.type("application/javascript");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.sendFile("public/buyer-wallet.js", { root: process.cwd() });
   });
 
   application.get("/demo", (_req, res) => {

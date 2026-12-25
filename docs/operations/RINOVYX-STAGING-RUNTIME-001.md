@@ -1,3 +1,20 @@
+> **SUPERSEDED OPERATIONAL SNAPSHOT — 2026-12-25**
+>
+> This document records an earlier Private Staging proposal. For the current RINOVYX V1 Free Staging design, use `docs/operations/RINOVYX-FREE-HOSTING-PROFILE-20261225.md` and the current evidence in PR #365. Do not follow older statements below that say the Neon branch has no migrations or that the current target is a private Render service with a persistent disk.
+>
+> **Current verified state (read-only checks):**
+> - Neon project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`, PostgreSQL 17.12. A fresh read-only ledger query on 2026-12-25 returned **195 unique entries**; latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context`.
+> - A direct connection as `rinovyx_runtime` succeeded. It is a separate LOGIN from database-owner/migration identity `rinovyx_app`. Read-only role inspection confirms `rinovyx_runtime` is non-superuser, non-BYPASSRLS, non-CREATEROLE, non-CREATEDB and non-replication; it inherits only the NOLOGIN `infinyx_app` application privilege group. The `rinovyx_app` role is the Neon database owner and inherits `neon_superuser` privileges, so it must never be used by the application runtime. Render's `DATABASE_URL` must use the dedicated `rinovyx_runtime` credential.
+> - Neon private bucket `rinovyx-private-assets` exists and is empty. Provider-backed object PUT/HEAD/GET/DELETE, isolated cleanup-worker credentials, and durable physical cleanup remain unverified; product-image upload remains fail-closed.
+> - Current public schema inventory: 147 tables, 120 with RLS enabled and forced. A read-only catalog inventory found 194 SECURITY DEFINER functions, 100 executable by `rinovyx_runtime`; all 194 pin `search_path`, and none grants EXECUTE to PUBLIC. Function-by-function authorization/tenant-scope review remains a pilot gate. The executor/worker roles inspected are NOLOGIN and have no SUPERUSER, CREATEDB, CREATEROLE or replication attributes; selected executor roles use BYPASSRLS behind their SECURITY DEFINER boundaries. Migrations 198 and 199 have since been applied on the dedicated Neon staging branch. A fresh read-only check confirms that `rinovyx_runtime`, `infinyx_app` and PUBLIC all lack EXECUTE on the deferred two-hour cross-tenant delivery-deadline worker; migration 199 also binds seller-referral attribution to authenticated user and tenant context. Migration 200 is a newer code-branch cleanup and remains unapplied.
+> - Render workspace contains only the existing `rinovyx-preview` static site. Blueprint `exs-dcn1oncs728c73ctc810` has a reviewed Free web-service plan for Frankfurt, with root and wildcard domains, but has zero provisioned resources. The plan requires 11 manual environment values and generates 5 secrets. No approval, service creation, deployment, or billing change has occurred.
+> - The Render Free web service has no persistent disk and may sleep when idle. The delivery-deadline worker remains disabled. OIDC/MFA provider claims and callback values are not yet established.
+> - The registrar nameserver update and Cloudflare activation have not been independently verified by this document. Do not infer DNS readiness from a Cloudflare zone export alone.
+>
+> **Release boundary:** this status does not authorize Blueprint approval, service provisioning, deployment, merge, production migration, paid upgrades, real-money transactions, or enabling automated delivery deadlines. Keep all of those gated by the existing explicit approval rules.
+>
+> This banner supersedes conflicting historical operational statements below; the older proposal is retained only as an audit trail.
+
 # RINOVYX Private Staging Runtime — R0.1
 
 - ID: RINOVYX-STAGING-RUNTIME-001
@@ -64,6 +81,18 @@ Migration 038 establishes the external-identity session-revocation boundary:
 
 No migration is run by this code change. The database migration remains a separately authorized staging operation.
 
+## 4A. PostgreSQL identity separation
+
+The PostgreSQL identities have separate purposes and must not be interchanged:
+
+- `rinovyx_app` is the current Neon LOGIN migration credential used only by the manually guarded Neon migration workflow through `RINOVYX_STAGING_DATABASE_URL`. It has Neon-admin-level privileges (including membership in `neon_superuser`) and is not safe as the application runtime identity.
+- `infinyx_app` is the NOLOGIN, non-privileged application privilege-group role. The guarded Neon migration workflow now provisions it only if absent and verifies its attributes before applying migrations. The disposable PostgreSQL 17 rehearsal uses the same group-role profile.
+- The application runtime must connect through a separate LOGIN role (proposed name `rinovyx_runtime`) that is a member of `infinyx_app` and has no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS attributes. This runtime login and its separate secret are not yet provisioned.
+- `rinovyx_migrator` is the isolated login role used by disposable CI rehearsal. It is not currently present on Neon staging and is not the identity used by the current guarded Neon workflow.
+- Never use `RINOVYX_STAGING_DATABASE_URL` or the privileged `rinovyx_app` credential as the Render service's runtime `DATABASE_URL`.
+
+The latest read-only audit found no applied migrations on the current Neon V1 staging branch and found only the privileged `rinovyx_app` role among the expected identities. The Neon migration workflow remains manually gated and has not been run. Provisioning a separate runtime login and storing its credential is a separate staging operation and must be completed before runtime acceptance.
+
 ## 5. Acceptance tests
 
 - STG-01: incomplete staging configuration fails before listener startup.
@@ -96,3 +125,36 @@ No production configuration change, no automatic migration, no external payment 
 - [ ] Validate deadline-worker and financial-worker startup, isolation, restart and duplicate-run behavior.
 - [ ] Review backup/restore and incident response procedures.
 - [ ] Obtain separate Founder authorization before provisioning/deployment.
+
+ 
+## وضعیت اصلاح‌شده محیط — 2026-12-25
+
+این بخش بر تمام یادداشت‌های قدیمی‌تر این سند که می‌گویند Neon staging خالی است یا migration اجرا نشده، مقدم است.
+
+- Neon staging branch فعلی: `rinovyx-v1-staging-20261225` / `br-winter-queen-bglz74wu`، PostgreSQL 17، دیتابیس `rinovyx_test`.
+- اجرای واقعی زنجیره migration روی همین Neon branch با GitHub Actions run `51714955686` موفق شده است؛ 183 migration یکتا در `public.pgmigrations` ثبت شده و اجرای مجدد بدون تغییر ledger تأیید شده است.
+- بررسی مستقیم read-only پس از اجرا: 146 جدول عمومی؛ 119 جدول با RLS و FORCE RLS؛ 27 جدول فاقد RLS که نقش runtime گروهی `infinyx_app` هیچ مجوز مستقیم CRUD روی آن‌ها ندارد.
+- `infinyx_app` یک گروه‌نقش NOLOGIN و بدون SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS است. `rinovyx_app` credential ورود مهاجرت و دارای اختیارات گسترده Neon است؛ فقط برای workflow مهاجرت و هرگز برای runtime مجاز است.
+- هنوز login جداگانه `rinovyx_runtime` و secret مستقل runtime provision نشده‌اند؛ بنابراین برنامه backend هنوز نباید به این دیتابیس وصل شود.
+- Neon Object Storage فعال و bucket `rinovyx-private-assets` خصوصی است، اما bucket خالی است و آزمون provider-backed PUT/HEAD/GET/DELETE و cleanup هنوز انجام نشده.
+- Render اکنون یک سرویس `rinovyx-preview` از نوع static site دارد؛ آخرین deploy آن live و build/deploy موفق بوده است. این سرویس backend یا worker نیست. Blueprint خصوصی backend همچنان provision نشده و نیازمند بررسی هزینه/صورتحساب و مجوز جداگانه است.
+- روی PR #365 و SHA `a3a83c83ac107bf5147f0d8d4101acfcf4fef327`، Neon migration، PostgreSQL 17 migration rehearsal، push CI، Browser E2E، Core Engine v1 و Authenticated Principal Security موفق‌اند. CI مربوط به pull_request نیز پس از بررسی نهایی موفق شد.
+- این وضعیت به معنی production readiness نیست. Merge، production migration، real-money operations و provisioning هزینه‌دار همچنان جداگانه ممنوع/نیازمند مجوز صریح‌اند.
+
+
+
+## Verified SECURITY DEFINER and runtime ACL audit — 2026-12-25
+
+This snapshot supersedes older statements in this runbook that the dedicated runtime login is not provisioned. The following observations were obtained directly from the current Neon staging branch using read-only catalog queries:
+
+- Project: `still-star-62000138`; branch: `br-winter-queen-bglz74wu`; database: `rinovyx_test`; PostgreSQL 17.
+- `rinovyx_runtime` exists and can log in. It is not SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, or BYPASSRLS.
+- 194 public-schema functions are SECURITY DEFINER. All 194 have an explicit pinned `search_path`; none grants EXECUTE to PUBLIC.
+- `rinovyx_runtime` can EXECUTE 100 of those functions. This count is an inventory, not a finding that all 100 are unsafe: several are narrow SECURITY DEFINER boundaries owned by dedicated executor roles and perform actor, tenant-context, token, or worker-identity checks. The runtime login is not a member of the dedicated platform finance, deposit-verifier, refund, wallet, review, product-image-cleanup, or Rina worker roles checked in this audit.
+- The seller-referral registration function is called by the tenant-registration route and validates the referred owner’s active tenant membership; do not revoke it as an unused function.
+- **Current correction:** migrations 198 and 199 are now applied on the dedicated Neon staging branch. A direct read-only privilege query confirmed `rinovyx_runtime`, `infinyx_app` and PUBLIC all have `EXECUTE=false` for `rinovyx_auto_confirm_expired_delivery_windows(integer)`. The applied seller-referral function also binds both owner and tenant to `app.user_id` and `app.tenant_id`. Migration 200 is a newer code-branch cleanup and remains unapplied.
+- Historical note: when the earlier audit below was written, migration 198 was pending. That statement is superseded by the current read-only evidence in the banner above; no migration was applied by this documentation update.
+- Code validation on commit `51aaecfc50eb447918b5c420e893f31fafd7a4f2` completed successfully for push CI, Browser E2E, PostgreSQL 17 migration rehearsal, PR CI, Core Engine v1, and authenticated-principal security tests. The current feature branch is two commits ahead of that code-validation commit; the comparison shows only this runbook file changed, so the code validation applies to the unchanged code, not to an untested code delta.
+- No database privilege was changed by this audit. No merge, deployment, or paid resource was created.
+
+The migration-198 acceptance condition is now satisfied on staging: the ledger and all three effective EXECUTE checks were verified read-only. Migration 200 remains a code-branch migration and is not applied.

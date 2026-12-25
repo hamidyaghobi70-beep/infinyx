@@ -20,8 +20,9 @@ const unavailablePool = {
   query: async () => { throw new Error("Database is intentionally unavailable in this boundary test."); }
 };
 
-function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی") {
+function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", allowedTenantId = tenantId, productDescription = "توضیحات معتبر و کافی برای معرفی محصول آزمایشی", reviewableLeadId?: string, failCrmInsert = false) {
   const statements: string[] = [];
+  let reviewableLeadPending = Boolean(reviewableLeadId);
   const agenticOperations = new Map<string, {
     reservationId: string; operationId: string; fingerprint: string; state: string;
     result?: unknown; usageQuantity?: string; usageUnit?: string;
@@ -93,6 +94,15 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
             version: "1"
           }] : [],
           rowCount: matchesTenant ? 1 : 0
+        };
+      }
+      if (sql.includes("FROM public.rinovyx_rina_prospect_preferences")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences")) {
+        return {
+          rows: [{ enabled: values?.[2] === true, discovery_modes: values?.[3] ?? ["related_pages", "buyer_intent"] }],
+          rowCount: 1
         };
       }
       if (sql.includes("FROM products p JOIN tenants t")) {
@@ -168,6 +178,26 @@ function createMarketingPool(role: "owner" | "manager" | "viewer" = "manager", a
           rowCount: 2
         };
       }
+      if (sql.includes("UPDATE public.rinovyx_rina_leads")) {
+        if (!reviewableLeadId || values?.[4] !== reviewableLeadId || !reviewableLeadPending) {
+          return { rows: [], rowCount: 0 };
+        }
+        reviewableLeadPending = false;
+        return {
+          rows: [{
+            lead_id: reviewableLeadId,
+            source: "web",
+            public_url: "https://example.test/public/buying-request",
+            intent: "looking_to_buy",
+            category_match: "exact",
+            reasons: ["نشانه قصد خرید: looking_to_buy", "تطابق دسته محصول"]
+          }],
+          rowCount: 1
+        };
+      }
+      if (sql.includes("INSERT INTO public.customers") && failCrmInsert) {
+        throw new Error("Simulated CRM persistence failure.");
+      }
       if (sql.includes("INSERT INTO security_audit_events")) {
         return {
           rows: [{ event_id: "00000000-0000-4000-8000-000000000040" }],
@@ -219,13 +249,170 @@ async function createApp(pool: unknown, conversationCapability?: RinovyxRinaConv
 }
 
 describe("RINOVYX marketing agent API boundary", () => {
-  it("keeps deferred lead-discovery and lead-review routes out of the V1 API", async () => {
-    const app = await createApp(unavailablePool);
+  it("defaults prospect discovery consent to disabled and keeps preferences tenant-scoped", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).get("/marketing/agent/prospect-preferences").query({ tenantId });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      enabled: false,
+      discoveryModes: ["related_pages", "buyer_intent"]
+    });
+    const query = statements.find(sql => sql.includes("FROM public.rinovyx_rina_prospect_preferences")) ?? "";
+    expect(query).toContain("tenant_id = $1 AND user_id = $2::uuid");
+  });
+
+  it("saves explicit seller opt-in with both discovery modes and audit", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const response = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId })
+      .send({ enabled: true, discoveryModes: ["related_pages", "buyer_intent"] });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      saved: true,
+      enabled: true,
+      discoveryModes: ["related_pages", "buyer_intent"]
+    });
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO security_audit_events"))).toBe(true);
+  });
+
+  it("persists either discovery track independently", async () => {
+    for (const mode of ["related_pages", "buyer_intent"] as const) {
+      const { pool, statements } = createMarketingPool("manager");
+      const app = await createApp(pool);
+      const response = await request(app).put("/marketing/agent/prospect-preferences")
+        .query({ tenantId }).send({ enabled: true, discoveryModes: [mode] });
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ saved: true, enabled: true, discoveryModes: [mode] });
+      const insert = statements.find(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences")) ?? "";
+      expect(insert).toContain("discovery_modes");
+    }
+  });
+
+  it("rejects malformed, duplicate or unknown prospect preference fields", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const duplicate = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: ["buyer_intent", "buyer_intent"] });
+    const empty = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: [] });
+    const unknown = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true, discoveryModes: ["related_pages"], sendMessages: true });
+    expect(duplicate.status).toBe(400);
+    expect(empty.status).toBe(400);
+    expect(unknown.status).toBe(400);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(false);
+  });
+
+  it("denies prospect discovery opt-in changes to viewers", async () => {
+    const { pool, statements } = createMarketingPool("viewer");
+    const app = await createApp(pool);
+    const response = await request(app).put("/marketing/agent/prospect-preferences")
+      .query({ tenantId }).send({ enabled: true });
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_prospect_preferences"))).toBe(false);
+  });
+
+  it("exposes the tenant-scoped seller lead queue and rejects unknown review records", async () => {
+    const { pool, statements } = createMarketingPool("manager");
+    const app = await createApp(pool);
     const list = await request(app).get("/marketing/agent/leads").query({ tenantId });
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual({ leads: [], count: 0 });
+    expect(statements.some(sql => sql.includes("FROM public.rinovyx_rina_leads"))).toBe(true);
+
     const review = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
       .query({ tenantId }).send({ decision: "approved" });
-    expect(list.status).toBe(404);
     expect(review.status).toBe(404);
+  });
+
+  it("creates a CRM lead only after the seller explicitly approves a discovered prospect", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000099";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ reviewed: true });
+    expect(response.body.crmCustomerId).toMatch(/^[0-9a-f-]{36}$/u);
+    const reviewUpdate = statements.find(sql => sql.includes("UPDATE public.rinovyx_rina_leads")) ?? "";
+    const crmInsert = statements.find(sql => sql.includes("INSERT INTO public.customers")) ?? "";
+    const eventInsert = statements.find(sql => sql.includes("INSERT INTO public.rinovyx_rina_lead_events")) ?? "";
+    expect(reviewUpdate).toContain("review_state = 'pending'");
+    expect(crmInsert).toContain("record_type, name, email, phone, source, notes");
+    expect(eventInsert).toContain("event_type");
+    expect(statements.indexOf("BEGIN")).toBeLessThan(statements.indexOf(reviewUpdate));
+    expect(statements.indexOf(reviewUpdate)).toBeLessThan(statements.indexOf(crmInsert));
+    expect(statements.indexOf(crmInsert)).toBeLessThan(statements.indexOf(eventInsert));
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("rejects a prospect without creating a CRM customer", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000098";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "rejected" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ reviewed: true, crmCustomerId: null });
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.rinovyx_rina_lead_events"))).toBe(true);
+    expect(statements.at(-1)).toBe("COMMIT");
+  });
+
+  it("does not allow a second review to create another CRM customer", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000097";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const first = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+    const second = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(404);
+    expect(statements.filter(sql => sql.includes("INSERT INTO public.customers"))).toHaveLength(1);
+  });
+
+  it("denies CRM approval to a viewer before updating the seller lead", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000096";
+    const { pool, statements } = createMarketingPool("viewer", tenantId, undefined, leadId);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(404);
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(false);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(false);
+  });
+
+  it("rolls back the review transaction when CRM persistence fails", async () => {
+    const leadId = "00000000-0000-4000-8000-000000000095";
+    const { pool, statements } = createMarketingPool("manager", tenantId, undefined, leadId, true);
+    const app = await createApp(pool);
+    const response = await request(app).post("/marketing/agent/leads/" + leadId + "/review")
+      .query({ tenantId }).send({ decision: "approved" });
+
+    expect(response.status).toBe(503);
+    expect(statements.some(sql => sql.includes("UPDATE public.rinovyx_rina_leads"))).toBe(true);
+    expect(statements.some(sql => sql.includes("INSERT INTO public.customers"))).toBe(true);
+    expect(statements.at(-1)).toBe("ROLLBACK");
+    expect(statements).not.toContain("COMMIT");
+  });
+
+  it("validates seller lead queue limits and review payloads", async () => {
+    const { pool } = createMarketingPool("manager");
+    const app = await createApp(pool);
+    const invalidLimit = await request(app).get("/marketing/agent/leads").query({ tenantId, limit: "999" });
+    const invalidReview = await request(app).post("/marketing/agent/leads/" + randomUUID() + "/review")
+      .query({ tenantId }).send({ decision: "send_message" });
+    expect(invalidLimit.status).toBe(400);
+    expect(invalidReview.status).toBe(400);
   });
 
   it("exposes a bounded, tenant-scoped catalog search tool for Rina", async () => {
@@ -337,7 +524,7 @@ describe("RINOVYX marketing agent API boundary", () => {
     expect(response.body).toEqual({ error: "rina_conversation_unavailable" });
   });
 
-  it("allows a viewer to use the read-only seller assistant but denies the marketing assistant", async () => {
+  it("rejects the deferred seller assistant role in V1", async () => {
     const seenPermissions: string[][] = [];
     const conversationCapability = {
       turn: async (input: {
@@ -345,10 +532,7 @@ describe("RINOVYX marketing agent API boundary", () => {
         dependencies: { authorize: (principal: never) => Promise<boolean> };
       }) => {
         seenPermissions.push([...input.principal.permissions]);
-        const allowed = await input.dependencies.authorize(input.principal as never);
-        return allowed
-          ? { status: "completed", reply: "راهنمای افزودن محصول" }
-          : { status: "forbidden", code: "FORBIDDEN" };
+        return { status: "completed", reply: "must not be reached" };
       }
     } as unknown as RinovyxRinaConversationCapabilityPort;
     const { pool } = createMarketingPool("viewer");
@@ -356,26 +540,15 @@ describe("RINOVYX marketing agent API boundary", () => {
 
     const seller = await request(app).post("/marketing/agent/conversation")
       .query({ tenantId })
-      .set("Idempotency-Key", "seller-read-" + randomUUID())
+      .set("Idempotency-Key", "seller-deferred-" + randomUUID())
       .send({
         conversationId: randomUUID(),
         message: "چطور محصول اضافه کنم؟",
         assistantRole: "seller"
       });
-    expect(seller.status).toBe(200);
-    expect(seller.body).toMatchObject({ status: "completed" });
-    expect(seenPermissions).toEqual([["marketing.read"]]);
-
-    const marketing = await request(app).post("/marketing/agent/conversation")
-      .query({ tenantId })
-      .set("Idempotency-Key", "marketing-write-" + randomUUID())
-      .send({
-        conversationId: randomUUID(),
-        message: "برای محصولم متن تبلیغاتی بساز",
-        assistantRole: "marketing"
-      });
-    expect(marketing.status).toBe(404);
-    expect(marketing.body).toEqual({ error: "tenant_not_found" });
+    expect(seller.status).toBe(400);
+    expect(seller.body).toEqual({ error: "invalid_rina_conversation_fields" });
+    expect(seenPermissions).toEqual([]);
   });
 
   it("rejects unauthenticated product-copy requests", async () => {

@@ -159,9 +159,24 @@ export function createRinovyxFulfillmentRouter(
       else if (result.status === "seller_acceptance_required") response.status(409).json({ error: "seller_acceptance_required" });
       else if (result.status === "buyer_credential_unavailable") response.status(409).json({ error: "buyer_delivery_credential_unavailable" });
       else if (result.status === "unauthorized") response.status(403).json({ error: "delivery_notice_not_authorized" });
-      else if (result.status === "notice_already_recorded") response.status(409).json({ error: "delivery_notice_already_recorded" });
+      else if (result.status === "notice_already_recorded") response.status(409).json({
+        error: "delivery_notice_already_recorded",
+        ...(typeof result.noticeAt === "string" ? { noticeAt: result.noticeAt } : {}),
+        ...(typeof result.deadlineAt === "string" ? { deadlineAt: result.deadlineAt } : {})
+      });
       else response.status(503).json({ error: "delivery_notice_unavailable" });
     }).catch(error => fail(response, error));
+  });
+
+
+  // Delivery timing is agreed directly between seller and buyer; the platform no longer
+  // exposes a fixed-deadline or extension workflow.
+  router.post("/store/orders/:orderId/delivery-deadline-extension", (request: Request, response: Response): void => {
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    response.status(410).json({ error: "platform_delivery_deadline_management_retired" });
   });
 
   return router;

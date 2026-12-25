@@ -45,7 +45,7 @@ describe("RINOVYX commission API boundary", () => {
     unauthenticated.use(express.json());
     unauthenticated.use(createRinovyxCommissionRouter(unavailablePool as never));
     const denied = await request(unauthenticated).post("/commission/policy/accept")
-      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
+      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-universal-categories-v5" });
     expect(denied.status).toBe(401);
   });
 

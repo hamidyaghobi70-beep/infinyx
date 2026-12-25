@@ -113,15 +113,28 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
                  count(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_orders,
                  count(*) FILTER (WHERE status = 'fulfilled')::int AS fulfilled_orders,
                  count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders
-               FROM orders WHERE tenant_id = $1`,
+               FROM orders
+              WHERE orders.tenant_id = $1
+                AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
+                  SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
+                   WHERE verified.tenant_id = orders.tenant_id
+                     AND verified.order_id = orders.order_id
+                     AND verified.event_type = 'deposit_verified'
+                ))`,
               [tenantId]
             ),
             tx.query<CurrencyTotal>(
               `SELECT currency_code, currency_minor_unit_exponent,
                       count(*)::int AS order_count,
                       sum(total_minor_units::numeric)::text AS total_minor_units
-                 FROM orders
-                WHERE tenant_id = $1 AND status IN ('confirmed', 'fulfilled')
+                 FROM orders orders
+                WHERE orders.tenant_id = $1 AND orders.status IN ('confirmed', 'fulfilled')
+                  AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
+                    SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
+                     WHERE verified.tenant_id = orders.tenant_id
+                       AND verified.order_id = orders.order_id
+                       AND verified.event_type = 'deposit_verified'
+                  ))
                 GROUP BY currency_code, currency_minor_unit_exponent
                 ORDER BY currency_code`,
               [tenantId]
@@ -137,8 +150,15 @@ export function createRinovyxDashboardRouter(pool: Pool): Router {
             tx.query<RecentOrder>(
               `SELECT order_id::text AS order_id, status, currency_code, currency_minor_unit_exponent,
                       total_minor_units::text AS total_minor_units, created_at
-                 FROM orders WHERE tenant_id = $1
-                ORDER BY created_at DESC, order_id DESC LIMIT 8`,
+                 FROM orders orders
+                WHERE orders.tenant_id = $1
+                  AND (orders.order_origin IS DISTINCT FROM 'storefront' OR EXISTS (
+                    SELECT 1 FROM public.rinovyx_deposit_ledger_events verified
+                     WHERE verified.tenant_id = orders.tenant_id
+                       AND verified.order_id = orders.order_id
+                       AND verified.event_type = 'deposit_verified'
+                  ))
+                ORDER BY orders.created_at DESC, orders.order_id DESC LIMIT 8`,
               [tenantId]
             ),
             tx.query<DueFollowUp>(

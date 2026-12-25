@@ -54,9 +54,9 @@ export function createRinovyxBusinessReadinessModules(
       functions: [
         "public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)",
         "public.rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)",
-        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)",
-        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean)",
-        "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)"
+        "public.rinovyx_quote_public_storefront_deposit(text,jsonb)",
+        "public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)",
+        "public.rinovyx_submit_storefront_order_intent_with_attribution(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text,text)"
       ]
     },
     {
@@ -64,11 +64,13 @@ export function createRinovyxBusinessReadinessModules(
       version: "1.0.0",
       dependencies: ["rinovyx-order-fulfillment"],
       tables: [
-        "rinovyx_store_commission_rate_rules",
-        "rinovyx_commission_assessments",
-        "rinovyx_financial_ledger",
-        "rinovyx_commission_disputes",
-        "rinovyx_commission_adjustments"
+        "rinovyx_financial_accounts",
+        "rinovyx_financial_journal_batches",
+        "rinovyx_financial_journal_lines",
+        "rinovyx_financial_outbox",
+        "rinovyx_deposit_declaration_reviews",
+        "rinovyx_refund_beneficiary_confirmations",
+        "rinovyx_refund_bank_evidence_reviews"
       ]
     },
     {

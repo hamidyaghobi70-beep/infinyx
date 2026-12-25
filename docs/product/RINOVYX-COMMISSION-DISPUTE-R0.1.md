@@ -1,5 +1,8 @@
 # RINOVYX Commission Dispute Workflow R0.1
 
+> **SUPERSEDED — historical reference only (2026-12-23).** This document describes the retired seller-paid commission / receivable / statement / settlement / suspension / dispute / adjustment model. It is not an active V1 product or implementation contract. The controlling model is the buyer-paid 7% platform deposit, recognized as RINOVYX revenue only after actual receipt is verified and `deposit_verified` is committed; the seller independently receives the remaining 93% directly from the buyer. Current finance operations are buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. Do not revive the seller-remittance model from this historical document. See `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`.
+
+
 > **HISTORICAL / SUPERSEDED FOR CURRENT V1 (2026-12-20).** This workflow attaches disputes to a legacy seller commission assessment. Current V1 objections/disputes attach to the buyer order and refundable deposit. A valid seller delivery notice starts a 2-hour buyer confirmation/objection window; a timely objection holds deposit release and commission settlement until authorized resolution. Unsuccessful orders require a full deposit refund and no commission is recognized. Do not use this old assessment-linked workflow as the current buyer dispute state machine. See the current-model contract and Issue #338.
 
 

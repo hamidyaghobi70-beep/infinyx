@@ -40,7 +40,7 @@ function fingerprint(signal: RinovyxRinaLeadSignal): string {
   return createHash("sha256").update(signal.source + ":" + canonical, "utf8").digest("hex");
 }
 
-/** Durable seller review queue. Approval records review only; it never sends a message or publishes content. */
+/** Durable seller review queue. Explicit approval atomically creates a CRM lead; neither review action sends a message or publishes content. */
 export function createPostgresRinovyxRinaLeadQueue(input: {
   readonly pool: PostgresPoolLike;
   readonly principal: AuthenticatedPrincipal;
@@ -52,7 +52,7 @@ export function createPostgresRinovyxRinaLeadQueue(input: {
     throw new TypeError("Authenticated PostgreSQL Rina lead queue dependencies are required.");
   }
   const pool = createTenantSqlPool(input.pool);
-  const authorize = <Result>(tenantId: string, permission: "marketing.read" | "marketing.manage",
+  const authorize = <Result>(tenantId: string, permission: "marketing.read" | "marketing.manage" | "customer.create",
     execute: (transaction: TenantTransaction) => Promise<Result>) =>
     runAuthorizedTenantOperation({
       pool, principal: input.principal, tenantId, resourceTenantId: tenantId, permission,
@@ -142,32 +142,62 @@ export function createPostgresRinovyxRinaLeadQueue(input: {
       });
     },
 
-    async review(scope: { readonly tenantId: string; readonly subjectId: string; readonly leadId: string }, decision: RinovyxRinaLeadReviewDecision): Promise<boolean> {
+    async review(scope: { readonly tenantId: string; readonly subjectId: string; readonly leadId: string }, decision: RinovyxRinaLeadReviewDecision): Promise<{ readonly crmCustomerId: string | null } | null> {
       assertScope(scope.tenantId, scope.subjectId, input.principal);
       if (!UUID.test(scope.leadId) || (decision !== "approved" && decision !== "rejected")) {
         throw new TypeError("Rina lead review decision is invalid.");
       }
-      return authorize(scope.tenantId, "marketing.manage", async transaction => {
-        const nextState = decision;
-        const rows = await transaction.query<{ lead_id: string }>(
+      // Approval is the seller's explicit consent to create a CRM lead. It uses
+      // the narrow customer.create permission and commits CRM + review evidence atomically.
+      const permission = decision === "approved" ? "customer.create" : "marketing.manage";
+      return authorize(scope.tenantId, permission, async transaction => {
+        const rows = await transaction.query<{
+          lead_id: string; source: RinovyxRinaLeadSignal["source"]; public_url: string;
+          intent: RinovyxRinaLeadSignal["intent"]; category_match: RinovyxRinaLeadSignal["categoryMatch"];
+          reasons: string[];
+        }>(
           `UPDATE public.rinovyx_rina_leads
               SET review_state = $4, reviewed_at = clock_timestamp(), reviewed_by = $3::uuid,
                   updated_at = clock_timestamp()
             WHERE tenant_id = $1 AND user_id = $2::uuid AND lead_id = $5::uuid
               AND review_state = 'pending' AND expires_at > clock_timestamp()
-            RETURNING lead_id::text`,
-          [scope.tenantId, input.principal.userId, input.principal.userId, nextState, scope.leadId]
+            RETURNING lead_id::text, source, public_url, intent, category_match, reasons`,
+          [scope.tenantId, input.principal.userId, input.principal.userId, decision, scope.leadId]
         );
-        if (rows.length !== 1) return false;
+        const lead = rows[0];
+        if (!lead) return null;
+
+        let crmCustomerId: string | null = null;
+        if (decision === "approved") {
+          crmCustomerId = randomUUID();
+          const crmSource = lead.source === "instagram" ? "instagram"
+            : lead.source === "seller_referral" ? "referral"
+            : lead.source === "web" ? "website" : "other";
+          const note = [
+            "فرصت کشف‌شده توسط شکارچی هوشمند رینا.",
+            "منبع عمومی: " + lead.public_url,
+            "نشانه قصد: " + lead.intent,
+            "تطابق دسته: " + lead.category_match,
+            "شواهد: " + lead.reasons.join(" | ")
+          ].join("\n").slice(0, 1000);
+          await transaction.query(
+            `INSERT INTO public.customers
+               (customer_id, tenant_id, record_type, name, email, phone, source, notes)
+             VALUES ($1::uuid, $2, 'lead', $3, NULL, NULL, $4, $5)`,
+            [crmCustomerId, scope.tenantId, "سرنخ رینا · " + lead.lead_id.slice(0, 8), crmSource, note]
+          );
+        }
+
         await transaction.query(
           `INSERT INTO public.rinovyx_rina_lead_events
              (event_id, tenant_id, user_id, lead_id, actor_user_id, event_type,
               previous_state, next_state, metadata)
-           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $3::uuid, $5, 'pending', $6, '{}'::jsonb)`,
+           VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $3::uuid, $5, 'pending', $6, $7::jsonb)`,
           [randomUUID(), scope.tenantId, input.principal.userId, scope.leadId,
-            decision === "approved" ? "review_approved" : "review_rejected", nextState]
+            decision === "approved" ? "review_approved" : "review_rejected", decision,
+            JSON.stringify(crmCustomerId ? { crmCustomerId } : {})]
         );
-        return true;
+        return { crmCustomerId };
       });
     }
   });

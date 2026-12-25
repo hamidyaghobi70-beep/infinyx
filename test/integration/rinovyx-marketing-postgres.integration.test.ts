@@ -476,15 +476,94 @@ postgresDescribe("RINOVYX marketing workflow on disposable PostgreSQL", () => {
     });
   });
 
-  it("keeps deferred Rina prospect review routes unavailable in V1", async () => {
-    const listed = await request(app).get("/marketing/agent/leads").query({ tenantId });
-    expect(listed.status).toBe(404);
+  it("moves an explicitly approved Rina prospect into the seller CRM atomically", async () => {
+    const leadId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_rina_leads
+         (lead_id, tenant_id, user_id, source, source_fingerprint, public_url, observed_at,
+          intent, category_match, seller_can_fulfil, score, priority, reasons)
+       VALUES ($1::uuid, $2, $3::uuid, 'instagram', $4, $5, clock_timestamp(),
+               'looking_to_buy', 'exact', true, 92, 'high', $6::jsonb)`,
+      [leadId, tenantId, userId, randomBytes(32).toString("hex"),
+       "https://www.instagram.com/p/rinovyx-public-signal/",
+       JSON.stringify(["درخواست صریح قیمت", "تطابق مستقیم با دسته محصول"])]
+    );
 
-    const reviewed = await request(app)
-      .post(`/marketing/agent/leads/${randomUUID()}/review`)
+    const listed = await request(app).get("/marketing/agent/leads").query({ tenantId });
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect(listed.body.count).toBe(1);
+    expect(listed.body.leads[0]).toMatchObject({
+      leadId, source: "instagram", intent: "looking_to_buy", priority: "high"
+    });
+
+    const approved = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
       .query({ tenantId })
       .send({ decision: "approved" });
-    expect(reviewed.status).toBe(404);
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body).toMatchObject({ reviewed: true, crmCustomerId: expect.any(String) });
+
+    const crm = await adminPool.query<{ record_type: string; source: string; name: string; notes: string }>(
+      `SELECT record_type, source, name, notes FROM public.customers
+        WHERE tenant_id = $1 AND customer_id = $2::uuid`,
+      [tenantId, approved.body.crmCustomerId]
+    );
+    expect(crm.rows).toHaveLength(1);
+    expect(crm.rows[0]).toMatchObject({ record_type: "lead", source: "instagram" });
+    expect(crm.rows[0]?.name).toContain("سرنخ رینا");
+    expect(crm.rows[0]?.notes).toContain("https://www.instagram.com/p/rinovyx-public-signal/");
+
+    const event = await adminPool.query<{ metadata: { crmCustomerId?: string } }>(
+      `SELECT metadata FROM public.rinovyx_rina_lead_events
+        WHERE tenant_id = $1 AND lead_id = $2::uuid AND event_type = 'review_approved'`,
+      [tenantId, leadId]
+    );
+    expect(event.rows[0]?.metadata.crmCustomerId).toBe(approved.body.crmCustomerId);
+
+    const duplicate = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
+      .query({ tenantId })
+      .send({ decision: "approved" });
+    expect(duplicate.status).toBe(404);
+    const duplicateCount = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM public.customers WHERE tenant_id = $1 AND name LIKE 'سرنخ رینا%'",
+      [tenantId]
+    );
+    expect(duplicateCount.rows[0]?.count).toBe(1);
   });
 
+
+  it("records a seller rejection without creating a CRM lead", async () => {
+    const leadId = randomUUID();
+    await adminPool.query(
+      `INSERT INTO public.rinovyx_rina_leads
+         (lead_id, tenant_id, user_id, source, source_fingerprint, public_url, observed_at,
+          intent, category_match, seller_can_fulfil, score, priority, reasons)
+       VALUES ($1::uuid, $2, $3::uuid, 'web', $4, $5, clock_timestamp(),
+               'general_interest', 'adjacent', true, 48, 'low', $6::jsonb)`,
+      [leadId, tenantId, userId, randomBytes(32).toString("hex"),
+       "https://example.com/public-interest-signal",
+       JSON.stringify(["محتوای عمومی مرتبط؛ قصد خرید قطعی احراز نشده"])]
+    );
+
+    const rejected = await request(app)
+      .post(`/marketing/agent/leads/${leadId}/review`)
+      .query({ tenantId })
+      .send({ decision: "rejected" });
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body).toEqual({ reviewed: true, crmCustomerId: null });
+
+    const crm = await adminPool.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM public.customers WHERE tenant_id = $1 AND name = $2",
+      [tenantId, "سرنخ رینا · " + leadId.slice(0, 8)]
+    );
+    expect(crm.rows[0]?.count).toBe(0);
+
+    const event = await adminPool.query<{ event_type: string; next_state: string }>(
+      `SELECT event_type, next_state FROM public.rinovyx_rina_lead_events
+        WHERE tenant_id = $1 AND lead_id = $2::uuid ORDER BY created_at DESC LIMIT 1`,
+      [tenantId, leadId]
+    );
+    expect(event.rows[0]).toEqual({ event_type: "review_rejected", next_state: "rejected" });
+  });
 });

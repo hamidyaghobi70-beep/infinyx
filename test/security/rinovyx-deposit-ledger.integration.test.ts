@@ -99,6 +99,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
         WHERE n.nspname = 'public'
           AND p.proname IN (
             'rinovyx_submit_encrypted_deposit_order_intent',
+            'rinovyx_submit_storefront_order_intent_with_attribution',
             'rinovyx_quote_public_storefront_deposit',
             'rinovyx_record_delivery_notice',
             'rinovyx_submit_buyer_delivery_response',
@@ -108,12 +109,13 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       [role]
     );
     expect(fn.rows).toEqual([
-      { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: true },
+      { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: false },
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
       { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
-      { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true }
-    ]);
+      { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true },
+      { proname: "rinovyx_submit_storefront_order_intent_with_attribution", security_definer: false, can_execute: true }
+    ].sort((left, right) => left.proname.localeCompare(right.proname)));
     const helperPrivilege = await admin.query<{ can_execute: boolean }>(
       "SELECT has_function_privilege($1, 'public.rinovyx_calculate_deposit_minor_units(bigint,integer)', 'EXECUTE') AS can_execute",
       [role]
@@ -124,6 +126,64 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT count(*)::text AS count FROM public.rinovyx_deposit_contract_versions WHERE contract_version = 'rinovyx-seller-deposit-v1'"
     );
     expect(published.rows[0]?.count).toBe("0");
+  });
+
+  it("keeps legacy direct-settlement order writers unavailable to the runtime app role", async () => {
+    const legacy = await admin.query<{ signature: string; can_execute: boolean }>(
+      `SELECT p.oid::regprocedure::text AS signature,
+              has_function_privilege($1, p.oid, 'EXECUTE') AS can_execute
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN (
+            'rinovyx_submit_direct_settlement_order_intent',
+            'rinovyx_submit_encrypted_direct_settlement_order_intent'
+          )
+        ORDER BY signature`,
+      [role]
+    );
+    expect(legacy.rows).toHaveLength(5);
+    expect(legacy.rows.every(row => row.can_execute === false)).toBe(true);
+
+    const active = await admin.query<{ deposit_writer: boolean; attributed_writer: boolean }>(
+      `SELECT
+         has_function_privilege($1,
+           'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)',
+           'EXECUTE') AS deposit_writer,
+         has_function_privilege($1,
+           'public.rinovyx_submit_storefront_order_intent_with_attribution(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text,text)',
+           'EXECUTE') AS attributed_writer`,
+      [role]
+    );
+    expect(active.rows[0]).toEqual({ deposit_writer: true, attributed_writer: true });
+  });
+
+  it("keeps 30-day attribution touch rows private to the trusted database path", async () => {
+    const privileges = await admin.query<{
+      can_select: boolean;
+      can_insert: boolean;
+      can_update: boolean;
+      can_delete: boolean;
+      can_issue_legacy_proof: boolean;
+      can_issue_continuity_proof: boolean;
+    }>(
+      `SELECT
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'SELECT') AS can_select,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'INSERT') AS can_insert,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'UPDATE') AS can_update,
+         has_table_privilege($1, 'public.rinovyx_storefront_attribution_touches', 'DELETE') AS can_delete,
+         has_function_privilege($1, 'public.rinovyx_issue_storefront_attribution_proof(text,character varying,text)', 'EXECUTE') AS can_issue_legacy_proof,
+         has_function_privilege($1, 'public.rinovyx_issue_storefront_attribution_proof_with_continuity(text,character varying,text,text)', 'EXECUTE') AS can_issue_continuity_proof`,
+      [role]
+    );
+    expect(privileges.rows[0]).toEqual({
+      can_select: false,
+      can_insert: false,
+      can_update: false,
+      can_delete: false,
+      can_issue_legacy_proof: false,
+      can_issue_continuity_proof: true
+    });
   });
 
   it("uses deterministic half-up integer arithmetic for deposit snapshots", async () => {
@@ -198,10 +258,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
     );
     const normalizedRecognitionGuard = recognitionGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedRecognitionGuard).toContain("public.rinovyx_public_order_cases buyer_case");
-    expect(normalizedRecognitionGuard).toContain("buyer_case.state in ('open', 'responded')");
-    expect(normalizedRecognitionGuard).toContain("from public.orders");
-    expect(normalizedRecognitionGuard).toContain("for update");
+    const immediateRevenueGuard = normalizedRecognitionGuard
+      .split("elsif new.event_type = 'platform_share_recognized' then")[1]
+      ?.split("end if; return new;")[0] ?? "";
+    expect(immediateRevenueGuard).toContain("event_type = 'deposit_verified'");
+    expect(immediateRevenueGuard).toContain("new.amount_minor_units <> expected_amount");
+    expect(immediateRevenueGuard).not.toContain("delivery_confirmation_workflows");
+    expect(immediateRevenueGuard).not.toContain("buyer_receipt_confirmed");
+    expect(immediateRevenueGuard).not.toContain("public.rinovyx_public_order_cases");
     const refundGuard = normalizedRecognitionGuard
       .split("elsif new.event_type = 'refund_initiated' then")[1]
       ?.split("elsif new.event_type = 'refund_completed' then")[0] ?? "";
@@ -255,7 +319,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     ]);
   });
 
-  it("permits explicit confirmation or an elapsed two-hour deadline before storefront share recognition", async () => {
+  it("recognizes platform share on verified deposit independently of delivery confirmation", async () => {
     const trigger = await admin.query<{ tgname: string; table_name: string }>(
       `SELECT tgname, tgrelid::regclass::text AS table_name
          FROM pg_trigger
@@ -271,11 +335,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
     );
     const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
-    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'auto_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_deadline is null");
-    expect(normalizedFinancialGuard).toContain("workflow_deadline > new.occurred_at");
+    expect(normalizedFinancialGuard).not.toContain("delivery_confirmation_workflows");
+    expect(normalizedFinancialGuard).not.toContain("workflow_deadline");
+    expect(normalizedFinancialGuard).not.toContain("raise exception");
 
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
@@ -289,9 +351,13 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
     );
     const normalizedLedgerGuard = ledgerGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedLedgerGuard).toContain("workflow.state = 'auto_confirmed'");
-    expect(normalizedLedgerGuard).toContain("workflow.deadline_at <= new.occurred_at");
-    expect(normalizedLedgerGuard).toContain("buyer_received_at is null and not exists");
+    const immediateLedgerGuard = normalizedLedgerGuard
+      .split("elsif new.event_type = 'platform_share_recognized' then")[1]
+      ?.split("end if; return new;")[0] ?? "";
+    expect(immediateLedgerGuard).toContain("event_type = 'deposit_verified'");
+    expect(immediateLedgerGuard).toContain("new.amount_minor_units <> expected_amount");
+    expect(immediateLedgerGuard).not.toContain("workflow.state");
+    expect(immediateLedgerGuard).not.toContain("deadline_at");
 
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
@@ -299,9 +365,12 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedSettlement).toContain("set_config('app.tenant_id', requested_tenant, true)");
     expect(normalizedSettlement).toContain("coalesce(previous_tenant_context, '')");
-    expect(normalizedSettlement).toContain("'platform_share_recognized'");
-    expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
+    expect(normalizedSettlement).toContain("for update");
+    expect(normalizedSettlement).toContain("return exists");
     expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
+    expect(normalizedSettlement).not.toContain("deadline_at");
+    expect(normalizedSettlement).not.toContain("insert into public.rinovyx_deposit_ledger_events");
+    expect(normalizedSettlement).not.toContain("rinovyx_post_financial_batch");
 
     const buyerResponse = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
@@ -312,16 +381,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedBuyerResponse).toContain("for update");
   });
 
-  it("makes the storefront financial-release guard fail closed when the delivery workflow is missing", async () => {
+  it("does not use a missing delivery workflow to defer already-received platform revenue", async () => {
     const guard = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
     );
     const normalized = guard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalized).toContain("workflow_state is distinct from 'buyer_confirmed'");
-    expect(normalized).toContain("workflow_state is distinct from 'auto_confirmed'");
-    expect(normalized).toContain("workflow_deadline is null");
-    expect(normalized).toContain("workflow_deadline > new.occurred_at");
-    expect(normalized).toContain("raise exception");
+    expect(normalized).not.toContain("delivery_confirmation_workflows");
+    expect(normalized).not.toContain("workflow_deadline");
+    expect(normalized).not.toContain("raise exception");
   });
 
   it("installs the explicit buyer-confirmation credential and idempotent replay ordering", async () => {
@@ -434,12 +501,14 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     });
 
     const functions = await admin.query<{
+      proname: string;
       signature: string;
       security_definer: boolean;
       owner: string;
       app_can_execute: boolean;
     }>(
-      `SELECT p.oid::regprocedure::text AS signature,
+      `SELECT p.proname,
+              p.oid::regprocedure::text AS signature,
               p.prosecdef AS security_definer,
               pg_get_userbyid(p.proowner) AS owner,
               has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_can_execute
@@ -457,7 +526,11 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(functions.rows).toHaveLength(4);
     for (const fn of functions.rows) {
       expect(fn.security_definer).toBe(true);
-      expect(fn.owner).toBe("infinyx_platform_finance_executor");
+      expect(fn.owner).toBe(
+        fn.proname === "platform_verify_deposit_payment_declaration"
+          ? "infinyx_platform_deposit_verifier_executor"
+          : "infinyx_platform_finance_executor"
+      );
       expect(fn.app_can_execute).toBe(true);
     }
 

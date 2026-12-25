@@ -1,12 +1,17 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import { PostgresAuditPersistence } from "./core/postgres-audit-persistence.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
 import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
-import { createRinovyxFinancialSettlementWorkerModule } from "./core/rinovyx-financial-settlement-worker.js";
+import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-refund-evidence-cleanup-worker.js";
+import { createRinovyxProductImageCleanupWorkerModule } from "./core/rinovyx-product-image-cleanup-worker.js";
+import { isRinovyxProductImageStorageConfigured } from "./storage/rinovyx-product-image-storage.js";
+import { createRinovyxWalletReservationExpiryWorkerModule } from "./core/rinovyx-wallet-reservation-expiry-worker.js";
+import { isRinovyxRefundEvidenceStorageConfigured } from "./storage/rinovyx-refund-evidence-storage.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
 import { createRinovyxMarketingAgentCapability } from "./core/rinovyx-marketing-agent-capability.js";
@@ -14,25 +19,29 @@ import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-con
 import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
+import type { CoreEngine } from "./core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
 import { startServerRuntime } from "./core/server-runtime.js";
 import { createPostgresPool } from "./persistence/postgres-pool.js";
+import { createRinovyxRinaProspectWorkerModule } from "./core/rinovyx-rina-prospect-worker.js";
+import { createPostgresRinovyxRinaProspectWorkerPorts } from "./persistence/postgres-rinovyx-rina-prospect-worker-ports.js";
 import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness.js";
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
-    throw new Error(`Missing required private runtime configuration: ${name}`);
+    throw new Error(`Missing required runtime configuration: ${name}`);
   }
   return value;
 }
 
 const config = loadConfig();
-const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
+let core: CoreEngine;
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
 let closeFinancialWorkerPool: (() => Promise<void>) | undefined;
+let closeRinaProspectWorkerPool: (() => Promise<void>) | undefined;
 let rinovyxCoreModules: readonly CoreModule[] = [];
 
 try {
@@ -43,9 +52,17 @@ try {
       closePromise ??= pool.end();
       return closePromise;
     };
+    const postgresAudit = config.RINOVYX_AUDIT_STORAGE === "postgres"
+      ? new PostgresAuditPersistence(pool)
+      : undefined;
+    core = createPrivateAlphaCore(
+      postgresAudit ?? requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH")
+    );
 
-    // Fail startup before accepting HTTP traffic if the private database is unavailable.
+    // Fail startup before accepting HTTP traffic if the database or the exact
+    // least-privilege Audit identity is unavailable.
     await pool.query("SELECT 1");
+    if (postgresAudit) await postgresAudit.assertReady();
     await assertRinovyxSchemaReady(pool);
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
@@ -95,6 +112,15 @@ try {
         "base64"
       ),
       apiAudience: requiredRuntimeValue(config.API_AUDIENCE, "API_AUDIENCE"),
+      ...(config.RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64 &&
+          config.RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64
+        ? {
+            phoneOtpSecrets: {
+              challengeHmacKey: Buffer.from(config.RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64, "base64"),
+              phoneFingerprintHmacKey: Buffer.from(config.RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64, "base64")
+            }
+          }
+        : {}),
       sellerStoreCapability: sellerStoreCapability.port,
       orderReadCapability: orderReadCapability.port,
       orderDraftCapability: orderDraftCapability.port,
@@ -103,7 +129,6 @@ try {
       orderStateTransitionCapability: orderStateTransitionCapability.port,
       marketingAgentCapability: marketingAgentCapability.port,
       ...(rinaConversationCapability ? { rinaConversationCapability: rinaConversationCapability.port } : {}),
-      ...(rinaProvider ? { buyerAssistantProvider: rinaProvider } : {})
     });
 
     // Core shutdown runs only after the HTTP server has drained. Register the
@@ -138,6 +163,79 @@ try {
       });
     }
 
+    let rinaProspectWorkerPool: ReturnType<typeof createPostgresPool> | undefined;
+    let rinaProspectWorkerModule: CoreModule | undefined;
+    if (config.RINOVYX_RINA_PROSPECT_WORKER_ENABLED) {
+      rinaProspectWorkerPool = createPostgresPool({
+        ...process.env,
+        DATABASE_URL: config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL!,
+        DATABASE_POOL_MAX: "2"
+      });
+      let closeRinaProspectWorkerPromise: Promise<void> | undefined;
+      closeRinaProspectWorkerPool = () => {
+        closeRinaProspectWorkerPromise ??= rinaProspectWorkerPool!.end();
+        return closeRinaProspectWorkerPromise;
+      };
+
+      const workerReadiness = await rinaProspectWorkerPool.query<{
+        role_name: string;
+        has_target_function: boolean;
+        has_ingest_function: boolean;
+        has_reserve_function: boolean;
+        has_outcome_function: boolean;
+        can_execute_target: boolean;
+        can_execute_ingest: boolean;
+        can_execute_reserve: boolean;
+        can_execute_outcome: boolean;
+      }>(`
+        SELECT current_user AS role_name,
+          to_regprocedure('public.rinovyx_rina_worker_list_targets(integer)') IS NOT NULL AS has_target_function,
+          to_regprocedure('public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)') IS NOT NULL AS has_ingest_function,
+          to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid)') IS NOT NULL AS has_reserve_function,
+          to_regprocedure('public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)') IS NOT NULL AS has_outcome_function,
+          has_function_privilege(current_user, 'public.rinovyx_rina_worker_list_targets(integer)', 'EXECUTE') AS can_execute_target,
+          has_function_privilege(current_user, 'public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)', 'EXECUTE') AS can_execute_ingest,
+          has_function_privilege(current_user, 'public.reserve_rinovyx_rina_prospect_source_usage_with_retry(varchar,text,uuid,varchar,uuid)', 'EXECUTE') AS can_execute_reserve,
+          has_function_privilege(current_user, 'public.record_rinovyx_rina_prospect_source_result_with_retry(varchar,text,uuid,varchar,uuid,varchar,smallint)', 'EXECUTE') AS can_execute_outcome
+      `);
+      const readiness = workerReadiness.rows[0];
+      if (!readiness || readiness.role_name !== "rinovyx_rina_worker" ||
+          readiness.has_target_function !== true || readiness.has_ingest_function !== true ||
+          readiness.has_reserve_function !== true || readiness.has_outcome_function !== true ||
+          readiness.can_execute_target !== true || readiness.can_execute_ingest !== true ||
+          readiness.can_execute_reserve !== true || readiness.can_execute_outcome !== true) {
+        throw new Error("Rina prospect worker database identity or required migrations are not ready.");
+      }
+      // Prove the worker has its intended read-only registry grant before Core starts.
+      await rinaProspectWorkerPool.query(
+        "SELECT source_key, allowed_modes, approval_reference, approval_expires_at, secret_reference_name, max_results_per_request, global_daily_request_limit, tenant_daily_request_limit, config_revision FROM public.rinovyx_rina_prospect_sources LIMIT 0"
+      );
+      core.register({
+        id: "rinovyx-rina-prospect-worker-postgres-pool",
+        version: "1.0.0",
+        dependencies: ["rinovyx-postgres-pool"],
+        stop: () => closeRinaProspectWorkerPool!()
+      });
+
+      const ports = createPostgresRinovyxRinaProspectWorkerPorts({
+        pool: rinaProspectWorkerPool,
+        expectedDatabaseRole: "rinovyx_rina_worker",
+        secretResolver: {
+          resolve: async referenceName => /^RINOVYX_RINA_SECRET_[A-Z0-9_]{1,140}$/u.test(referenceName)
+            ? process.env[referenceName] ?? null
+            : null
+        },
+        // No provider factory is enabled until its official API contract,
+        // commercial-use approval and adapter tests are supplied.
+        providerFactories: {}
+      });
+      const worker = createRinovyxRinaProspectWorkerModule(ports, logger);
+      rinaProspectWorkerModule = Object.freeze({
+        ...worker,
+        dependencies: ["rinovyx-rina-prospect-worker-postgres-pool"]
+      });
+    }
+
     rinovyxCoreModules = [
       ...createRinovyxBusinessReadinessModules(pool),
       sellerStoreCapability.module,
@@ -148,14 +246,27 @@ try {
       orderStateTransitionCapability.module,
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
-      createRinovyxDeliveryDeadlineWorkerModule(pool, logger),
+      ...(rinaProspectWorkerModule ? [rinaProspectWorkerModule] : []),
+      ...(config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED
+        ? [createRinovyxDeliveryDeadlineWorkerModule(pool, logger)]
+        : []),
       ...(financialWorkerPool
-        ? [createRinovyxFinancialSettlementWorkerModule(financialWorkerPool, logger)]
+        ? [
+            createRinovyxWalletReservationExpiryWorkerModule(financialWorkerPool, logger),
+            ...(isRinovyxRefundEvidenceStorageConfigured()
+              ? [createRinovyxRefundEvidenceCleanupWorkerModule(financialWorkerPool, logger)]
+              : []),
+            ...(isRinovyxProductImageStorageConfigured()
+              ? [createRinovyxProductImageCleanupWorkerModule(financialWorkerPool, logger)]
+              : [])
+          ]
         : [])
     ];
     for (const module of rinovyxCoreModules) {
       core.register(module);
     }
+  } else {
+    core = createPrivateAlphaCore(requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH"));
   }
 
   await startServerRuntime({
@@ -166,8 +277,8 @@ try {
     logger,
     host: config.HOST,
     port: config.PORT,
-    environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
-      ? "private-staging"
+    environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging" || config.RINOVYX_DEPLOYMENT_ENV === "free-staging"
+      ? config.RINOVYX_DEPLOYMENT_ENV
       : config.NODE_ENV,
     shutdownBudgetMs: 30_000,
     ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
@@ -184,6 +295,13 @@ try {
 } catch (error) {
   // Covers configuration/discovery/startup failures before the lifecycle
   // controller can complete its normal Core shutdown path.
+  if (closeRinaProspectWorkerPool) {
+    try {
+      await closeRinaProspectWorkerPool();
+    } catch {
+      // Preserve the original startup failure.
+    }
+  }
   if (closeFinancialWorkerPool) {
     try {
       await closeFinancialWorkerPool();

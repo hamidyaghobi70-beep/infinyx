@@ -82,3 +82,56 @@ The integration branch `integration/rinovyx-v1-staged-assembly-20261220` contain
 **Correction to interpretation:** migration `130` is the highest numbered migration, not the total number of migration files. The verified source count is 126; the existing CI expectation of 126 is correct and should not be changed merely because the highest prefix is 130.
 
 No Neon branch was modified and no application migration was applied during this verification.
+
+
+## 4. Current finance integration candidate verification (2026-12-25)
+
+The current candidate is branch `integration/rinovyx-v1-staged-finance-20261222`, exact head `ad1eb10192c0f056d745a790969c437daac639f7` at the time of this inspection. The older 126-file / 130-prefix inventory above describes the earlier staged-assembly branch and is not the current candidate inventory.
+
+### Current migration source inventory
+
+- The current candidate contains **183 migration files** with numeric prefixes spanning `001` through `187`.
+- Prefixes `017`, `018`, `019`, and `090` are absent. The repository checker requires valid filenames, unique prefixes, strictly increasing order, and valid JavaScript syntax; it does not require contiguous numbering.
+- The current candidate's PostgreSQL 17 Migration Rehearsal passed on the exact head. It validated migration sources, provisioned the least-privilege application role, applied the complete chain, compared the ordered `public.pgmigrations` ledger with the source inventory, and verified that a second migration run was a no-op.
+- Exact-head PR CI passed all nine jobs after the initially cancelled macOS Node 24 job was rerun. The PR Browser E2E, Core Engine v1, authenticated-principal security tests, and PostgreSQL 17 Migration Rehearsal also passed. These are repository CI results, not proof of a Neon migration.
+
+### Current read-only Neon state
+
+Project: `still-star-62000138` (`rinovyx-test`), PostgreSQL 17.
+
+- Default `main` branch: `br-royal-math-bg3qxfxf`, currently reported `ready`. Database `rinovyx_test` has an empty `public` schema; no application tables or `pgmigrations` ledger were found.
+- Dedicated staging branch: `rinovyx-staging-free-20261216` (`br-morning-tree-bgukr5ys`), currently reported `ready`. Its `neon_auth` schema contains nine Auth tables; its `public` schema has no application tables or migration ledger.
+- `rinovyx-migration-validation-20261212` remains present and ready. The older `rinovyx-migration-validation` and `rinovyx-migration-audit-20261210` branches are archived.
+- These branch and schema details were obtained through read-only inspection. No application migration was applied to Neon, and no Neon schema, branch, credential, or compute setting was changed.
+
+### Workflow distinction and staging gate
+
+- `.github/workflows/rinovyx-free-neon-staging-migrations.yml` is the disposable **PostgreSQL 17 Migration Rehearsal**. It does not connect to Neon.
+- `.github/workflows/rinovyx-neon-staging-migrations.yml` is the separate guarded workflow for the dedicated Neon staging branch. It validates the exact Neon endpoint, database, TLS, schema-create permission and the privileged `rinovyx_app` migration-only login. It does not use `rinovyx_app` as the application runtime identity.
+- The Neon staging workflow has not been run for this candidate. A successful PostgreSQL 17 rehearsal does not replace that staging run. Do not trigger it until the staging secret and role are independently confirmed and the operator explicitly authorizes applying the candidate migration chain to that persistent staging database.
+
+### Financial and delivery policy reconciliation
+
+The current candidate includes forward-only migrations that supersede older behavior; do not infer current policy from historical migrations in isolation:
+
+- Migration 148 enforces the universal 700-basis-point (7%) rate for existing and newly added categories through a default and insert guard.
+- Migration 156 recognizes the platform's 7% commission after an authorized manual `deposit_verified` event. Delivery and buyer-response workflows do not gate revenue recognition; the buyer's payment declaration alone is not proof of receipt.
+- Migration 157 publishes the current V1 immediate-revenue policy version.
+- Migration 159 retires platform-imposed seller delivery deadlines. Delivery terms remain an agreement between buyer and seller.
+
+This section supersedes only the older candidate's inventory and workflow-status statements above; it does not authorize a production migration, merge, release, or deployment.
+
+
+### Current RINOVYX V1 staging branch and role separation — read-only audit 2026-12-25
+
+The current candidate staging branch is `rinovyx-v1-staging-20261225` (`br-winter-queen-bglz74wu`) in project `still-star-62000138`, database `rinovyx_test`. This is distinct from the older branches listed above.
+
+- Read-only audit result: `public.pgmigrations` has 0 rows; no application migration has been applied to this branch.
+- The only one of the expected RINOVYX roles present in the read-only role query is `rinovyx_app`. It is a LOGIN role with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, and is a member of Neon-managed `neon_superuser`.
+- In the current Neon migration workflow, `RINOVYX_STAGING_DATABASE_URL` is a migration-only credential for `rinovyx_app`. It is not an application runtime connection string and must never be placed in the Render runtime `DATABASE_URL`.
+- The disposable PostgreSQL 17 rehearsal creates `infinyx_app` as a NOLOGIN, non-privileged group role and uses a separate `rinovyx_migrator` login for migration execution. Those ephemeral roles are not present on the Neon staging branch.
+- A guarded pre-migration step has now been added to `rinovyx-neon-staging-migrations.yml`: when the repository variable `RINOVYX_ENABLE_NEON_STAGING_MIGRATIONS` is exactly `true` and the operator types `RUN-RINOVYX-NEON-STAGING-MIGRATIONS` (or uses the separately guarded trigger-file path), it creates `infinyx_app` only if absent, verifies its NOLOGIN/non-privileged attributes, and refuses to adopt or alter an existing role with unexpected privileges. This code change has not run against Neon.
+- A separate least-privilege runtime LOGIN role (proposed name: `rinovyx_runtime`) with membership in `infinyx_app` has not been provisioned. The Render runtime must use that separate login identity, never the privileged `rinovyx_app` migration credential.
+- No Neon role, credential, branch, schema, compute or data was changed by this audit. The guarded Neon migration workflow has not been run.
+
+This section supersedes the older workflow-role statement above. The successful disposable PostgreSQL 17 rehearsal is not a Neon staging migration and does not authorize running the guarded Neon workflow.

@@ -51,7 +51,6 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
         if (processed > 0) {
           logger.info({ processed }, "RINOVYX delivery response deadlines auto-confirmed");
         }
-
       } catch (error) {
         logger.error({ err: error }, "RINOVYX delivery deadline worker batch failed");
       } finally {
@@ -67,20 +66,22 @@ export function createRinovyxDeliveryDeadlineWorkerModule(
     version: "1.0.0",
     dependencies: ["rinovyx-postgres-pool"],
     initialize: async (_context: ModuleContext): Promise<void> => {
-      const result = await pool.query<{ available: boolean; can_execute: boolean }>(
+      const result = await pool.query<{
+        response_available: boolean; response_can_execute: boolean;
+      }>(
         `SELECT
-           to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NOT NULL AS available,
+           to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NOT NULL AS response_available,
            has_function_privilege(
              current_user,
              'public.rinovyx_auto_confirm_expired_delivery_windows(integer)',
              'EXECUTE'
-           ) AS can_execute`
+           ) AS response_can_execute`
       );
-      if (result.rows[0]?.available !== true) {
-        throw new Error("RINOVYX delivery deadline worker migration is not installed.");
+      if (result.rows[0]?.response_available !== true) {
+        throw new Error("RINOVYX buyer response deadline migration is not installed.");
       }
-      if (result.rows[0]?.can_execute !== true) {
-        throw new Error("RINOVYX delivery deadline worker function is not executable by the database role.");
+      if (result.rows[0]?.response_can_execute !== true) {
+        throw new Error("RINOVYX buyer response deadline function is not executable by the database role.");
       }
     },
     start: async (_context: ModuleContext): Promise<void> => {

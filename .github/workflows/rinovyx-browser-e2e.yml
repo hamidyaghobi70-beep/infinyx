@@ -3,6 +3,7 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      - feat/rinovyx-*
       - feat/rinovyx-core-seller-store-capability-20261216
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
@@ -11,7 +12,6 @@ on:
       - feat/rinovyx-marketing-intelligence-20261215
       - feat/rinovyx-hanieh-marketing-persona-20261215
       - feat/rinovyx-marketing-llm-quality-20261214
-      - feat/rinovyx-marketing-intelligence-20261215
       - integration/rinovyx-v1-staging-*
       - integration/rinovyx-v1-staged-*
       - feature/security-foundation-v1-integrated
@@ -29,6 +29,8 @@ on:
       - work/rinovyx-*
   pull_request:
     branches:
+      - main
+      - feat/rinovyx-*
       - fix/rinovyx-*
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-llm-quality-20261214
@@ -42,6 +44,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  # Push and pull_request events for the same branch share one browser-test slot.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   browser-e2e:
@@ -57,6 +64,10 @@ jobs:
           node-version: 22
       - name: Install repository dependencies
         run: npm ci
+      - name: Build the real Express API used by attribution browser coverage
+        run: npm run build
+      - name: Map the isolated storefront test hostname to loopback
+        run: echo "127.0.0.1 atelier.rinovyx.test" | sudo tee -a /etc/hosts
       - name: Install pinned browser-test dependency outside the repository
         run: npm install --prefix "$RUNNER_TEMP/rinovyx-browser-deps" playwright@1.56.1
       - name: Install Chromium and system dependencies
@@ -68,12 +79,60 @@ jobs:
         run: |
           export PLAYWRIGHT_MODULE_PATH="$RUNNER_TEMP/rinovyx-browser-deps/node_modules/playwright"
           node scripts/test-rinovyx-browser.mjs
+      - name: Run real-router 30-day attribution continuity E2E
+        env:
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/rinovyx-browser-deps/node_modules/playwright
+          RINOVYX_BROWSER_ENGINE: chromium
+        run: node scripts/test-rinovyx-attribution-continuity-browser.mjs
 
       - name: Upload real marketplace browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rinovyx-marketplace-browser-preview
+          path: artifacts/rinovyx-marketplace-*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  browser-e2e-webkit:
+    name: RINOVYX WebKit (Safari engine) E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install repository dependencies
+        run: npm ci
+      - name: Build the real Express API used by attribution browser coverage
+        run: npm run build
+      - name: Map the isolated storefront test hostname to loopback
+        run: echo "127.0.0.1 atelier.rinovyx.test" | sudo tee -a /etc/hosts
+      - name: Install pinned WebKit browser-test dependency outside the repository
+        run: npm install --prefix "$RUNNER_TEMP/rinovyx-browser-deps" playwright@1.56.1
+      - name: Install WebKit and system dependencies
+        run: |
+          "$RUNNER_TEMP/rinovyx-browser-deps/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Prepare visual review output
+        run: mkdir -p artifacts
+      - name: Run RINOVYX RTL browser E2E on WebKit
+        env:
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/rinovyx-browser-deps/node_modules/playwright
+          RINOVYX_BROWSER_ENGINE: webkit
+        run: node scripts/test-rinovyx-browser.mjs
+      - name: Run real-router 30-day attribution continuity E2E on WebKit
+        env:
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/rinovyx-browser-deps/node_modules/playwright
+          RINOVYX_BROWSER_ENGINE: webkit
+        run: node scripts/test-rinovyx-attribution-continuity-browser.mjs
+      - name: Upload WebKit browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rinovyx-marketplace-webkit-preview
           path: artifacts/rinovyx-marketplace-*.png
           if-no-files-found: warn
           retention-days: 7

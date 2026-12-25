@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="پیش‌نمایش پنل مدیریت فروشگاه RINOVYX">
-  <title>RINOVYX | داشبورد فروشگاه</title>
+  <meta name="theme-color" content="#fffaf4">
+  <meta name="description" content="پنل ساده فروشگاهت در رینوویکس">
+  <title>رینوویکس | فروشگاه من</title>
   <style>
     :root{color-scheme:dark;--bg:#0b1220;--surface:#111c2d;--surface2:#17253a;--line:#26384f;--text:#eef4fc;--muted:#91a3bb;--cyan:#65d4e5;--green:#65d6a2;--amber:#f0c779;--red:#ee8c8c;--radius:18px}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -20%,#1b4057 0,transparent 42%),var(--bg);color:var(--text);font-family:Tahoma,"Segoe UI",sans-serif}
@@ -249,12 +249,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }
 
   </style>
-  <link rel="stylesheet" href="/rinovyx-seller-panel.css">
   <link rel="stylesheet" href="/rinovyx-neon-identity.css">
+  <link rel="stylesheet" href="/rinovyx-seller-panel.css">
 </head>
 <body>
   <div class="layout">
-    <aside class="sidebar" aria-label="ناوبری اصلی">
+    <aside class="sidebar" aria-label="بخش‌های فروشگاه">
       <a class="brand" href="#overview" aria-label="RINOVYX، صفحه اصلی">
         <span class="logo" aria-hidden="true"><img src="/assets/rinovyx-official-logo.webp" alt="" width="43" height="43"></span>
         <span><strong>RINOVYX</strong><small>همه‌چیز فروشگاهت، یک‌جا</small></span>
@@ -264,84 +264,99 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a class="active" href="#overview"><span class="nav-icon">⌂</span>داشبورد</a>
         <a href="#order-workflow"><span class="nav-icon">▤</span>سفارش‌ها</a>
          <a href="#storefront-management"><span class="nav-icon">↗</span>فروشگاه مستقل</a>
-        <a href="#customer-workflow"><span class="nav-icon">♙</span>فرصت‌های خرید و فروش</a>
+        <a href="#customer-workflow"><span class="nav-icon">♙</span>مشتری‌های احتمالی</a>
         <a href="#product-workflow"><span class="nav-icon">◇</span>محصولات</a>
         <a href="#followup-workflow"><span class="nav-icon">◷</span>پیگیری‌ها</a>
-        <a href="#seller-assistant"><span class="nav-icon">✧</span>دستیار فروشنده</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
-        <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
-        <a href="#commission-workflow"><span class="nav-icon">٪</span>سیاست بیعانه و کمیسیون فروشنده</a>
+        <a href="#growth-engine"><span class="nav-icon">↗</span>معرفی و رشد فروشگاه</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>سهم ۷٪ رینوویکس</a>
       </nav>
-      <div class="side-note"><b>پنل فروشگاهت فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
+      <div class="side-note"><b>فروشگاهت، همه‌چیزش همین‌جاست</b><p>وقتی وارد حسابت بشی و فروشگاهت رو انتخاب کنی، اطلاعات همین‌جا میاد.</p></div>
     </aside>
     <main>
       <header class="topbar">
         <div class="crumb">RINOVYX <span aria-hidden="true">/</span> پنل فروشگاهت <span aria-hidden="true">/</span> داشبورد</div>
         <div class="top-actions">
-          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>بیا فروشگاهتو بساز</span></a><button class="auth-entry" id="logout-action" type="button" hidden>خروج از حساب</button>
-          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>در حال بررسی نشست امن</span><label class="workspace-control" for="workspace-select">فروشگاه <select id="workspace-select" disabled><option value="">در حال بارگذاری…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
+          <a class="auth-entry" id="auth-entry" href="/auth/login"><span class="auth-entry-icon" aria-hidden="true">↗</span><span>ساخت فروشگاه من</span></a><button class="auth-entry" id="logout-action" type="button" hidden>خروج</button>
+          <span class="mode" id="connection-state" role="status"><i aria-hidden="true"></i>داریم حسابت رو بررسی می‌کنیم</span><label class="workspace-control" for="workspace-select">فروشگاه من <select id="workspace-select" disabled><option value="">کمی صبر کن…</option></select></label><button class="retry-button" id="retry-load" type="button">تلاش دوباره</button>
           <div class="profile"><span class="avatar" aria-hidden="true">R</span><span>حساب فروشگاه</span></div>
         </div>
       </header>
       <section id="overview" aria-labelledby="page-title">
         <div class="heading">
-          <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">نمای کلی فروشگاه</h1><p>وضعیت مشتریان، محصولات، سفارش‌ها و کارهای پیگیری در یک نگاه.</p></div>
-          <div class="date-chip">نمایش بر اساس منطقه زمانی فروشگاه</div>
+          <div><div class="eyebrow">STORE OVERVIEW</div><h1 id="page-title">خلاصه فروشگاهت</h1><p>مشتری‌ها، محصول‌ها، سفارش‌ها و کارهات رو یک‌جا ببین.</p></div>
+          <div class="date-chip">زمان‌ها بر اساس ساعت فروشگاهت</div>
         </div>
         <div class="notice" id="connection-notice" role="status">
           <span class="notice-mark" aria-hidden="true">!</span>
-          <div><b id="notice-title">در حال بررسی دسترسی فروشگاه‌ها</b><p id="notice-message">اطلاعات فقط پس از تأیید نشست و انتخاب فروشگاه از API امن بارگذاری می‌شود.</p></div>
+          <div><b id="notice-title">داریم فروشگاهت رو بررسی می‌کنیم</b><p id="notice-message">بعد از ورود و انتخاب فروشگاه، اطلاعاتت اینجا نمایش داده می‌شه.</p></div>
         </div>
-        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع سریع فروشندگی">
-          <div><div class="eyebrow">شروع سریع</div><h2>فروشگاهت رو بساز</h2><p>فقط اسم فروشگاهت رو وارد کن؛ بعد محصولت رو اضافه کن و لینکت رو برای مشتری‌ها بفرست. همین‌قدر ساده.</p></div>
+        <section class="seller-quickstart" id="seller-quickstart" aria-label="شروع کار فروشندگی">
+          <div><div class="eyebrow">شروع کار</div><h2>فروشگاهت رو بساز</h2><p>فقط اسم فروشگاهت رو وارد کن؛ بعد محصولت رو اضافه کن و لینکت رو برای مشتری‌ها بفرست. همین‌قدر ساده.</p></div>
           <div class="seller-quickstart-actions">
             <a class="seller-quickstart-primary" id="seller-quickstart-action" href="/auth/login"><span>شروع رایگان</span>ساخت فروشگاه من</a>
           </div>
         </section>
       </section>
       <section id="workspace-onboarding" class="panel" hidden aria-labelledby="workspace-onboarding-title">
-        <h2 id="workspace-onboarding-title">ساخت فروشگاه جدید</h2>
-        <p class="panel-sub">فروشگاه و عضویت مالک در یک تراکنش امن ساخته می‌شوند. ارز را آگاهانه انتخاب کنید؛ پس از ثبت محصول یا سفارش، تغییر ارز قفل می‌شود.</p>
+        <h2 id="workspace-onboarding-title">بیا فروشگاهت رو بسازیم</h2>
+        <p class="panel-sub">اسم فروشگاه و واحد پولش رو با دقت انتخاب کن. بعد از ثبت محصول یا سفارش، واحد پول دیگه قابل تغییر نیست.</p>
         <form class="mvp-form" id="workspace-create-form">
-          <label>نام فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label>منطقه زمانی<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
-          <label>کد ارز ISO 4217<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
-          <div class="wide"><button class="action-button" type="submit">ایجاد فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
+          <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
+          <label>ساعت محلی فروشگاه<select name="timezone"><option value="UTC" selected>UTC</option><option value="Asia/Tehran">تهران (Asia/Tehran)</option><option value="Europe/London">لندن (Europe/London)</option><option value="Europe/Istanbul">استانبول (Europe/Istanbul)</option><option value="Asia/Dubai">دبی (Asia/Dubai)</option></select></label>
+          <label>واحد پول فروشگاه<input name="currencyCode" maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="IRR" required autocapitalize="characters"></label>
+          <div class="wide"><button class="action-button" type="submit">ساخت فروشگاه</button><p class="form-status" id="workspace-create-status" role="status"></p></div>
         </form>
       </section>
       <section id="storefront-management" class="panel" aria-labelledby="storefront-management-title">
-        <h2 id="storefront-management-title">فروشگاه اینترنتی مستقل</h2>
-        <p class="panel-sub">نشانی ساده ویترینت به شکل نامک.rinovyx.ir است. برای معرفی در اینستاگرام و شبکه‌های اجتماعی، از بخش «رشد و معرفی فروشگاه» یک «لینک اصلی فروشگاه» با کانال «شبکه‌های اجتماعی فروشنده» بساز و همان لینک رهگیری‌شده را در بیو، استوری، پست و ریلز بگذار. این لینک کمک می‌کند منبع ورود مشتری درست ثبت شود.</p>
-        <div class="panel-sub">اول ظاهر و مشخصات فروشگاهت رو کامل کن؛ این اطلاعات در ویترین عمومی نمایش داده می‌شن.</div>
+        <h2 id="storefront-management-title">ویترین اینترنتی من</h2>
+        <p class="panel-sub">فروشگاهت یه آدرس مخصوص خودش داره؛ مثل myshop.rinovyx.ir. لینکش رو از بخش «معرفی و رشد فروشگاه» بردار و توی بیو، استوری یا صفحه‌هات بذار تا مشتری‌ها راحت پیدات کنن.</p>
+        <div class="panel-sub">اول مشخصات فروشگاهت رو کامل کن. این اطلاعات توی ویترین عمومی دیده می‌شن.</div>
         <form class="mvp-form" id="store-profile-form">
           <label>اسم فروشگاه<input name="name" maxlength="160" required autocomplete="organization"></label>
-          <label class="wide">معرفی فروشگاه<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه محصولاتی ارائه می‌کنی؟"></textarea></label>
-          <p class="mvp-hint wide">برای حفظ ارتباط امن از مسیر RINOVYX، شماره و ایمیل مستقیم فروشگاه در ویترین عمومی نمایش داده نمی‌شن. درخواست خرید از همین ویترین ثبت می‌شه.</p>
-          <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره مشخصات فروشگاه</button><p class="form-status" id="store-profile-status" role="status"></p></div>
+          <label>شهر<input name="businessCity" maxlength="100" autocomplete="address-level2" placeholder="مثلاً تهران"></label>
+          <label class="wide">نشانی تحویل یا دریافت حضوری<textarea name="businessDeliveryAddress" maxlength="1000" rows="2" required placeholder="این نشانی برای همه نمایش داده نمی‌شه؛ فقط خریدار همون سفارش می‌تونه ببینتش."></textarea></label>
+          <label class="wide">چند خط درباره فروشگاهت<textarea name="businessDescription" maxlength="500" rows="3" placeholder="چه چیزهایی می‌فروشی؟"></textarea></label>
+          <p class="mvp-hint wide">شماره و ایمیل خصوصیت توی ویترین عمومی دیده نمی‌شه. مشتری از همین صفحه درخواست خرید می‌فرسته.</p>
+          <div class="wide"><button class="action-button" type="submit" id="store-profile-save">ذخیره اطلاعات</button><p class="form-status" id="store-profile-status" role="status"></p></div>
         </form>
         <div class="divider-line" aria-hidden="true"></div>
+        <section aria-labelledby="seller-receiving-title">
+          <h3 id="seller-receiving-title">چطور پولت رو می‌گیری؟ ۹۳٪ باقی‌مونده</h3>
+          <p class="panel-sub">خریدار ۹۳٪ باقی‌مونده رو مستقیم به خودت می‌ده. اطلاعات دریافتت فقط برای خریدار همون سفارش نمایش داده می‌شه. رینوویکس این پول رو دریافت یا نگهداری نمی‌کنه.</p>
+          <p class="mvp-hint" id="seller-receiving-current" role="status">هنوز چطور پولت رو می‌گیری؟ت رو ثبت نکردی.</p>
+          <form class="mvp-form" id="seller-receiving-form">
+            <label>چطور پولت رو می‌گیری؟<select name="method" id="seller-receiving-method" required><option value="cash_on_handoff">نقدی موقع تحویل</option><option value="card_to_card">کارت‌به‌کارت</option><option value="iban_transfer">واریز به شماره شبا</option></select></label>
+            <label id="seller-receiving-holder-wrap" hidden>نام صاحب حساب<input name="accountHolderName" maxlength="160" autocomplete="off"></label>
+            <label id="seller-receiving-card-wrap" hidden>شماره کارت<input name="cardNumber" type="text" inputmode="numeric" dir="ltr" maxlength="24" autocomplete="off" placeholder="شماره ۱۶ رقمی کارت"></label>
+            <label id="seller-receiving-iban-wrap" hidden>شماره شبا<input name="iban" type="text" inputmode="text" dir="ltr" maxlength="34" autocomplete="off" placeholder="IR و ۲۴ رقم"></label>
+            <p class="mvp-hint wide">برای امنیت، شماره کامل کارت و شبا دوباره نشون داده نمی‌شه. اگر خواستی عوضش کنی، شماره جدید رو کامل وارد کن. اطلاعاتت رمزنگاری می‌شه.</p>
+            <div class="wide"><button class="action-button" type="submit" id="seller-receiving-save">ذخیره چطور پولت رو می‌گیری؟</button><p class="form-status" id="seller-receiving-status" role="status"></p></div>
+          </form>
+        </section>
+        <div class="divider-line" aria-hidden="true"></div>
         <form class="mvp-form" id="storefront-form">
-          <label>نشانی اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
-          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره نشانی</button><p class="form-status" id="storefront-status" role="status"></p></div>
+          <label>آدرس اختصاصی فروشگاه<input name="slug" maxlength="40" minlength="2" pattern="[a-z0-9][a-z0-9-]{0,38}[a-z0-9]" placeholder="my-store" required autocapitalize="off" spellcheck="false"></label>
+          <div class="wide"><button class="action-button" type="submit" id="storefront-save">ذخیره آدرس</button><p class="form-status" id="storefront-status" role="status"></p></div>
         </form>
-        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">هنوز لینک فروشگاهت آماده نشده</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">فروشگاهتو منتشر کن تا لینکش همین‌جا بیاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی نشانی ویترین</button><button type="button" id="storefront-share-link" disabled>اشتراک نشانی ویترین</button><button type="button" id="storefront-publish">انتشار فروشگاهم</button><button type="button" id="storefront-unpublish">مخفی‌کردن ویترین</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک رهگیری‌شده «شبکه‌های اجتماعی فروشنده» رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>همان لینک رهگیری‌شده رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> برای ثبت درست منبع ورود، لینک رهگیری‌شده را از بخش رشد بساز و منتشر کن؛ نشانی ساده ویترین به‌تنهایی ممکن است منبع جذب را مشخص نکند. فروش یا بازدید تضمین‌شده نیست.</div>
-        <p class="mvp-hint">در مدل مالی رینوویکس، خریدار ۷٪ مبلغ کالا را با عنوان «بیعانه خرید رینوویکس» به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. فعلاً دریافت وجه فعال نیست؛ تا تکمیل اتصال بانکی، احراز هویت و تأیید حقوقی، هیچ پرداخت واقعی انجام نمی‌شود.</p>
+        <div class="mvp-row"><div class="mvp-row-main"><b id="storefront-current">لینک فروشگاهت هنوز آماده نیست</b><a id="storefront-url" class="growth-url" dir="ltr" hidden></a><span id="storefront-url-empty">وقتی ویترینت رو منتشر کنی، لینکش اینجا میاد.</span></div><div class="mvp-row-actions"><button type="button" id="storefront-copy-link" disabled>کپی لینک</button><button type="button" id="storefront-share-link" disabled>فرستادن لینک</button><button type="button" id="storefront-publish">نمایش فروشگاه</button><button type="button" id="storefront-unpublish">مخفی‌کردن فروشگاه</button></div></div><div class="mvp-hint"><b>بعد از انتشار، این کارها رو انجام بده:</b><ol><li>لینک رهگیری‌شده «اینستاگرام و شبکه‌های اجتماعی» رو در بیوی اینستاگرام و پروفایل شبکه‌های اجتماعی قرار بده.</li><li>همان لینک رهگیری‌شده رو در استوری، پست و ریلز معرفی کن.</li><li>از متن‌های آماده رینا برای معرفی محصولات و ویترینت کمک بگیر.</li></ol> برای ثبت درست منبع ورود، لینک رهگیری‌شده را از بخش رشد بساز و منتشر کن؛ نشانی ساده ویترین به‌تنهایی ممکن است منبع جذب را مشخص نکند. فروش یا بازدید تضمین‌شده نیست.</div>
+        <p class="mvp-hint">از مبلغ مبنای کالا، ۷٪ سهم رینوویکسه و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. فعلاً پرداخت واقعی داخل رینوویکس فعال نشده؛ پس هیچ پولی از این مسیر واریز نکن.</p>
       </section>
       <section id="customers" aria-labelledby="stats-title">
-        <div class="section-head"><h2 id="stats-title">شاخص‌های اصلی</h2><span>مقادیر پس از اتصال داده نمایش داده می‌شوند</span></div>
+        <div class="section-head"><h2 id="stats-title">خلاصه وضعیت</h2><span>آمار بعد از انتخاب فروشگاهت نمایش داده می‌شه</span></div>
         <div class="stats">
-          <article class="stat"><div class="stat-top"><span class="stat-label">فرصت‌های خرید و فروش</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
+          <article class="stat"><div class="stat-top"><span class="stat-label">مشتری‌های احتمالی</span><span class="stat-icon" aria-hidden="true">♧</span></div><div class="stat-value" id="metric-leads">—</div><div class="stat-foot">مشتریان بالقوه در حال پیگیری</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">مشتریان فعال</span><span class="stat-icon" aria-hidden="true">♙</span></div><div class="stat-value" id="metric-customers">—</div><div class="stat-foot">مشتریان ثبت‌شده فروشگاه</div></article>
           <article class="stat" id="products"><div class="stat-top"><span class="stat-label">محصولات فعال</span><span class="stat-icon" aria-hidden="true">◇</span></div><div class="stat-value" id="metric-products">—</div><div class="stat-foot">محصولات قابل عرضه</div></article>
           <article class="stat"><div class="stat-top"><span class="stat-label">پیگیری‌های باز</span><span class="stat-icon" aria-hidden="true">◷</span></div><div class="stat-value" id="metric-followups">—</div><div class="stat-foot">کارهای نیازمند اقدام</div></article>
         </div>
       </section>
       <section id="acquisition-performance" aria-labelledby="acquisition-title">
-        <div class="section-head"><h2 id="acquisition-title">عملکرد جذب و تبدیل</h2><span>هم‌گروه فرصت‌های خرید و فروش ایجادشده در ۳۰ روز اخیر</span></div>
+        <div class="section-head"><h2 id="acquisition-title">مشتری‌ها از کجا میان؟</h2><span>آمار ۳۰ روز گذشته</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>نرخ تبدیل فرصت خرید و فروش به مشتری</h3>
-            <div class="panel-sub">نسبت فرصت‌های خرید و فروش ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
+            <h3>چند نفر از مشتری‌های احتمالی، مشتری شدن؟</h3>
+            <div class="panel-sub">نسبت مشتری‌های احتمالی ۳۰ روز اخیر که تاکنون به مشتری تبدیل شده‌اند</div>
             <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px">
               <div class="stat"><div class="stat-label">فرصت ایجادشده</div><div class="stat-value" id="acquisition-leads">—</div></div>
               <div class="stat"><div class="stat-label">تبدیل‌شده</div><div class="stat-value" id="acquisition-converted">—</div></div>
@@ -350,17 +365,17 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="footnote">این نرخ بر اساس زمان ایجاد فرصت محاسبه می‌شود؛ تبدیل‌های ثبت‌شده پیش از افزودن زمان‌سنجی جدید در این شاخص قابل بازسازی نیستند.</div>
           </article>
           <article class="panel">
-            <h3>عملکرد کمپین‌ها</h3>
+            <h3>نتیجه لینک‌های معرفی</h3>
             <div class="panel-sub">فقط فرصت‌های دارای کد منبع معتبر و تبدیل ثبت‌شده</div>
             <div class="mvp-list" id="campaign-funnel-list"><div class="empty">در انتظار داده‌های کمپین</div></div>
           </article>
         </div>
       </section>
       <section id="orders" aria-labelledby="orders-title">
-        <div class="section-head"><h2 id="orders-title">وضعیت سفارش‌ها</h2><span>چرخه سفارش فروشگاه</span></div>
+        <div class="section-head"><h2 id="orders-title">سفارش‌های من</h2><span>وضعیت سفارش‌ها</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>وضعیت سفارش‌ها</h3><div class="panel-sub">تفکیک بر اساس مرحله ثبت‌شده سفارش</div>
+            <h3>سفارش‌های من</h3><div class="panel-sub">هر سفارش الان توی چه مرحله‌ایه؟</div>
             <div class="order-counts">
               <div class="order-count"><span>پیش‌نویس</span><b id="order-draft">—</b></div>
               <div class="order-count"><span>تأییدشده</span><b id="order-confirmed">—</b></div>
@@ -369,21 +384,21 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             </div>
           </article>
           <article class="panel">
-            <h3>مبالغ ثبت‌شده سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
+            <h3>مبلغ سفارش‌ها</h3><div class="panel-sub">فقط سفارش‌های تأییدشده و تکمیل‌شده</div>
             <div class="totals"><span>جمع مبالغ ثبت‌شده</span><b id="recorded-totals">—</b></div>
-            <div class="footnote">این شاخص به معنی پرداخت دریافت‌شده، درآمد قطعی، سود یا موجودی حساب نیست.</div>
+            <div class="footnote">این عدد لزوماً به معنی پول دریافت‌شده یا سود تو نیست.</div>
           </article>
         </div>
       </section>
       <section id="followups" aria-labelledby="followups-title">
-        <div class="section-head"><h2 id="followups-title">پیگیری‌های مشتریان</h2><span>کارهای نزدیک و سررسیدگذشته</span></div>
+        <div class="section-head"><h2 id="followups-title">یادآوری‌های من</h2><span>کارهایی که باید انجام بدی</span></div>
         <div class="columns">
           <article class="panel">
-            <h3>پیگیری‌های پیش‌رو</h3><div class="panel-sub">نزدیک‌ترین کارهای باز فروشگاه</div>
+            <h3>کارهای بعدی</h3><div class="panel-sub">کارهایی که وقت انجامشون نزدیکه</div>
             <div class="follow-list" id="upcoming-followups"><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پیگیری‌ها پس از دریافت داده معتبر نمایش داده می‌شوند.</span></div></div>
           </article>
           <article class="panel">
-            <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای برنامه‌ریزی کارهای روزانه</div>
+            <h3>نمای وضعیت پیگیری</h3><div class="panel-sub">برای اینکه کارهات یادت نره</div>
             <div class="order-counts">
               <div class="order-count"><span>باز</span><b id="follow-open">—</b></div>
               <div class="order-count"><span>سررسیدگذشته</span><b id="follow-overdue">—</b></div>
@@ -394,35 +409,35 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         </div>
       </section>
       <section aria-labelledby="recent-title">
-        <div class="section-head"><h2 id="recent-title">آخرین سفارش‌ها</h2><span>۸ سفارش اخیر</span></div>
+        <div class="section-head"><h2 id="recent-title">سفارش‌های تازه</h2><span>۸ سفارش اخیر</span></div>
         <div class="panel table-panel">
-          <div class="table-title"><h3>سوابق سفارش</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
+          <div class="table-title"><h3>فهرست سفارش‌ها</h3><div class="panel-sub">اطلاعات پس از احراز هویت و مجوز report.read نمایش داده می‌شود.</div></div>
           <div class="table-wrap"><table><thead><tr><th>شناسه سفارش</th><th>وضعیت</th><th>مبلغ ثبت‌شده</th><th>زمان ثبت</th></tr></thead><tbody id="recent-orders"><tr><td class="empty" colspan="4"><strong>در انتظار انتخاب فروشگاه</strong><span>هیچ داده ساختگی نمایش داده نمی‌شود.</span></td></tr></tbody></table></div>
         </div>
       </section>
       <section id="product-workflow" aria-labelledby="product-workflow-title">
-        <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
-          <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">بیعانه خرید ۷٪ است و پس از تحویل موفق، بابت کمیسیون فروشنده منظور می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+        <div class="section-head"><h2 id="product-workflow-title">محصول‌های من</h2><span>محصول اضافه کن و محصول‌هات رو ببین</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>افزودن محصول جدید</h3><div class="panel-sub">قیمت رو دقیق و با واحد پول فروشگاهت وارد کن.</div>
+          <form class="mvp-form" id="product-form"><label>اسم محصول<input name="name" maxlength="160" required></label><label>کد محصول (اختیاری)<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود؛ مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد و زمان شناسایی درآمد را عوض نمی‌کند. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
-        <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ثبت فرصت خرید و فروش یا مشتری</h3><div class="panel-sub">انتخاب منبع به‌تنهایی اثبات منشأ نیست؛ فقط کد کمپین فعال و معتبر، جذب از کانال فروشنده را تأیید می‌کند.</div>
-          <form class="mvp-form" id="customer-form"><label>نوع رکورد<select name="recordType"><option value="lead">فرصت خرید و فروش</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>فهرست فرصت‌های خرید و فروش و مشتریان</h3><div class="panel-sub">اطلاعات تماس فقط برای منشأ جذب تأییدشده متعلق به فروشنده نمایش داده می‌شود؛ منشأ نامشخص و جذب‌شده توسط RINOVYX محرمانه می‌ماند.</div><div class="mvp-list" id="customer-list"></div></article></div>
+        <div class="section-head"><h2 id="customer-workflow-title">مشتری‌های من</h2><span>ثبت دستی و منبع مشخص</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت مشتری احتمالی یا مشتری</h3><div class="panel-sub">انتخاب منبع به‌تنهایی اثبات منشأ نیست؛ فقط کد کمپین فعال و معتبر، جذب از کانال فروشنده را تأیید می‌کند.</div>
+          <form class="mvp-form" id="customer-form"><label>نوع مشتری<select name="recordType"><option value="lead">مشتری احتمالی</option><option value="customer">مشتری</option></select></label><label>نام<input name="name" maxlength="160" required></label><label>ایمیل<input name="email" type="email" maxlength="254"></label><label>تلفن<input name="phone" maxlength="32"></label><label>منبع<select name="source"><option value="manual">ثبت دستی</option><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی</option><option value="other">سایر</option><option value="unknown">نامشخص</option></select></label><label>کد منبع کمپین (اختیاری)<input name="sourceCode" maxlength="32" pattern="[A-Za-z0-9]{6,32}" placeholder="مثلاً کد کمپین"></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت رکورد</button><p class="form-status" id="customer-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>فهرست مشتری‌ها</h3><div class="panel-sub">اطلاعات تماس فقط برای منشأ جذب تأییدشده متعلق به فروشنده نمایش داده می‌شود؛ منشأ نامشخص و جذب‌شده توسط RINOVYX محرمانه می‌ماند.</div><div class="mvp-list" id="customer-list"></div></article></div>
       </section>
       <section id="followup-workflow" aria-labelledby="followup-workflow-title">
-        <div class="section-head"><h2 id="followup-workflow-title">ثبت پیگیری داخلی</h2><span>بدون پیام‌رسانی خودکار</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>زمان‌بندی پیگیری</h3><div class="panel-sub">زمان باید همراه با offset معتبر وارد شود.</div>
-          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / فرصت خرید و فروش<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">عنوان پیگیری<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
+        <div class="section-head"><h2 id="followup-workflow-title">یادآوری برای خودم</h2><span>رینوویکس خودش به مشتری پیام نمی‌ده</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>زمان یادآوری</h3><div class="panel-sub">زمان یادآوری رو با ساعت محلی درست وارد کن.</div>
+          <form class="mvp-form" id="followup-form"><label class="wide">مشتری / مشتری احتمالی<select name="customerId" required><option value="">ابتدا مشتری ثبت کنید</option></select></label><label class="wide">برای چی باید پیگیری کنم؟<input name="title" maxlength="160" required></label><label class="wide">زمان با offset<input name="dueAt" placeholder="2026-12-06T10:00:00+03:30" required></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit">ثبت پیگیری</button><p class="form-status" id="followup-status" role="status"></p></div></form>
         </article><article class="panel"><h3>پیگیری‌های باز</h3><div class="panel-sub">پس از تکمیل، از فهرست کارهای باز خارج می‌شوند.</div><div class="mvp-list" id="followup-list"></div></article></div>
       </section>
       <section id="order-workflow" aria-labelledby="order-workflow-title">
-        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش دستی</h2><span>ثبت سفارش به‌معنی دریافت وجه نیست</span></div>
-        <div class="mvp-grid"><article class="panel"><h3>ایجاد پیش‌نویس سفارش</h3><div class="panel-sub">هر سفارش در این فرم یک محصول و تعداد صحیح دارد.</div>
-          <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">ابتدا محصول ثبت کنید</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت داخلی<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ایجاد پیش‌نویس</button><p class="form-status" id="order-status" role="status"></p></div></form>
-        </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">تأیید سفارش، snapshot قیمت و اقلام را تثبیت می‌کند.</div><div class="mvp-list" id="order-list"></div></article></div>
+        <div class="section-head"><h2 id="order-workflow-title">ثبت سفارش</h2><span>ثبت سفارش یعنی ثبت اطلاعات؛ نه دریافت پول</span></div>
+        <div class="mvp-grid"><article class="panel"><h3>ثبت سفارش جدید</h3><div class="panel-sub">برای هر سفارش یک محصول و تعدادش رو وارد کن.</div>
+          <form class="mvp-form" id="order-form"><label class="wide">مشتری (اختیاری)<select name="customerId"><option value="">بدون اتصال به مشتری</option></select></label><label class="wide">محصول<select name="productId" required><option value="">اول یک محصول ثبت کن</option></select></label><label>تعداد<input name="quantity" type="number" min="1" max="2147483647" step="1" value="1" required></label><label class="wide">یادداشت برای خودت<textarea name="notes" maxlength="1000"></textarea></label><div class="wide"><button class="action-button" type="submit" id="order-submit">ثبت سفارش</button><p class="form-status" id="order-status" role="status"></p></div></form>
+        </article><article class="panel"><h3>سفارش‌های اخیر</h3><div class="panel-sub">با تأیید سفارش، قیمت و محصول‌های همون سفارش ثابت می‌شن.</div><div class="mvp-list" id="order-list"></div></article></div>
         <article class="panel" id="order-case-panel" hidden>
           <div class="section-head"><h3>درخواست‌های خریدار</h3><span id="order-case-order"></span></div>
           <div class="panel-sub">پاسخ‌ها ساختاریافته‌اند؛ اطلاعات تماس، نشانی یا پیام آزاد خریدار نمایش داده نمی‌شود. بستن پرونده به‌معنی لغو سفارش یا بازپرداخت وجه نیست.</div>
@@ -430,133 +445,142 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <p class="form-status" id="order-case-status" role="status"></p>
         </article>
         <article class="panel" id="order-shipping-panel" hidden>
-          <div class="section-head"><h3>اطلاعات ارسال سفارش</h3><span id="order-shipping-order"></span></div>
+          <div class="section-head"><h3>اطلاعات تحویل سفارش</h3><span id="order-shipping-order"></span></div>
           <div class="panel-sub">این اطلاعات فقط برای ارسال همین سفارش نمایش داده می‌شود و در سوابق عمومی مشتری ذخیره نمی‌شود.</div>
           <div class="mvp-list" id="order-shipping-list"></div>
           <p class="form-status" id="order-shipping-status" role="status"></p>
-          <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات ارسال</button>
+          <button class="action-button" type="button" id="order-shipping-close">بستن اطلاعات تحویل</button>
         </article>
       </section>
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
-        <div class="section-head"><h2 id="commission-workflow-title">سیاست بیعانه و کمیسیون فروشنده</h2><span>نرخ ثابت ۷٪ برای همه کالاها</span></div>
+        <div class="section-head"><h2 id="commission-workflow-title">سهم ۷٪ رینوویکس</h2><span>سهم ثابت رینوویکس: ۷٪</span></div>
         <article class="panel">
-          <div class="panel-sub">خریدار هنگام خرید ۷٪ مبلغ مبنا را به‌عنوان بیعانه به رینوویکس می‌پردازد. این مبلغ تا تکمیل موفق سفارش قابل‌استرداد است؛ پس از تأیید خریدار یا پایان مهلت اعتراض ۲ ساعته بدون اعتراض و با رعایت حقوق قانونی خریدار، بابت کمیسیون ۷٪ فروشنده منظور می‌شود. کمیسیون دوم از فروشنده دریافت نمی‌شود.</div>
+          <div class="panel-sub">خریدار هنگام خرید ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز و ثبت `deposit_verified`، کل ۷٪ فوراً درآمد رینوویکس می‌شود. تحویل کالا و مهلت دو ساعته تأیید یا اعتراض فقط وضعیت عملیاتی سفارش و رسیدگی به پرونده را تغییر می‌دهند و زمان شناسایی درآمد را تغییر نمی‌دهند. فروشنده ۹۳٪ باقی‌مانده را مستقیم از خریدار می‌گیرد و ۷٪ دوم پرداخت نمی‌کنی.</div>
           <article class="panel" style="margin-top:14px">
-            <h3>شرایط بیعانه و کمیسیون فروشنده</h3>
-            <p class="panel-sub" id="commission-policy-basis">بیعانه و کمیسیون ثابت همه هشت دسته: ۷٪ (۷۰۰ واحد پایه).</p>
+            <h3>شرایط سهم رینوویکس</h3>
+            <p class="panel-sub" id="commission-policy-basis">برای همه دسته‌های محصول، سهم رینوویکس ۷٪ است.</p>
             <div class="mvp-list" id="commission-policy-rates"></div>
-            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط بیعانه و کمیسیون"></div>
-            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط بیعانه و کمیسیون ۷٪ را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
+            <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط سهم رینوویکس"></div>
+            <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط سهم رینوویکس ۷٪ را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط بیعانه و کمیسیون ۷٪</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط سهم رینوویکس ۷٪</button>
           </article>
-          <h3>بیعانه خرید رینوویکس</h3>
-          <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به‌عنوان بیعانه به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است. فروشنده تحویل را اعلام می‌کند و خریدار ۲ ساعت برای تأیید یا اعتراض فرصت دارد؛ اعتراض، تسویه را متوقف می‌کند. در نبود اعتراض، سفارش فقط با رعایت شرایط قرارداد و حقوق قانونی خریدار می‌تواند تکمیل شود و بیعانه بابت کمیسیون ۷٪ فروشنده منظور شود. در سفارش ناموفق، کل بیعانه به خریدار برمی‌گردد.</p>
-          <div class="mvp-list" id="commission-receivable-list" hidden><div class="empty"><strong>در انتظار دریافت اطلاعات</strong><span>سررسید هر فروش پس از ثبت گزارش فروشنده نمایش داده می‌شود.</span></div></div>
-          <div class="mvp-list" id="commission-statement-list" hidden><div class="empty"><strong>در انتظار انتخاب فروشگاه</strong><span>پس از دریافت اطلاعات معتبر، صورتحساب‌ها نمایش داده می‌شوند.</span></div></div>
-          <p class="form-status" id="commission-statement-status" role="status" hidden></p>
-          <div id="commission-payment-form-container" hidden>
-            <h3>ثبت درخواست بررسی واریز</h3>
-            <p class="panel-sub" id="commission-payment-summary"></p>
-            <form class="mvp-form" id="commission-payment-form">
-              <label class="wide">شناسه پیگیری بانکی (اختیاری)<input name="paymentReference" maxlength="160" autocomplete="off"></label>
-              <label class="wide">توضیح یا اطلاعات تکمیلی (اختیاری)<textarea name="evidenceNote" maxlength="1000"></textarea></label>
-              <div class="wide"><button class="action-button" id="commission-payment-submit" type="submit">ثبت درخواست بررسی واریز</button><button class="retry-button" id="commission-payment-cancel" type="button">انصراف</button><p class="form-status" id="commission-payment-status" role="status"></p></div>
+          <article class="panel" id="seller-phone-verification" style="margin-top:14px" hidden>
+            <h3>تأیید شماره</h3>
+            <p class="panel-sub">قبل از پذیرش قرارداد، باید مطمئن بشیم این شماره موبایل مال خودته. شماره رو همراه با کد کشور وارد کن.</p>
+            <form class="mvp-form" id="seller-phone-otp-form">
+              <label class="wide">شماره موبایلت
+                <input id="seller-phone-otp-phone" name="phoneE164" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="+" required>
+              </label>
+              <div class="wide">
+                <button class="action-button" id="seller-phone-otp-send" type="button" disabled>فرستادن کد</button>
+              </div>
+              <label class="wide" id="seller-phone-otp-code-wrap" hidden>کدی که برات پیامک شده
+                <input id="seller-phone-otp-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="کد ۶ رقمی">
+              </label>
+              <div class="wide">
+                <button class="action-button" id="seller-phone-otp-verify" type="button" disabled>تأیید شماره</button>
+                <p class="form-status" id="seller-phone-otp-status" role="status"></p>
+              </div>
             </form>
-          </div>
-          <p class="mvp-hint">این پذیرش فقط ثبت مطالعه سیاست مالی است و جایگزین قرارداد حقوقی همکاری و شرایط مستقل بیعانه نیست. ثبت پذیرش قرارداد بیعانه پس از تکمیل احراز هویت و انتشار نسخه تأییدشده فعال می‌شود.</p>
+            <p class="mvp-hint">این کد فقط نشون می‌ده به این شماره دسترسی داری؛ جای احراز هویت رسمی رو نمی‌گیره.</p>
+          </article>
+          <article class="panel" id="seller-deposit-contract-panel" style="margin-top:14px">
+            <h3>قرارداد کامل همکاری فروشنده</h3>
+            <p class="panel-sub" id="seller-deposit-contract-status" role="status">وضعیت نسخه رسمی قرارداد در حال بررسی است.</p>
+            <div class="panel-sub" id="seller-deposit-contract-text" style="white-space:pre-wrap;max-height:420px;overflow:auto" hidden></div>
+            <label class="mvp-hint" id="seller-deposit-contract-confirm-wrap" style="display:block" hidden>
+              <input type="checkbox" id="seller-deposit-contract-confirm" style="width:auto;vertical-align:middle">
+              متن کامل قرارداد و نسخه نمایش‌داده‌شده را مطالعه کردم و می‌پذیرم.
+            </label>
+            <p class="form-status" id="seller-deposit-contract-accept-status" role="status"></p>
+            <button class="action-button" type="button" id="seller-deposit-contract-accept" disabled hidden>پذیرش قرارداد کامل همکاری</button>
+          </article>
+          <h3>تقسیم مبلغ خرید</h3>
+          <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد و بعد از اینکه دریافت واقعی این مبلغ بررسی و تأیید شد، ۷٪ درآمد رینوویکس می‌شه. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. اعلام تحویل و پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند؛ این رویدادها درآمد ۷٪ را معلق، آزاد یا شناسایی نمی‌کنند. اگر طبق قانون لازم باشه سهم ۷٪ برگردونده بشه، اصلاح مالی با مجوز و همراه با سابقه اصلی ثبت می‌شه. حقوق قانونی خریدار درباره انصراف، کالای معیوب یا مغایر، ضمانت و مرجوعی محفوظ است.</p>
+          <p class="mvp-hint">این بخش فقط شرایط مالی رو توضیح می‌ده؛ قرارداد کامل همکاری جداست. پذیرش قرارداد اصلی بعد از تأیید هویت و بررسی حقوقی متن نهایی فعال می‌شه.</p>
         </article>
       </section>
       
-      <section id="seller-assistant" aria-labelledby="seller-assistant-title">
-        <div class="section-head"><h2 id="seller-assistant-title">دستیار هوشمند فروشنده</h2><span>راهنمای پنل و مدیریت فروشگاه</span></div>
-        <article class="panel rina-chat-panel" aria-label="گفت‌وگو با دستیار فروشنده">
-          <div class="section-head"><h3>هر سؤالی درباره فروشگاهت داری، بپرس</h3><button class="retry-button" id="seller-assistant-new" type="button">گفت‌وگوی جدید</button></div>
-          <p class="panel-sub">برای شناخت امکانات پنل، مشاهده اطلاعات فروشگاه و بررسی محصولات ثبت‌شده راهنمایی بگیر. دستیار فقط پروفایل و کاتالوگ همین فروشگاه را می‌خواند؛ برای تغییر قیمت، موجودی، انتشار یا پیگیری سفارش، خودت از بخش مربوط پنل اقدام کن.</p>
-          <div class="rina-chat-messages" id="seller-assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="rina-chat-message rina-chat-message-agent"><strong>دستیار فروشنده</strong><p>سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟</p></div>
-          </div>
-          <form class="rina-chat-form" id="seller-assistant-form">
-            <label class="wide" for="seller-assistant-input">سؤالت رو اینجا بنویس</label>
-            <textarea id="seller-assistant-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً چطور محصول جدید اضافه کنم یا موجودی رو اصلاح کنم؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="seller-assistant-status" role="status"></span><button class="action-button" id="seller-assistant-send" type="submit" disabled>بفرست</button></div>
-          </form>
-          <p class="mvp-hint">در نسخه اول، دستیار راهنمایی می‌کند و اطلاعات فروشگاه را می‌خواند؛ تغییر قیمت، موجودی، انتشار، سفارش یا اطلاعات مالی فقط از مسیرهای اصلی پنل و با تأیید خودت انجام می‌شود.</p>
-          <div class="section-head"><h3>پیشنهاد پاسخ به پیام مشتری</h3><span>فقط برای مالک، مدیر یا ادمین فروشگاه</span></div>
-          <p class="panel-sub">محصول و پیام مشتری را انتخاب کن تا یک پاسخ پیشنهادی بر پایه اطلاعات ثبت‌شده همان محصول ساخته شود. متن را خودت بررسی و در صورت تمایل دستی ارسال کن؛ این ابزار هیچ پیامی نمی‌فرستد.</p>
-          <form class="mvp-form" id="seller-reply-form">
-            <label class="wide">محصول
-              <select id="seller-reply-product" name="productId" required><option value="">ابتدا فروشگاه را انتخاب کن</option></select>
-            </label>
-            <label class="wide">پیام مشتری (اختیاری)
-              <textarea id="seller-reply-customer-message" name="customerMessage" rows="3" maxlength="1200" placeholder="مثلاً سلام، این محصول موجوده و هزینه ارسال چقدره؟"></textarea>
-            </label>
-            <label>لحن پاسخ
-              <select id="seller-reply-tone" name="tone"><option value="professional">حرفه‌ای</option><option value="friendly">صمیمی</option><option value="concise">کوتاه</option></select>
-            </label>
-            <div class="wide"><button class="action-button" id="seller-reply-submit" type="submit" disabled>ساخت پیش‌نویس پاسخ</button><p class="form-status" id="seller-reply-status" role="status"></p></div>
-          </form>
-          <article class="mvp-list" id="seller-reply-output" hidden aria-live="polite">
-            <div class="mvp-row"><div class="mvp-row-main"><b>پیش‌نویس پاسخ</b><span id="seller-reply-draft"></span></div></div>
-            <div class="mvp-row"><div class="mvp-row-main"><b>پیشنهاد اقدام فروشنده</b><span id="seller-reply-action"></span></div></div>
-            <p class="mvp-hint" id="seller-reply-safety">این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.</p>
-          </article>
-        </article>
-      </section>
       <section id="marketing-agent" aria-labelledby="marketing-agent-title">
-        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ دستیار بازاریابی محصول</h2><span>یک دستیار، متن‌های ساده محصول، بدون انتشار خودکار</span></div>
+        <div class="section-head"><h2 id="marketing-agent-title">رینا؛ کمک‌یار معرفی محصول</h2><span>برای معرفی بهتر محصول‌هات؛ بدون انتشار خودکار</span></div>
         <article class="panel rina-chat-panel" aria-label="گفت‌وگو با رینا">
-          <div class="section-head"><h3>گفت‌وگوی مستقیم با رینا</h3><button class="retry-button" id="rina-new-conversation" type="button">گفت‌وگوی جدید</button></div>
-          <p class="panel-sub">درباره معرفی محصولت بپرس؛ رینا با اطلاعات واقعی همان محصول، متن ساده و قابل‌استفاده برای معرفی در شبکه‌های اجتماعی می‌سازد.</p>
+          <div class="section-head"><h3>با رینا حرف بزن</h3><button class="retry-button" id="rina-new-conversation" type="button">شروع گفت‌وگوی تازه</button></div>
+          <p class="panel-sub">هرچی درباره معرفی محصولت می‌خوای از رینا بپرس. با اطلاعاتی که خودت ثبت کردی، برات متن آماده می‌کنه.</p>
           <div class="rina-chat-messages" id="rina-chat-messages" role="log" aria-live="polite" aria-relevant="additions">
-            <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم. بگو روی کدام محصول یا بخش بازاریابی فروشگاهت کار کنیم.</p></div>
+            <div class="rina-chat-message rina-chat-message-agent"><strong>رینا</strong><p>سلام! من رینا هستم 🌷 بگو کدوم محصول رو می‌خوای قشنگ‌تر معرفی کنیم؟</p></div>
           </div>
           <form class="rina-chat-form" id="rina-chat-form">
-            <label class="wide" for="rina-chat-input">پیامت به رینا</label>
-            <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً برای معرفی این محصول در اینستاگرام چه پیشنهادی داری؟"></textarea>
-            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit" disabled>ارسال به رینا</button></div>
+            <label class="wide" for="rina-chat-input">پیامت برای رینا</label>
+            <textarea id="rina-chat-input" name="message" rows="3" maxlength="4000" required placeholder="مثلاً: برای معرفی این محصول توی اینستاگرام چی بنویسم؟"></textarea>
+            <div class="rina-chat-actions"><span class="form-status" id="rina-chat-status" role="status"></span><button class="action-button" id="rina-chat-send" type="submit" disabled>فرستادن پیام</button></div>
           </form>
-          <p class="mvp-hint">رینا فقط پیشنهاد و پیش‌نویس آماده می‌کند؛ انتشار، بفرست، تبلیغ پولی و تغییر قیمت یا موجودی خودکار انجام نمی‌شود. اگر موتور هوش مصنوعی امن و بدون هزینه فعال نباشد، رینا صادقانه اعلام می‌کند که فعلاً در دسترس نیست.</p>
+          <p class="mvp-hint">رینا برات متن و پیشنهاد آماده می‌کنه؛ خودش چیزی منتشر نمی‌کنه، پیام نمی‌فرسته و قیمت یا موجودی رو عوض نمی‌کنه. اگر فعلاً در دسترس نباشه، بهت می‌گه.</p>
+        </article>
+        <article class="panel" id="rina-prospect-panel" aria-labelledby="rina-prospect-title">
+          <div class="section-head"><h3 id="rina-prospect-title">شکارچی هوشمند مشتری</h3><button class="retry-button" id="rina-prospect-refresh" type="button" disabled>به‌روزرسانی سرنخ‌ها</button></div>
+          <p class="panel-sub">رینا دو مسیر را پشتیبانی می‌کند: کشف صفحات و فروشگاه‌های مرتبط برای جذب مشتری، و شناسایی محتوای عمومی دارای نشانه قصد خرید. فرصت‌ها پس از دریافت از منابع مجاز، با دلیل و اولویت برای بررسی تو نمایش داده می‌شوند.</p>
+          <p class="mvp-hint">با فعال‌کردن این گزینه، به رینا اجازه می‌دهی در آینده از منابع عمومی و مجاز برای کشف صفحات مرتبط و نشانه‌های قصد خرید استفاده کند. فعال‌سازی این گزینه به‌تنهایی به معنی اتصال منبع یا شروع جست‌وجوی زنده نیست.</p>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0">
+            <label for="rina-prospect-enabled" style="display:flex;align-items:center;gap:8px">
+              <input id="rina-prospect-enabled" type="checkbox" style="width:auto" disabled>
+              اجازه کشف فرصت‌های مشتری برای این فروشگاه
+            </label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;width:100%">
+              <label for="rina-prospect-mode-related" style="display:flex;align-items:center;gap:8px">
+                <input id="rina-prospect-mode-related" type="checkbox" style="width:auto" disabled checked>
+                کشف صفحات و فروشگاه‌های مرتبط
+              </label>
+              <label for="rina-prospect-mode-intent" style="display:flex;align-items:center;gap:8px">
+                <input id="rina-prospect-mode-intent" type="checkbox" style="width:auto" disabled checked>
+                شناسایی محتوای عمومی دارای قصد خرید
+              </label>
+            </div>
+            <button class="retry-button" id="rina-prospect-preferences-save" type="button" disabled>ذخیره اجازه</button>
+          </div>
+          <p class="form-status" id="rina-prospect-preferences-status" role="status">برای تنظیم اجازه کشف، فروشگاهت را انتخاب کن.</p>
+          <p class="form-status" id="rina-prospect-status" role="status">برای مشاهده سرنخ‌های ثبت‌شده، فروشگاهت را انتخاب کن.</p>
+          <div class="mvp-list" id="rina-prospect-list" aria-live="polite"></div>
         </article>
         <div class="mvp-grid">
           <article class="panel">
-            <h3>ساخت متن معرفی محصول</h3>
+            <h3>نوشتن متن معرفی محصول</h3>
             <div class="panel-sub">از نام، توضیحات و قیمت ثبت‌شده محصول استفاده می‌شود؛ متن‌ها پیش‌نویس‌اند و قبل از انتشار باید بررسی شوند.</div>
             <form class="mvp-form" id="marketing-agent-form">
-              <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">ابتدا محصول ثبت کنید</option></select></label>
+              <label class="wide">محصول<select name="productId" id="marketing-product-select" required><option value="">اول یک محصول ثبت کن</option></select></label>
               <label>کانال<select name="channel"><option value="instagram">اینستاگرام</option><option value="website">وب‌سایت</option><option value="referral">معرفی مشتری</option><option value="offline">بازاریابی حضوری</option></select></label>
               
-              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">ساخت متن معرفی محصول</button><p class="form-status" id="marketing-status" role="status"></p></div>
+              <div class="wide"><button class="action-button" id="marketing-generate" type="submit">نوشتن متن معرفی محصول</button><p class="form-status" id="marketing-status" role="status"></p></div>
             </form>
             <p class="mvp-hint">رینا فقط با اطلاعات ثبت‌شده محصول، متن معرفی می‌سازد. خودت متن را بررسی و در کانال‌های کسب‌وکارت منتشر می‌کنی؛ هیچ پیام یا محتوایی خودکار ارسال نمی‌شود.</p>
           </article>
           <article class="panel">
-            <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">پیش‌نویس‌ها از موتور قواعد محلی ساخته می‌شوند؛ هر متن را جداگانه کپی و بازبینی کنید.</div>
+            <h3>متن‌های پیشنهادی رینا</h3><div class="panel-sub">این متن‌ها پیشنهاد رینان؛ قبل از استفاده بخون و هرجا لازم بود ویرایششون کن.</div>
             <div id="marketing-draft-output" class="mvp-list"><div class="empty"><strong>هنوز متنی تولید نشده است</strong><span>یک محصول انتخاب و دکمه تولید را بزنید.</span></div></div>
             <p class="form-status" id="marketing-save-status" role="status"></p>
           </article>
         </div>
         <div class="footnote">این متن‌ها فقط پیش‌نویس‌اند؛ هیچ کمپین، پیام یا محتوایی خودکار منتشر یا ارسال نمی‌شود. متن را بررسی کن و خودت در کانال‌های کسب‌وکارت به اشتراک بگذار.</div>
         <article class="panel" style="margin-top:14px" hidden>
-          <div class="section-head"><h3>عملکرد کمپین‌ها</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
-          <div class="panel-sub">فرصت‌های خرید و فروش، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
+          <div class="section-head"><h3>نتیجه لینک‌های معرفی</h3><button class="retry-button" id="marketing-performance-refresh" type="button" disabled>به‌روزرسانی گزارش</button></div>
+          <div class="panel-sub">مشتری‌های احتمالی، مشتریان و سفارش‌های منتسب از طریق کد کمپین</div>
           <div class="mvp-list" id="marketing-performance-list"><div class="empty"><strong>گزارش هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های انتسابی نمایش داده می‌شوند.</span></div></div>
           <p class="form-status" id="marketing-performance-status" role="status"></p>
           <p class="mvp-hint">مبالغ سفارش، مبلغ ثبت‌شده‌اند و به معنی پرداخت قطعی نیستند. هزینه تبلیغات و ROAS تا اتصال داده معتبر هزینه در این گزارش محاسبه نمی‌شود.</p>
         </article>
         <div class="mvp-grid" style="margin-top:14px" hidden>
           <article class="panel">
-            <div class="section-head"><h3>تحلیل عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
+            <div class="section-head"><h3>خلاصه عملکرد فروشگاه</h3><button class="retry-button" id="agent-analysis-refresh" type="button" disabled>به‌روزرسانی تحلیل</button></div>
             <div class="panel-sub">تحلیل فقط‌خواندنی ۳۰ روز اخیر بر اساس اطلاعات ثبت‌شده همین فروشگاه</div>
             <div class="mvp-list" id="agent-analysis-output"><div class="empty"><strong>تحلیل هنوز بارگذاری نشده است</strong><span>پس از انتخاب فروشگاه، داده‌های واقعی از API دریافت می‌شوند.</span></div></div>
             <p class="form-status" id="agent-analysis-status" role="status"></p>
             <p class="mvp-hint">مبالغ سفارش اثبات پرداخت، درآمد شناسایی‌شده یا سود نیستند. هزینه تبلیغات و ROAS بدون داده معتبر هزینه محاسبه نمی‌شود.</p>
           </article>
           <article class="panel">
-            <h3>پیشنهاد بازیابی فرصت خرید و فروش</h3>
+            <h3>پیشنهاد بازیابی مشتری احتمالی</h3>
             <div class="panel-sub">پیشنهاد پیگیری برای یک رکورد؛ بدون ساخت وظیفه یا بفرست</div>
             <form class="mvp-form" id="agent-recovery-form">
-              <label class="wide">مشتری یا فرصت خرید و فروش<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
+              <label class="wide">مشتری یا مشتری احتمالی<select name="customerId" id="agent-recovery-customer" required><option value="">ابتدا رکورد ثبت کنید</option></select></label>
               <div class="wide"><button class="action-button" id="agent-recovery-submit" type="submit" disabled>دریافت پیشنهاد پیگیری</button><p class="form-status" id="agent-recovery-status" role="status"></p></div>
             </form>
             <div class="mvp-list" id="agent-recovery-output"><div class="empty"><strong>هنوز پیشنهادی دریافت نشده است</strong><span>یک رکورد انتخاب کنید تا عامل پیشنهاد متناسب ارائه کند.</span></div></div>
@@ -565,13 +589,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       
       </section>
       <section id="growth-engine" aria-labelledby="growth-engine-title">
-        <div class="section-head"><h2 id="growth-engine-title">رشد و معرفی فروشگاه</h2><span>لینک‌های قابل رهگیری برای کانال‌های جذب</span></div>
+        <div class="section-head"><h2 id="growth-engine-title">معرفی و رشد فروشگاه</h2><span>لینک بساز و برای مشتری‌هات بفرست</span></div>
         <div class="mvp-grid">
           <article class="panel">
-            <h3>ساخت لینک اشتراک‌گذاری</h3>
-            <div class="panel-sub">هر لینک به همین فروشگاه متصل است. منبع جذب از رکورد معتبر سمت سرور خوانده می‌شود.</div>
+            <h3>ساخت لینک فروشگاه</h3>
+            <div class="panel-sub">هر لینک مخصوص همین فروشگاهه. با این لینک‌ها می‌تونی بفهمی مشتری از کجا اومده.</div>
             <form class="mvp-form" id="growth-link-form">
-              <label>نوع لینک
+              <label>چه لینکی می‌خوای؟
                 <select id="growth-link-kind" name="kind">
                   <option value="store">لینک اصلی فروشگاه</option>
                   <option value="product">لینک محصول</option>
@@ -580,16 +604,16 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
                   
                 </select>
               </label>
-              <label>کانال جذب
+              <label>از کجا می‌خوای لینک رو پخش کنی؟
                 <select id="growth-link-channel" name="channel">
-                  <option value="seller_social">شبکه‌های اجتماعی فروشنده</option>
-                  <option value="smart_marketing_agent">عامل بازاریابی هوشمند</option>
+                  <option value="seller_social">اینستاگرام و شبکه‌های اجتماعی</option>
+                  <option value="smart_marketing_agent">رینا</option>
                   
                   
                   <option value="customer_referral">معرفی مشتری</option>
                   <option value="seller_referral">معرفی فروشنده</option>
                   
-                  <option value="offline_qr">QR و معرفی حضوری</option>
+                  <option value="offline_qr">کد QR و معرفی حضوری</option>
                 </select>
               </label>
               <label id="growth-product-field" class="wide growth-field" hidden>محصول
@@ -622,7 +646,17 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           <p class="form-status" id="growth-referrals-status" role="status"></p>
         </article>
       </section>
-      <footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
+            <section class="seller-marketplace-entry" id="seller-marketplace-entry" aria-label="بازارچه رینوویکس">
+        <a class="seller-marketplace-entry__link" href="/marketplace" aria-label="ورود به بازارچه رینوویکس">
+          <img class="seller-marketplace-entry__logo" src="/assets/rinovyx-official-logo.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
+          <span class="seller-marketplace-entry__copy">
+            <strong>بازارچه رینوویکس</strong>
+            <span>کسب‌وکارهای دوست‌داشتنی، کنار هم.</span>
+            <span class="seller-marketplace-entry__cta">ورود به بازارچه <span aria-hidden="true">←</span></span>
+          </span>
+        </a>
+      </section>
+<footer class="footer">RINOVYX · داشبورد Private Alpha · داده‌های نمایش‌داده‌شده فقط از API احراز هویت‌شده</footer>
     </main>
   </div>
 <script>
@@ -650,10 +684,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let orders = [];
   let storefront = null;
   let storeProfile = null;
+  let sellerReceivingDetails = null;
   let commissionPolicy = null;
+  let sellerDepositTerms = null;
+  let sellerDepositTermsError = null;
   let currentMarketingDraft = null;
   let pendingMarketingRequest = null;
-  let activeCommissionSubmission = null;
+  let activePhoneOtpEventId = null;
+  let activePhoneOtpPhone = null;
+  let verifiedPhoneOtpPhone = null;
 
   async function api(path, method = "GET", body, idempotencyKey) {
     const headers = { "Accept": "application/json" };
@@ -674,7 +713,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       ...(body === undefined ? {} : { body:JSON.stringify(body) }) });
     const payload = await response.json().catch(() => ({}));
     if (response.status === 401) { signedOut(); throw new Error("session_required"); }
-    if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : "request_failed");
+    if (!response.ok) throw Object.assign(new Error(typeof payload.error === "string" ? payload.error : "request_failed"), { payload });
     return payload;
   }
   function readSellerReferralCookie() {
@@ -716,10 +755,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         api("/store/follow-ups"+query+"&status=open"),api("/store/orders"+query)
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const [storefrontResponse,profileResponse,policyResponse]=await Promise.all([
+      const [storefrontResponse,profileResponse,policyResponse,receivingResponse,termsResponse]=await Promise.all([
         api("/store/storefront"+query).catch(()=>({storefront:null})),
         api("/store/profile"+query).catch(()=>({store:null})),
-        api("/commission/policy"+query).catch(()=>({policy:null}))
+        api("/commission/policy"+query).catch(()=>({policy:null})),
+        api("/store/receiving-details"+query).catch(()=>({configured:false,details:null})),
+        api("/seller/deposit-terms"+query).catch(error=>({error:error instanceof Error?error.message:"seller_terms_unavailable"}))
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
       products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
@@ -727,130 +768,23 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       storefront=storefrontResponse.storefront??null;
       storeProfile=profileResponse.store??null;
       commissionPolicy=policyResponse.policy??null;
+      sellerDepositTerms=termsResponse.contract&&typeof termsResponse.contract==="object"?termsResponse:null;
+      sellerDepositTermsError=typeof termsResponse.error==="string"?termsResponse.error:null;
+      sellerReceivingDetails=receivingResponse.configured===true&&receivingResponse.details&&typeof receivingResponse.details==="object"
+        ? receivingResponse.details : null;
       renderMvpData();
+      $("rina-prospect-refresh").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-enabled").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-mode-related").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-mode-intent").disabled=!hasSelectedCapability("canManageMarketing");
+      $("rina-prospect-preferences-save").disabled=!hasSelectedCapability("canManageMarketing");
+      void loadRinaProspectPreferences();
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
+      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;sellerReceivingDetails=null;commissionPolicy=null;sellerDepositTerms=null;sellerDepositTermsError="seller_terms_unavailable";renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
     }
   }
-  function formatCommissionMinorUnits(value, exponent) {
-    try {
-      const amount=BigInt(value);
-      const digits=Math.max(0,Math.min(3,Number(exponent)||0));
-      const scale=10n**BigInt(digits);
-      const whole=amount/scale;
-      if(!digits)return whole.toString();
-      const fraction=(amount%scale).toString().padStart(digits,"0").replace(/0+$/u,"");
-      return fraction?whole.toString()+"."+fraction:whole.toString();
-    } catch { return "—"; }
-  }
-  async function loadCommissionStatements(tenantId,generation) {
-    const list=$("commission-statement-list");
-    try {
-      const result=await api("/commission/statements?tenantId="+encodeURIComponent(tenantId));
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const statements=Array.isArray(result.statements)?result.statements:[];
-      list.textContent="";
-      if(!statements.length)showEmpty(list,"صورتحسابی ثبت نشده است","پس از بسته‌شدن دوره تسویه و ایجاد صورتحساب، اطلاعات اینجا نمایش داده می‌شود.");
-      const labels={open:"در حال محاسبه",closed:"بسته‌شده و در انتظار تسویه",settled:"تسویه‌شده",disputed:"دارای اختلاف",partially_settled:"تسویه بخشی"};
-      statements.forEach(item=>{
-        const exponent=Number(item.currency_minor_unit_exponent)||0;
-        const payable=formatCommissionMinorUnits(item.payable_amount_minor_units,exponent);
-        const payableMinor=String(item.payable_amount_minor_units??"0");
-        const gross=formatCommissionMinorUnits(item.gross_commission_minor_units,exponent);
-        const due=formatCommissionMinorUnits(item.amount_due_minor_units,exponent);
-        const stateLabel=item.has_pending_payment_submission===true?"در انتظار بررسی مسئول مالی":(labels[item.state]||item.state||"نامشخص");
-        const actions=[];
-        if(item.state==="closed"&&item.has_pending_payment_submission!==true&&/^[0-9]+$/u.test(payableMinor)&&BigInt(payableMinor)>0n&&hasSelectedCapability("canManageCommissions")){
-          actions.push({label:"ثبت درخواست بررسی واریز",run:()=>{
-            activeCommissionSubmission={statementId:String(item.statement_id),amountMinorUnits:payableMinor,currencyCode:String(item.currency_code||""),idempotencyKey:crypto.randomUUID()};
-            $("commission-payment-summary").textContent="مبلغ دقیق قابل پرداخت: "+payable+" "+String(item.currency_code||"")+" · دوره "+String(item.settlement_date||"—")+". پس از انتقال بانکی، شناسه پیگیری را در صورت وجود وارد کنید.";
-            $("commission-payment-form-container").hidden=false;
-            $("commission-payment-form").reset();
-            setFormStatus("commission-payment-status","");
-          }});
-        }
-        makeRow(list,stateLabel,
-          "دوره "+String(item.settlement_date||"—")+" · پورسانت "+gross+" "+String(item.currency_code||"")+
-          " · مانده قابل پرداخت "+payable+" "+String(item.currency_code||"")+
-          " · مبلغ صورتحساب "+due+" "+String(item.currency_code||""),actions);
-      });
-      setFormStatus("commission-statement-status","اطلاعات صورتحساب از سرویس احراز هویت‌شده دریافت شد. تأیید واریز مستقل است.","success");
-    } catch(error) {
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      list.textContent="";
-      showEmpty(list,"صورتحساب در دسترس نیست","اطلاعات تسویه هنوز بارگذاری نشده یا سرویس مربوطه در دسترس نیست.");
-      setFormStatus("commission-statement-status","بارگذاری صورتحساب انجام نشد؛ پس از تکمیل زیرساخت پایگاه داده دوباره بررسی می‌شود.","error");
-    }
-  }
-  async function loadCommissionReceivables(tenantId,generation) {
-    const list=$("commission-receivable-list");
-    try {
-      const result=await api("/commission/receivables?tenantId="+encodeURIComponent(tenantId));
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      const receivables=Array.isArray(result.receivables)?result.receivables:[];
-      list.textContent="";
-      if(!receivables.length)showEmpty(list,"صورتحساب فروشنده در V1 غیرفعال است","بیعانه ۷٪ از خریدار دریافت می‌شود و پس از تأیید خریدار یا پایان مهلت اعتراض ۲ ساعته بدون اعتراض، با رعایت حقوق قانونی خریدار، بابت کمیسیون فروشنده منظور می‌شود؛ فروشنده بابت همان سفارش پرداخت جداگانه‌ای ندارد.");
-      const dateText=value=>{
-        const timestamp=Date.parse(String(value??""));
-        return Number.isFinite(timestamp)
-          ?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(timestamp))
-          :"—";
-      };
-      receivables.forEach(item=>{
-        const amount=formatCommissionMinorUnits(item.commission_minor_units,item.currency_minor_unit_exponent);
-        const currency=String(item.currency_code||"");
-        const order=String(item.order_id||"");
-        makeRow(list,"پورسانت ثبت‌شده",
-          "سفارش "+(order?order.slice(0,8):"—")+" · مبلغ کمیسیون ۷٪ "+amount+" "+currency+
-          " · ثبت گزارش فروشنده: "+dateText(item.seller_receipt_recorded_at)+
-          " · وضعیت ثبت قدیمی: "+dateText(item.due_at),[]);
-      });
-    } catch {
-      if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      list.textContent="";
-      showEmpty(list,"تسویه جداگانه کمیسیون وجود ندارد","بیعانه ۷٪ رینوویکس پس از تأیید خریدار یا پایان مهلت اعتراض ۲ ساعته بدون اعتراض و با رعایت حقوق قانونی خریدار بابت کمیسیون فروشنده منظور می‌شود.");
-    }
-  }
-
-  $("commission-payment-cancel").addEventListener("click",()=>{
-    activeCommissionSubmission=null;
-    $("commission-payment-form-container").hidden=true;
-    $("commission-payment-form").reset();
-    setFormStatus("commission-payment-status","");
-  });
-  $("commission-payment-form").addEventListener("submit",async event=>{
-    event.preventDefault();
-    if(!selectedTenantId||!activeCommissionSubmission||!hasSelectedCapability("canManageCommissions"))return;
-    const button=$("commission-payment-submit");
-    const data=new FormData($("commission-payment-form"));
-    button.disabled=true;
-    setFormStatus("commission-payment-status","در حال ثبت درخواست برای بررسی مستقل…");
-    try{
-      const submission=activeCommissionSubmission;
-      const result=await api("/commission/statements/"+encodeURIComponent(submission.statementId)+"/payment-submissions?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
-        amountMinorUnits:submission.amountMinorUnits,
-        currencyCode:submission.currencyCode,
-        paymentReference:String(data.get("paymentReference")||"").trim()||undefined,
-        evidenceNote:String(data.get("evidenceNote")||"").trim()||undefined,
-        idempotencyKey:submission.idempotencyKey
-      });
-      if(!result.submission||result.submission.state!=="submitted"||result.verificationRequired!==true)throw new Error("invalid_submission_response");
-      activeCommissionSubmission=null;
-      $("commission-payment-form-container").hidden=true;
-      $("commission-payment-form").reset();
-      await loadCommissionStatements(selectedTenantId,requestGeneration);
-      setFormStatus("commission-statement-status","درخواست ثبت شد و در انتظار بررسی مسئول مالی مستقل است. ثبت درخواست به معنی تأیید واریز نیست.","success");
-    }catch(error){
-      const reason=error instanceof Error?error.message:"";
-      const message=reason==="payment_submission_already_pending"?"برای این صورتحساب درخواست بررسیِ در انتظار وجود دارد."
-        :reason==="statement_amount_or_currency_mismatch"?"مانده صورتحساب تغییر کرده است؛ فهرست را دوباره بارگذاری کنید."
-        :"ثبت درخواست انجام نشد؛ اطلاعات و دسترسی را بررسی کنید.";
-      setFormStatus("commission-payment-status",message,"error");
-    }finally{button.disabled=false;}
-  });
-
   async function loadOrderCases(orderId) {
     const tenantId=selectedTenantId;
     const generation=requestGeneration;
@@ -942,22 +876,45 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const productCategoryLabels={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
     products.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row seller-product-row";
-      const imagePreview=document.createElement("img");
-      imagePreview.alt="تصویر محصول "+item.name;
-      imagePreview.loading="lazy";
-      imagePreview.referrerPolicy="no-referrer";
-      imagePreview.width=76;
-      imagePreview.height=76;
-      imagePreview.style.cssText="width:76px;height:76px;object-fit:cover;border:1px solid #30445d;border-radius:10px;background:#0b1727;flex:none";
-      imagePreview.hidden=true;
-      imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
-      imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;});
-      imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;});
-      row.append(imagePreview);
       const main=document.createElement("div");main.className="mvp-row-main";
       const name=document.createElement("b");name.textContent=item.name;
       const detail=document.createElement("span");detail.textContent=[item.sku||"بدون SKU",productCategoryLabels[item.categoryCode]||"دسته‌بندی تعیین نشده",item.currencyCode+" "+item.price,item.stockTrackingEnabled?(item.stockQuantity===0?"ناموجود":"موجودی: "+item.stockQuantity):"بدون کنترل تعداد"].join(" · ");
       main.append(name,detail);row.append(main);
+
+      const imageMedia=document.createElement("section");
+      imageMedia.className="seller-product-media";
+      imageMedia.setAttribute("aria-label","مدیریت تصویر محصول "+item.name);
+      const imageStage=document.createElement("div");
+      imageStage.className="seller-product-media-stage";
+      const imagePlaceholder=document.createElement("div");
+      imagePlaceholder.className="seller-product-media-placeholder";
+      imagePlaceholder.textContent="بدون تصویر";
+      const imagePreview=document.createElement("img");
+      imagePreview.className="seller-product-media-preview";
+      imagePreview.alt="تصویر محصول "+item.name;
+      imagePreview.loading="lazy";
+      imagePreview.decoding="async";
+      imagePreview.referrerPolicy="no-referrer";
+      imagePreview.width=128;
+      imagePreview.height=96;
+      imagePreview.hidden=true;
+      imagePreview.addEventListener("load",()=>{imagePreview.hidden=false;imagePlaceholder.hidden=true;});
+      imagePreview.addEventListener("error",()=>{imagePreview.hidden=true;imagePlaceholder.hidden=false;});
+      imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId);
+      imageStage.append(imagePlaceholder,imagePreview);
+      const imageBody=document.createElement("div");
+      imageBody.className="seller-product-media-body";
+      const imageHeading=document.createElement("div");
+      imageHeading.className="seller-product-media-heading";
+      const imageTitle=document.createElement("b");
+      imageTitle.textContent="تصویر اصلی محصول";
+      const imageDescription=document.createElement("span");
+      imageDescription.textContent="فقط PNG استانداردِ ۸ بیتی و غیرمتحرک؛ حداکثر ۵ مگابایت و ۴ مگاپیکسل. سرور پیکسل‌ها را بازگشایی و تصویر را بدون فراداده از نو می‌سازد.";
+      imageHeading.append(imageTitle,imageDescription);
+      imageBody.append(imageHeading);
+      imageMedia.append(imageStage,imageBody);
+      row.append(imageMedia);
+
       if(canUpdateProducts){
         const actions=document.createElement("div");actions.className="mvp-row-actions";
         const categorySelect=document.createElement("select");categorySelect.setAttribute("aria-label","دسته‌بندی محصول "+item.name);
@@ -995,8 +952,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           return label;
         };
         editForm.append(
-          addField("نام محصول","name","text",item.name,160),
-          addField("شناسه / SKU","sku","text",item.sku,64),
+          addField("اسم محصول","name","text",item.name,160),
+          addField("کد محصول (اختیاری)","sku","text",item.sku,64),
           addField("توضیحات","description","textarea",item.description,2000),
           addField("قیمت با ارز فروشگاه","price","text",item.price,32)
         );
@@ -1064,28 +1021,49 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           catch{setFormStatus("product-status","بایگانی محصول انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");archive.disabled=false;}
         });
         actions.append(archive);
+        const imageControls=document.createElement("div");
+        imageControls.className="seller-product-media-controls";
+        const imageInputLabel=document.createElement("label");
+        imageInputLabel.className="seller-product-media-picker";
+        imageInputLabel.textContent="انتخاب فایل PNG";
         const imageInput=document.createElement("input");
         imageInput.type="file";
-        imageInput.accept="image/jpeg,image/png,image/webp";
-        imageInput.setAttribute("aria-label","انتخاب تصویر محصول "+item.name);
+        imageInput.accept="image/png";
+        imageInput.setAttribute("aria-label","انتخاب تصویر PNG محصول "+item.name);
         imageInput.style.maxWidth="190px";
+        imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
         const imageUpload=document.createElement("button");
         imageUpload.type="button";
-        imageUpload.textContent="بارگذاری تصویر";
+        imageUpload.className="seller-product-media-upload";
+        imageUpload.textContent="ذخیره تصویر";
         imageUpload.disabled=true;
-        imageInput.addEventListener("change",()=>{imageUpload.disabled=!imageInput.files?.[0];});
-        imageUpload.addEventListener("click",async()=>{
-          const file=imageInput.files?.[0];
-          const tenantId=selectedTenantId;
-          if(!tenantId||!file)return;
-          if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024){
-            setFormStatus("product-status","تصویر باید JPEG، PNG یا WebP و حداکثر ۵ مگابایت باشد.","error");
+        const imageGateNote=document.createElement("small");
+        imageGateNote.className="seller-product-media-status";
+        imageGateNote.textContent="تصویر خصوصی است و فقط اعضای مجاز همین فروشگاه آن را می‌بینند.";
+        imageGateNote.setAttribute("role","status");
+        imageGateNote.setAttribute("aria-live","polite");
+        imageInput.addEventListener("change",()=>{
+          const file=imageInput.files&&imageInput.files[0];
+          if(!file)return;
+          if(file.type!=="image/png"||file.size<1||file.size>10*1024*1024){
+            imageGateNote.textContent="فقط PNG تا سقف ۱۰ مگابایت پذیرفته می‌شود؛ مجموع تصاویر فروشگاه حداکثر ۱۰۰ مگابایت است.";
             imageInput.value="";
             imageUpload.disabled=true;
             return;
           }
+          imageUpload.disabled=!hasSelectedCapability("canUpdateProducts")||!imageInput.files||imageInput.files.length===0;
+          imageGateNote.textContent="فایل انتخاب شد؛ برای پردازش امن، بارگذاری را بزن.";
+        });
+        imageUpload.addEventListener("click",async()=>{
+          const file=imageInput.files&&imageInput.files[0];
+          if(!file||!selectedTenantId||!hasSelectedCapability("canUpdateProducts"))return;
+          if(file.type!=="image/png"||file.size<1||file.size>10*1024*1024){
+            imageGateNote.textContent="هر تصویر باید PNG و حداکثر ۱۰ مگابایت باشد؛ مجموع تصاویر فروشگاه حداکثر ۱۰۰ مگابایت است.";
+            return;
+          }
           imageUpload.disabled=true;
-          setFormStatus("product-status","در حال بارگذاری امن تصویر محصول…");
+          imageInput.disabled=true;
+          imageGateNote.textContent="در حال بازگشایی، حذف فراداده و ذخیره خصوصی تصویر…";
           try{
             if(!csrfToken){
               const sessionResponse=await fetch("/auth/session",{method:"GET",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
@@ -1093,33 +1071,45 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
               if(!sessionResponse.ok||session.authenticated!==true||typeof session.csrfToken!=="string")throw new Error("session_required");
               csrfToken=session.csrfToken;
             }
-            const uploadResponse=await fetch("/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(tenantId),{
+            const uploadResponse=await fetch("/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId),{
               method:"POST",credentials:"same-origin",cache:"no-store",
-              headers:{"Accept":"application/json","Content-Type":file.type,"x-infinyx-csrf":csrfToken},
+              headers:{"Content-Type":"image/png","Accept":"application/json","x-infinyx-csrf":csrfToken},
               body:file
             });
-            const payload=await uploadResponse.json().catch(()=>({}));
+            const result=await uploadResponse.json().catch(()=>({}));
             if(uploadResponse.status===401){signedOut();throw new Error("session_required");}
-            if(!uploadResponse.ok)throw new Error(typeof payload.error==="string"?payload.error:"product_image_upload_failed");
-            await loadDashboard(tenantId);
-            setFormStatus("product-status","تصویر محصول با موفقیت در فضای خصوصی ذخیره شد.","success");
+            if(!uploadResponse.ok)throw new Error(typeof result.error==="string"?result.error:"product_image_upload_failed");
+            imageInput.value="";
+            imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId)+"&v="+Date.now();
+            imagePreview.hidden=false;
+            const usedMiB=Number(result.usedBytes)/1048576;
+            const quotaMiB=Number(result.quotaBytes)/1048576;
+            imageGateNote.textContent=Number.isFinite(usedMiB)&&Number.isFinite(quotaMiB)
+              ?"تصویر امن ذخیره شد؛ مصرف فروشگاه: "+usedMiB.toFixed(2)+" از "+quotaMiB.toFixed(0)+" مگابایت."
+              :"تصویر پس از بازگشایی و حذف فراداده، به‌صورت خصوصی ذخیره شد.";
           }catch(error){
-            const reason=error instanceof Error?error.message:"";
-            const message=reason==="private_object_storage_unavailable"||reason==="private_product_image_upload_unavailable"
-              ?"فضای ذخیره‌سازی خصوصی هنوز در محیط امن فعال نشده است."
-              :reason==="session_required"?"نشست شما معتبر نیست؛ دوباره وارد شوید."
-              :"بارگذاری تصویر انجام نشد؛ نوع فایل، دسترسی و اتصال ذخیره‌سازی را بررسی کنید.";
-            setFormStatus("product-status",message,"error");
-            imageUpload.disabled=!imageInput.files?.[0];
-          }finally{imageInput.value="";imageUpload.disabled=true;}
+            const code=error instanceof Error?error.message:"";
+            imageGateNote.textContent=code==="private_object_storage_unavailable"||code==="private_product_image_upload_unavailable"
+              ?"فضای ذخیره‌سازی خصوصی در محیط فعلی آماده نیست؛ تصویر ذخیره نشد."
+              :code==="unsafe_or_unsupported_product_image"
+                ?"این PNG در قالب امن پشتیبانی‌شده نیست؛ تصویر ذخیره نشد."
+                :code==="store_image_quota_exceeded"
+                  ?"سهمیه کلی ۱۰۰ مگابایتی تصاویر این فروشگاه پر شده است؛ با حذف یا جایگزینی تصاویر قبلی فضا آزاد کن."
+                  :"بارگذاری انجام نشد؛ نشست، مجوز و اتصال را بررسی کن.";
+          }finally{
+            imageUpload.disabled=!hasSelectedCapability("canUpdateProducts")||!imageInput.files||imageInput.files.length===0;
+            imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
+          }
         });
-        actions.append(imageInput,imageUpload);
+        imageInputLabel.append(imageInput);
+        imageControls.append(imageInputLabel,imageUpload,imageGateNote);
+        imageBody.append(imageControls);
         row.append(actions);
       }
       productList.append(row);
     });
     const customerList=$("customer-list");customerList.textContent="";
-    if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
+    if(!customers.length)showEmpty(customerList,"مشتری احتمالی یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
       const actions=[];
       if(canUpdateCustomers && item.recordType==="lead")actions.push({label:"تبدیل به مشتری",run:async()=>{
@@ -1130,13 +1120,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/customers/"+encodeURIComponent(item.customerId)+"/archive?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",{archived:true});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("customer-status","بایگانی رکورد انجام نشد؛ مجوز و اتصال را بررسی کنید.","error");}
       }});
-      const acquisitionLabel=item.acquisitionClass==="seller_owned_channel"?"کانال فروشنده · تأییدشده":item.acquisitionClass==="rinovyx_agent"?"عامل بازاریابی هوشمند RINOVYX":item.acquisitionClass==="rinovyx_platform"?"پلتفرم RINOVYX":"منشأ جذب تأییدنشده";
-      makeRow(customerList,item.name,[(item.recordType==="lead"?"فرصت خرید و فروش":"مشتری"),acquisitionLabel,item.source,item.email||item.phone||"اطلاعات تماس محرمانه"].join(" · "),actions);
+      const acquisitionLabel=item.acquisitionClass==="seller_owned_channel"?"کانال فروشنده · تأییدشده":item.acquisitionClass==="rinovyx_agent"?"رینا RINOVYX":item.acquisitionClass==="rinovyx_platform"?"پلتفرم RINOVYX":"منشأ جذب تأییدنشده";
+      makeRow(customerList,item.name,[(item.recordType==="lead"?"مشتری احتمالی":"مشتری"),acquisitionLabel,item.source,item.email||item.phone||"اطلاعات تماس محرمانه"].join(" · "),actions);
     });
     setOptions($("followup-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک مشتری انتخاب کنید":"ابتدا مشتری ثبت کنید",x=>x.name);
     setOptions($("order-form").elements.customerId,customers.map(x=>({id:x.customerId,name:x.name})),"بدون اتصال به مشتری",x=>x.name);
-    setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
-    setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"ابتدا محصول ثبت کنید",x=>x.name);
+    setOptions($("order-form").elements.productId,products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"اول یک محصول ثبت کن",x=>x.name);
+    setOptions($("marketing-product-select"),products.map(x=>({id:x.productId,name:x.name})),products.length?"یک محصول انتخاب کنید":"اول یک محصول ثبت کن",x=>x.name);
      setOptions($("agent-recovery-customer"),customers.map(x=>({id:x.customerId,name:x.name})),customers.length?"یک رکورد انتخاب کنید":"ابتدا رکورد ثبت کنید",x=>x.name);
      $("agent-recovery-submit").disabled=!selectedTenantId||customers.length===0;
     const followList=$("followup-list");followList.textContent="";
@@ -1168,6 +1158,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/fulfillment/advance?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
+
       if(canUpdateOrders&&item.orderOrigin==="storefront"&&fulfillment==="dispatched")actions.push({label:"اعلام تحویل به خریدار",run:async()=>{
         try{
           const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/delivery-notice?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"delivery-notice:"+crypto.randomUUID()});
@@ -1176,8 +1167,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
           setFormStatus("order-status",deadline&&!Number.isNaN(deadline.getTime())?"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار تا "+deadline.toLocaleString("fa-IR")+" است.":"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار دو ساعت است.","success");
         }catch(error){
           if(error&&error.message==="delivery_notice_already_recorded"){
-            try{await loadDashboard(selectedTenantId);setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده؛ وضعیت سفارش به‌روز شد.","success");}
-            catch{setFormStatus("order-status","اعلام تحویل قبلاً ثبت شده است؛ برای دیدن آخرین وضعیت، سفارش‌ها را تازه‌سازی کنید.","success");}
+            try{await loadDashboard(selectedTenantId);}catch{}
+            const replayPayload=error&&error.payload&&typeof error.payload==="object"?error.payload:{};
+            const replayDeadline=typeof replayPayload.deadlineAt==="string"?new Date(replayPayload.deadlineAt):null;
+            setFormStatus("order-status",replayDeadline&&!Number.isNaN(replayDeadline.getTime())
+              ?"اعلام تحویل قبلاً ثبت شده؛ مهلت پاسخ خریدار تا "+replayDeadline.toLocaleString("fa-IR")+" است."
+              :"اعلام تحویل قبلاً ثبت شده است؛ وضعیت سفارش به‌روز شد.","success");
             return;
           }
           setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");
@@ -1189,7 +1184,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment)+(item.orderOrigin==="storefront"?" · درخواست از ویترین عمومی":""),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,(item.orderOrigin==="storefront"?"مبلغ کالا: ":"مبلغ سفارش: ")+item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
@@ -1206,15 +1201,69 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
     }
+    const depositTermsStatus=$("seller-deposit-contract-status");
+    const depositTermsText=$("seller-deposit-contract-text");
+    const depositTermsConfirmWrap=$("seller-deposit-contract-confirm-wrap");
+    const depositTermsAccept=$("seller-deposit-contract-accept");
+    if(sellerDepositTerms?.contract){
+      depositTermsText.hidden=false;
+      depositTermsText.textContent=sellerDepositTerms.contract.text;
+      depositTermsConfirmWrap.hidden=Boolean(sellerDepositTerms.acceptedAt)||!sellerDepositTerms.acceptanceEnabled;
+      $("seller-deposit-contract-confirm").checked=false;
+      if(sellerDepositTerms.acceptedAt){
+        depositTermsStatus.textContent="قرارداد کامل این نسخه قبلاً با موفقیت پذیرفته شده است.";
+      }else if(!sellerDepositTerms.commissionPolicy?.acceptedAt){
+        depositTermsStatus.textContent="ابتدا شرایط سهم ۷٪ رینوویکس را مطالعه و جداگانه بپذیر.";
+      }else if(!sellerDepositTerms.identityVerified){
+        depositTermsStatus.textContent="پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.";
+      }else if(!sellerDepositTerms.acceptanceEnabled){
+        depositTermsStatus.textContent="سرویس پیامک مجاز هنوز برای تأیید شماره آماده نیست؛ پذیرش فعلاً غیرفعال است.";
+      }else{
+        depositTermsStatus.textContent="نسخه رسمی قرارداد آماده مطالعه است. پس از تأیید شماره و انتخاب کادر پذیرش، می‌توانی قرارداد را ثبت کنی.";
+      }
+      depositTermsAccept.hidden=Boolean(sellerDepositTerms.acceptedAt)||!sellerDepositTerms.acceptanceEnabled;
+    }else{
+      depositTermsText.hidden=true;
+      depositTermsText.textContent="";
+      depositTermsConfirmWrap.hidden=true;
+      depositTermsAccept.hidden=true;
+      $("seller-deposit-contract-confirm").checked=false;
+      depositTermsStatus.textContent=sellerDepositTermsError==="seller_deposit_contract_not_published"
+        ?"نسخه نهایی و تأییدشده قرارداد هنوز منتشر نشده است؛ پذیرش قرارداد تا انتشار متن رسمی فعال نخواهد شد."
+        :"اطلاعات قرارداد فعلاً در دسترس نیست؛ بعداً دوباره بررسی می‌شود.";
+    }
+    depositTermsAccept.disabled=true;
     const profileForm=$("store-profile-form");
     profileForm.elements.name.value=storeProfile?.name??"";
+    profileForm.elements.businessCity.value=storeProfile?.businessCity??"";
+    profileForm.elements.businessDeliveryAddress.value=storeProfile?.businessDeliveryAddress??"";
     profileForm.elements.businessDescription.value=storeProfile?.businessDescription??"";
     const canManageStoreProfile=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings"));
+    const receivingForm=$("seller-receiving-form");
+    const receivingMethod=sellerReceivingDetails?.method||"cash_on_handoff";
+    receivingForm.elements.method.value=receivingMethod;
+    receivingForm.elements.accountHolderName.value="";
+    receivingForm.elements.cardNumber.value="";
+    receivingForm.elements.iban.value="";
+    const receivingLabels={cash_on_handoff:"نقدی موقع تحویل",card_to_card:"کارت‌به‌کارت",iban_transfer:"واریز به شبا"};
+    const receivingSuffix=receivingMethod==="card_to_card"&&sellerReceivingDetails?.cardLastFour
+      ?" · پایان کارت: "+sellerReceivingDetails.cardLastFour
+      :receivingMethod==="iban_transfer"&&sellerReceivingDetails?.ibanLastFour
+        ?" · پایان شبا: "+sellerReceivingDetails.ibanLastFour:"";
+    $("seller-receiving-current").textContent=sellerReceivingDetails
+      ?"روش فعلی: "+(receivingLabels[receivingMethod]||"ثبت‌شده")+receivingSuffix+" · نسخه "+String(sellerReceivingDetails.version||"—")
+      :"هنوز چطور پولت رو می‌گیری؟ت رو ثبت نکردی.";
+    updateSellerReceivingFields();
+    Array.from(receivingForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
+    $("seller-receiving-save").disabled=!canManageStoreProfile;
+    $("seller-phone-verification").hidden=!canManageStoreProfile||!sellerDepositTerms?.acceptanceEnabled||Boolean(sellerDepositTerms?.acceptedAt);
+    $("seller-phone-otp-send").disabled=!canManageStoreProfile||!sellerDepositTerms?.acceptanceEnabled;
+    $("seller-phone-otp-verify").disabled=!canManageStoreProfile||!sellerDepositTerms?.acceptanceEnabled||!activePhoneOtpEventId||Boolean(verifiedPhoneOtpPhone);
     Array.from(profileForm.elements).forEach(field=>{field.disabled=!canManageStoreProfile;});
     $("store-profile-save").disabled=!canManageStoreProfile;
     const storefrontSlugInput=$("storefront-form").elements.slug;
     storefrontSlugInput.value=storefront?.slug??"";
-    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"هنوز لینک فروشگاهت آماده نشده";
+    $("storefront-current").textContent=storefront?.status==="published"?"فروشگاه منتشر شده":storefront?.status==="suspended"?"فروشگاه تعلیق شده":storefront?.slug?"نشانی ذخیره شده؛ فروشگاه هنوز عمومی نیست":"لینک فروشگاهت هنوز آماده نیست";
     const storefrontUrl = storefront?.status === "published" && typeof storefront?.url === "string" ? storefront.url : "";
     const storefrontUrlNode = $("storefront-url");
     storefrontUrlNode.hidden = !storefrontUrl;
@@ -1232,9 +1281,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     $("followup-form").querySelector('button[type="submit"]').disabled=!selectedTenantId||!hasSelectedCapability("canManageFollowUps")||customers.length===0;
     $("order-submit").disabled=!selectedTenantId||!hasSelectedCapability("canCreateOrders")||!currencyReady||products.length===0;
     $("marketing-generate").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing")||products.length===0;
-    $("seller-assistant-send").disabled=!selectedTenantId||!hasSelectedCapability("canReadMarketing");
-    setOptions($("seller-reply-product"), products.map(item => ({ id: item.productId, name: item.name })), products.length ? "محصول را انتخاب کن" : "ابتدا محصول ثبت کن", item => item.name);
-    $("seller-reply-submit").disabled=!selectedTenantId||!hasSelectedCapability("canSuggestSalesReplies")||products.length===0;
     $("rina-chat-send").disabled=!selectedTenantId||!hasSelectedCapability("canManageMarketing");
     $("currency-hint").textContent=currencyReady?"ارز فروشگاه: "+storeCurrencyCode+". دقت اعشاری مطابق استاندارد همان ارز کنترل می‌شود.":"برای ثبت محصول و سفارش، ابتدا باید ارز فروشگاه تعیین شود؛ ارز پیش‌فرض حدس زده نمی‌شود.";
   }
@@ -1271,6 +1317,154 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
     finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
   });
+  $("seller-phone-otp-phone").addEventListener("input",()=>{
+    const current=$("seller-phone-otp-phone").value.trim();
+    if(activePhoneOtpPhone&&current!==activePhoneOtpPhone){
+      activePhoneOtpEventId=null;activePhoneOtpPhone=null;verifiedPhoneOtpPhone=null;
+      $("seller-phone-otp-code-wrap").hidden=true;$("seller-phone-otp-code").value="";
+      $("seller-phone-otp-verify").disabled=true;
+      setFormStatus("seller-phone-otp-status","شماره تغییر کرد؛ برای شماره جدید باید کد تازه دریافت کنید.","");
+      updateSellerDepositAcceptanceButton();
+    }
+  });
+  function updateSellerDepositAcceptanceButton(){
+    const canAccept=Boolean(selectedTenantId&&hasSelectedCapability("canManageStoreSettings")&&
+      sellerDepositTerms?.acceptanceEnabled&&!sellerDepositTerms?.acceptedAt&&
+      activePhoneOtpEventId&&verifiedPhoneOtpPhone&&
+      verifiedPhoneOtpPhone===$("seller-phone-otp-phone").value.trim()&&
+      $("seller-deposit-contract-confirm").checked);
+    $("seller-deposit-contract-accept").disabled=!canAccept;
+  }
+  $("seller-deposit-contract-confirm").addEventListener("change",updateSellerDepositAcceptanceButton);
+  $("seller-deposit-contract-accept").addEventListener("click",async()=>{
+    if(!sellerDepositTerms?.acceptanceEnabled||!activePhoneOtpEventId||!verifiedPhoneOtpPhone||
+       verifiedPhoneOtpPhone!==$("seller-phone-otp-phone").value.trim()||
+       !$("seller-deposit-contract-confirm").checked||!selectedTenantId||
+       !hasSelectedCapability("canManageStoreSettings"))return;
+    const button=$("seller-deposit-contract-accept");button.disabled=true;
+    try{
+      await api("/seller/deposit-terms/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{
+        contractVersion:sellerDepositTerms.contract.version,
+        contractSha256:sellerDepositTerms.contract.sha256,
+        commissionPolicyVersion:sellerDepositTerms.commissionPolicy.version,
+        commissionTermsDigest:sellerDepositTerms.commissionPolicy.termsDigest,
+        otpEventId:activePhoneOtpEventId,
+        phoneE164:verifiedPhoneOtpPhone
+      });
+      await loadDashboard(selectedTenantId);
+      setFormStatus("seller-deposit-contract-accept-status","پذیرش قرارداد کامل با موفقیت ثبت شد.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const message=reason==="seller_identity_verification_required"
+        ?"احراز هویت مستقل فروشنده هنوز ثبت نشده است."
+        :reason==="phone_verification_required"
+          ?"تأیید شماره منقضی شده است؛ دوباره کد دریافت و تأیید کن."
+          :"پذیرش قرارداد ثبت نشد؛ نسخه، شرایط و دسترسی را دوباره بررسی کن.";
+      setFormStatus("seller-deposit-contract-accept-status",message,"error");
+    }finally{updateSellerDepositAcceptanceButton();}
+  });
+  $("seller-phone-otp-code").addEventListener("input",event=>{
+    event.currentTarget.value=event.currentTarget.value.replace(/[^0-9]/gu,"").slice(0,6);
+  });
+  $("seller-phone-otp-send").addEventListener("click",async()=>{
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
+    const phone=$("seller-phone-otp-phone").value.trim();
+    const button=$("seller-phone-otp-send");button.disabled=true;
+    try{
+      const result=await api("/phone-verification/challenges","POST",{tenantId:selectedTenantId,phoneE164:phone});
+      activePhoneOtpEventId=String(result.eventId||"");activePhoneOtpPhone=phone;verifiedPhoneOtpPhone=null;
+      $("seller-phone-otp-code-wrap").hidden=!activePhoneOtpEventId;
+      $("seller-phone-otp-code").value="";
+      $("seller-phone-otp-verify").disabled=!activePhoneOtpEventId;
+      updateSellerDepositAcceptanceButton();
+      setFormStatus("seller-phone-otp-status",result.status==="send_accepted"?"درخواست ارسال توسط سرویس پذیرفته شد؛ پیامک را بررسی کنید.":"نتیجه ارسال هنوز مشخص نیست؛ اگر کد نرسید، پس از پایان محدودیت دوباره درخواست دهید.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const copy=reason==="phone_verification_unavailable"
+        ?"سرویس پیامکی هنوز به ارائه‌دهنده متصل نشده است؛ پس از تنظیم امن پنل پیامک فعال می‌شود."
+        :reason==="phone_verification_rate_limited"
+          ?"برای امنیت، تعداد درخواست‌ها محدود است. کمی بعد دوباره تلاش کنید."
+          :"شماره یا درخواست معتبر نیست؛ شماره را با کد کشور بررسی کنید.";
+      setFormStatus("seller-phone-otp-status",copy,"error");
+    }finally{
+      button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");
+    }
+  });
+  $("seller-phone-otp-verify").addEventListener("click",async()=>{
+    if(!selectedTenantId||!activePhoneOtpEventId||!activePhoneOtpPhone||!hasSelectedCapability("canManageStoreSettings"))return;
+    const code=$("seller-phone-otp-code").value.trim();
+    const button=$("seller-phone-otp-verify");button.disabled=true;
+    try{
+      await api("/phone-verification/challenges/"+encodeURIComponent(activePhoneOtpEventId)+"/verify","POST",{
+        tenantId:selectedTenantId,phoneE164:activePhoneOtpPhone,code
+      });
+      verifiedPhoneOtpPhone=activePhoneOtpPhone;
+      setFormStatus("seller-phone-otp-status","مالکیت این شماره موبایل تأیید شد. این تأیید فقط برای قرارداد همین فروشگاه استفاده می‌شود.","success");
+      updateSellerDepositAcceptanceButton();
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      setFormStatus("seller-phone-otp-status",reason==="phone_verification_unavailable"
+        ?"سرویس تأیید موقتاً در دسترس نیست؛ بعداً دوباره تلاش کنید."
+        :"کد نادرست، منقضی یا نامعتبر است؛ حداکثر پنج تلاش مجاز است.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!activePhoneOtpEventId||Boolean(verifiedPhoneOtpPhone)||!hasSelectedCapability("canManageStoreSettings");
+    }
+  });
+  function updateSellerReceivingFields(){
+    const form=$("seller-receiving-form");
+    if(!form)return;
+    const method=form.elements.method.value;
+    const cash=method==="cash_on_handoff";
+    const card=method==="card_to_card";
+    const iban=method==="iban_transfer";
+    $("seller-receiving-holder-wrap").hidden=cash;
+    $("seller-receiving-holder-wrap").style.display=cash?"none":"";
+    $("seller-receiving-card-wrap").hidden=!card;
+    $("seller-receiving-card-wrap").style.display=card?"":"none";
+    $("seller-receiving-iban-wrap").hidden=!iban;
+    $("seller-receiving-iban-wrap").style.display=iban?"":"none";
+    form.elements.accountHolderName.required=!cash;
+    form.elements.cardNumber.required=card;
+    form.elements.iban.required=iban;
+  }
+  $("seller-receiving-method").addEventListener("change",()=>{
+    const method=$("seller-receiving-method").value;
+    if(method!=="card_to_card")$("seller-receiving-form").elements.cardNumber.value="";
+    if(method!=="iban_transfer")$("seller-receiving-form").elements.iban.value="";
+    if(method==="cash_on_handoff")$("seller-receiving-form").elements.accountHolderName.value="";
+    updateSellerReceivingFields();
+  });
+  $("seller-receiving-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
+    const form=event.currentTarget;
+    const button=$("seller-receiving-save");button.disabled=true;
+    const method=form.elements.method.value;
+    const body={method};
+    if(method==="card_to_card"){
+      body.accountHolderName=form.elements.accountHolderName.value.trim();
+      body.cardNumber=form.elements.cardNumber.value.trim();
+    }else if(method==="iban_transfer"){
+      body.accountHolderName=form.elements.accountHolderName.value.trim();
+      body.iban=form.elements.iban.value.trim();
+    }
+    setFormStatus("seller-receiving-status","در حال ذخیره امن اطلاعات…");
+    try{
+      await api("/store/receiving-details?tenantId="+encodeURIComponent(selectedTenantId),"PATCH",body);
+      await loadDashboard(selectedTenantId);
+      setFormStatus("seller-receiving-status","چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد.","success");
+    }catch(error){
+      const reason=error instanceof Error?error.message:"";
+      const messages={
+        invalid_receiving_details:"نام صاحب حساب و شماره کارت یا شبای معتبر را بررسی کن.",
+        receiving_details_encryption_unavailable:"کلید رمزنگاری اختصاصی هنوز در محیط اجرا تنظیم نشده است؛ تا زمان تنظیم امن آن، اطلاعات بانکی ذخیره نمی‌شود.",
+        permission_denied:"برای تغییر چطور پولت رو می‌گیری؟، مجوز مدیریت تنظیمات فروشگاه لازم است."
+      };
+      setFormStatus("seller-receiving-status",messages[reason]||"ذخیره انجام نشد؛ ورودی‌ها، دسترسی و اتصال را بررسی کن.","error");
+    }finally{
+      button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");
+    }
+  });
   $("store-profile-form").addEventListener("submit",async event=>{
     event.preventDefault();
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;
@@ -1279,6 +1473,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const optional=value=>{const normalized=String(value??"").trim();return normalized.length?normalized:null;};
     const body={
       name:String(data.get("name")||"").trim(),
+      businessCity:optional(data.get("businessCity")),
+      businessDeliveryAddress:optional(data.get("businessDeliveryAddress")),
       businessDescription:optional(data.get("businessDescription"))
     };
     try{
@@ -1287,7 +1483,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       setFormStatus("store-profile-status","مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.","success");
     }catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"معرفی فروشگاه بیشتر از ۵۰۰ نویسه نباشه."};
+      const messages={invalid_store_name:"اسم فروشگاه رو بررسی کن.",invalid_business_description:"چند خط درباره فروشگاهت بیشتر از ۵۰۰ نویسه نباشه.",invalid_business_city:"شهر رو بررسی کن.",invalid_business_delivery_address:"نشانی تحویل رو بررسی کن."};
       setFormStatus("store-profile-status",messages[reason]||"ذخیره مشخصات انجام نشد؛ اتصال و دسترسی رو بررسی کن.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings");}
   });
@@ -1303,7 +1499,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const reason=error instanceof Error?error.message:"";
       const message=reason==="storefront_slug_unavailable"?"این نشانی قبلاً انتخاب شده است."
         :reason==="storefront_not_editable"?"نشانی فروشگاه منتشرشده از این بخش قابل تغییر نیست."
-        :"ذخیره نشانی انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
+        :"ذخیره آدرس انجام نشد؛ اتصال و دسترسی را بررسی کنید.";
       setFormStatus("storefront-status",message,"error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status==="published";}
   });
@@ -1328,21 +1524,140 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
-      setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",seller_contact_required_before_publish:"برای انتشار ویترین، شهر، شماره تماس و نشانی تحویل خصوصی فروشگاه را کامل کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      setFormStatus("storefront-status",messages[reason]||"نمایش فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
   $("storefront-unpublish").addEventListener("click",async()=>{
     if(!selectedTenantId||!hasSelectedCapability("canManageStoreSettings"))return;const button=$("storefront-unpublish");button.disabled=true;
     try{await api("/store/storefront/unpublish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه از دسترس عمومی خارج شد.","success");}
-    catch{setFormStatus("storefront-status","مخفی‌کردن ویترین انجام نشد.","error");}
+    catch{setFormStatus("storefront-status","مخفی‌کردن فروشگاه انجام نشد.","error");}
     finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||storefront?.status!=="published";}
   });
   void bindCreateForm("product-form","product-status","/store/products",d=>({name:String(d.get("name")||""),sku:String(d.get("sku")||"")||null,description:String(d.get("description")||"")||null,price:String(d.get("price")||""),categoryCode:String(d.get("categoryCode")||""),stockQuantity:String(d.get("stockQuantity")||"").trim()===""?null:Number(d.get("stockQuantity"))}));
   void bindCreateForm("customer-form","customer-status","/store/customers",d=>({recordType:String(d.get("recordType")||"lead"),name:String(d.get("name")||""),email:String(d.get("email")||"")||null,phone:String(d.get("phone")||"")||null,source:String(d.get("source")||"unknown"),sourceCode:String(d.get("sourceCode")||"").trim().toUpperCase()||null,notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("followup-form","followup-status","/store/follow-ups",d=>({customerId:String(d.get("customerId")||""),title:String(d.get("title")||""),dueAt:String(d.get("dueAt")||""),notes:String(d.get("notes")||"")||null}));
   void bindCreateForm("order-form","order-status","/store/orders",d=>({customerId:String(d.get("customerId")||"")||null,notes:String(d.get("notes")||"")||null,items:[{productId:String(d.get("productId")||""),quantity:Number(d.get("quantity"))}]}));
-  $("marketing-agent-form").addEventListener("submit",async event=>{
+  async function loadRinaProspectPreferences(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const enabledInput=$("rina-prospect-enabled");
+    const relatedInput=$("rina-prospect-mode-related");
+    const intentInput=$("rina-prospect-mode-intent");
+    const saveButton=$("rina-prospect-preferences-save");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing"))return;
+    enabledInput.disabled=true;relatedInput.disabled=true;intentInput.disabled=true;saveButton.disabled=true;
+    setFormStatus("rina-prospect-preferences-status","در حال دریافت تنظیمات اجازه کشف…");
+    try{
+      const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      enabledInput.checked=result.enabled===true;
+      const savedModes=Array.isArray(result.discoveryModes)?result.discoveryModes:[];
+      relatedInput.checked=savedModes.includes("related_pages");
+      intentInput.checked=savedModes.includes("buyer_intent");
+      if(!relatedInput.checked&&!intentInput.checked){relatedInput.checked=true;intentInput.checked=true;}
+      enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
+      setFormStatus("rina-prospect-preferences-status",enabledInput.checked
+        ?"اجازه کشف برای این فروشگاه ثبت شده است؛ مسیرهای انتخاب‌شده پس از اتصال منبع مجاز اجرا می‌شوند."
+        :"کشف فرصت‌ها برای این فروشگاه غیرفعال است.");
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        enabledInput.disabled=true;$("rina-prospect-mode-related").disabled=true;$("rina-prospect-mode-intent").disabled=true;saveButton.disabled=true;
+        setFormStatus("rina-prospect-preferences-status","تنظیم اجازه کشف دریافت نشد؛ اتصال و دسترسی فروشگاه را بررسی کن.","error");
+      }
+    }
+  }
+  async function saveRinaProspectPreferences(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const enabledInput=$("rina-prospect-enabled");
+    const relatedInput=$("rina-prospect-mode-related");
+    const intentInput=$("rina-prospect-mode-intent");
+    const saveButton=$("rina-prospect-preferences-save");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing")||enabledInput.disabled)return;
+    const enabled=enabledInput.checked;
+    const previousModes={related:relatedInput.checked,intent:intentInput.checked};
+    const discoveryModes=[...(relatedInput.checked?["related_pages"]:[]),...(intentInput.checked?["buyer_intent"]:[])];
+    if(discoveryModes.length===0){
+      setFormStatus("rina-prospect-preferences-status","حداقل یکی از دو مسیر شکار را انتخاب کن.","error");
+      return;
+    }
+    enabledInput.disabled=true;relatedInput.disabled=true;intentInput.disabled=true;saveButton.disabled=true;
+    setFormStatus("rina-prospect-preferences-status","در حال ذخیره اجازه کشف…");
+    try{
+      const result=await api("/marketing/agent/prospect-preferences?tenantId="+encodeURIComponent(tenantId),"PUT",{
+        enabled,
+        discoveryModes
+      });
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      enabledInput.checked=result.enabled===true;
+      relatedInput.checked=Array.isArray(result.discoveryModes)&&result.discoveryModes.includes("related_pages");
+      intentInput.checked=Array.isArray(result.discoveryModes)&&result.discoveryModes.includes("buyer_intent");
+      enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
+      const selectedLabel=discoveryModes.length===2?"هر دو مسیر":discoveryModes[0]==="related_pages"?"کشف صفحات مرتبط":"نشانه‌های قصد خرید";
+      setFormStatus("rina-prospect-preferences-status",result.enabled
+        ?"اجازه "+selectedLabel+" ذخیره شد. جست‌وجوی زنده تا اتصال منابع مجاز آغاز نمی‌شود."
+        :"اجازه کشف برای این فروشگاه غیرفعال شد.");
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        enabledInput.checked=!enabled;
+        relatedInput.checked=previousModes.related;intentInput.checked=previousModes.intent;
+        enabledInput.disabled=false;relatedInput.disabled=false;intentInput.disabled=false;saveButton.disabled=false;
+        setFormStatus("rina-prospect-preferences-status","ذخیره اجازه کشف انجام نشد؛ تنظیم قبلی حفظ شده است.","error");
+      }
+    }
+  }
+  $("rina-prospect-preferences-save").addEventListener("click",saveRinaProspectPreferences);
+  async function loadRinaProspects(){
+    const tenantId=selectedTenantId;
+    const generation=requestGeneration;
+    const button=$("rina-prospect-refresh");
+    const list=$("rina-prospect-list");
+    if(!tenantId||!hasSelectedCapability("canManageMarketing"))return;
+    button.disabled=true;list.textContent="";
+    setFormStatus("rina-prospect-status","در حال دریافت سرنخ‌های تأییدنشده…");
+    try{
+      const result=await api("/marketing/agent/leads?tenantId="+encodeURIComponent(tenantId));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const leads=Array.isArray(result.leads)?result.leads:[];
+      if(!leads.length){
+        setFormStatus("rina-prospect-status","هنوز سرنخی ثبت نشده است. برای جست‌وجوی زنده، اتصال منبع مجاز باید پس از تأیید API فعال شود.");
+        return;
+      }
+      setFormStatus("rina-prospect-status",leads.length+" سرنخ برای بررسی تو آماده است.");
+      leads.forEach(lead=>{
+        const sourceLabels={instagram:"اینستاگرام",facebook:"فیسبوک",tiktok:"تیک‌تاک",telegram:"تلگرام",linkedin:"لینکدین",web:"وب",seller_referral:"معرفی فروشنده"};
+        const priorityLabels={high:"اولویت بالا",medium:"اولویت متوسط",low:"اولویت پایین"};
+        const detail=[sourceLabels[lead.source]||lead.source,priorityLabels[lead.priority]||lead.priority,"امتیاز "+lead.score,"نشانه: "+lead.intent,...(Array.isArray(lead.reasons)?lead.reasons:[])].join(" · ");
+        makeRow(list,detail,lead.publicUrl,[
+          {label:"تأیید و ثبت در CRM",run:()=>reviewRinaProspect(lead.leadId,"approved")},
+          {label:"رد",run:()=>reviewRinaProspect(lead.leadId,"rejected")},
+          {label:"بازکردن منبع",run:()=>window.open(lead.publicUrl,"_blank","noopener,noreferrer")}
+        ]);
+      });
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)
+        setFormStatus("rina-prospect-status","دریافت سرنخ‌ها انجام نشد؛ اتصال و دسترسی فروشگاه را بررسی کن.","error");
+    }finally{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)button.disabled=false;
+    }
+  }
+  async function reviewRinaProspect(leadId,decision){
+    const tenantId=selectedTenantId,generation=requestGeneration;
+    try{
+      const result=await api("/marketing/agent/leads/"+encodeURIComponent(leadId)+"/review?tenantId="+encodeURIComponent(tenantId),"POST",{decision});
+      if(generation===requestGeneration&&tenantId===selectedTenantId){
+        await loadRinaProspects();
+        if(decision==="approved"&&typeof result.crmCustomerId==="string")
+          setFormStatus("rina-prospect-status","فرصه با تأیید تو به CRM فروشگاه اضافه شد.");
+      }
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)
+        setFormStatus("rina-prospect-status","ثبت تصمیم یا انتقال به CRM انجام نشد؛ مجوز و اتصال فروشگاه را بررسی کن.","error");
+    }
+  }
+  $("rina-prospect-refresh").addEventListener("click",loadRinaProspects);
+    $("marketing-agent-form").addEventListener("submit",async event=>{
     event.preventDefault();
     if(!selectedTenantId||!products.length||!hasSelectedCapability("canManageMarketing"))return;
     const form=$("marketing-agent-form");
@@ -1518,7 +1833,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     if(!tenantId)return;
     const button=$("marketing-performance-refresh");
     button.disabled=true;
-    setFormStatus("marketing-performance-status","در حال دریافت عملکرد کمپین‌ها…");
+    setFormStatus("marketing-performance-status","در حال دریافت نتیجه لینک‌های معرفی…");
     try{
       const result=await api("/marketing/agent/performance?tenantId="+encodeURIComponent(tenantId));
       if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
@@ -1575,33 +1890,18 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   };
   function clearTenantAssistantUi() {
     tenantContextGeneration += 1;
-    $("seller-assistant-messages").textContent = "";
-    sellerAssistantAppend("assistant", "سلام! برای کار با فروشگاهت چه کمکی از دستم برمیاد؟");
-    $("seller-assistant-input").value = "";
-    $("seller-assistant-input").disabled = false;
-    $("seller-assistant-send").disabled = true;
-    setFormStatus("seller-assistant-status", "");
-    $("seller-reply-form").reset();
-    $("seller-reply-output").hidden = true;
-    $("seller-reply-draft").textContent = "";
-    $("seller-reply-action").textContent = "";
-    $("seller-reply-safety").textContent = "";
-    $("seller-reply-submit").disabled = true;
-    setFormStatus("seller-reply-status", "");
     $("rina-chat-messages").textContent = "";
     rinaAppendMessage("assistant", "سلام! دوست داری متن معرفی کدام محصول را آماده کنیم؟");
     $("rina-chat-input").value = "";
     $("rina-chat-input").disabled = false;
     $("rina-chat-send").disabled = true;
     setFormStatus("rina-chat-status", "");
-    sellerAssistantConversationId = null;
-    sellerAssistantConversationTenantId = null;
     rinaConversationId = null;
     rinaConversationTenantId = null;
   }
 
   const clearDashboard = () => {
-    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; commissionPolicy=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
+    products=[]; customers=[]; followUps=[]; orders=[]; storefront=null; storeProfile=null; sellerReceivingDetails=null; commissionPolicy=null; sellerDepositTerms=null; sellerDepositTermsError=null; activePhoneOtpEventId=null; activePhoneOtpPhone=null; verifiedPhoneOtpPhone=null; storeCurrencyCode=null; storeTimezone="UTC"; selectedWorkspaceCapabilities=null;
     ["leads","customers","products","followups"].forEach(id => $("metric-"+id).textContent = "—");
     ["draft","confirmed","fulfilled","cancelled"].forEach(id => $("order-"+id).textContent = "—");
     ["open","overdue","due","completed"].forEach(id => $("follow-"+id).textContent = "—");
@@ -1613,7 +1913,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     cell.colSpan = 4; cell.className = "empty";
     cell.textContent = "برای نمایش سفارش‌ها، داده معتبر داشبورد لازم است.";
     row.append(cell); $("recent-orders").append(row);
-    ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status"].forEach(id => setFormStatus(id, ""));
+    if($("seller-phone-otp-form"))$("seller-phone-otp-form").reset();
+    if($("seller-phone-otp-code-wrap"))$("seller-phone-otp-code-wrap").hidden=true;
+    if($("seller-phone-otp-status"))setFormStatus("seller-phone-otp-status","");
+    ["product-status","customer-status","followup-status","order-status","order-case-status","store-profile-status","seller-receiving-status"].forEach(id => setFormStatus(id, ""));
     if($("order-case-panel"))$("order-case-panel").hidden=true;
     renderMvpData();
     currentMarketingDraft=null;
@@ -1652,15 +1955,15 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     customer_invite:"دعوت مشتری", seller_invite:"دعوت فروشنده", campaign:"کمپین قدیمی (غیرفعال)"
   };
   const growthChannelLabels = {
-    seller_social:"شبکه‌های اجتماعی فروشنده",
-    smart_marketing_agent:"عامل بازاریابی هوشمند",
+    seller_social:"اینستاگرام و شبکه‌های اجتماعی",
+    smart_marketing_agent:"رینا",
     platform_discovery:"کانال قدیمی (غیرفعال)",
     search_engine:"جست‌وجوی قدیمی (غیرفعال)",
     customer_referral:"معرفی مشتری",
     seller_referral:"معرفی فروشنده",
     direct:"ورود مستقیم",
     partner:"همکار قدیمی (غیرفعال)",
-    offline_qr:"QR و معرفی حضوری"
+    offline_qr:"کد QR و معرفی حضوری"
   };
   function updateGrowthForm() {
     const kind=$("growth-link-kind").value;
@@ -1692,7 +1995,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   }
   function renderGrowthLinks(items) {
     const list=$("growth-link-list");list.textContent="";
-    if(!items.length){showEmpty(list,"هنوز لینکی ساخته نشده است","نوع لینک و کانال جذب را انتخاب و اولین لینک را ایجاد کنید.");return;}
+    if(!items.length){showEmpty(list,"هنوز لینکی ساخته نشده است","چه لینکی می‌خوای؟ و از کجا می‌خوای لینک رو پخش کنی؟ را انتخاب و اولین لینک را ایجاد کنید.");return;}
     const canManage=hasSelectedCapability("canManageMarketing");
     items.forEach(item=>{
       const row=document.createElement("div");row.className="mvp-row";
@@ -1793,7 +2096,12 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const generation = ++requestGeneration;
     const tenantChanged = selectedTenantId !== tenantId;
     selectedTenantId = tenantId;
-    if (tenantChanged) clearTenantAssistantUi();
+    if (tenantChanged) {
+      clearTenantAssistantUi();
+      activePhoneOtpEventId=null; activePhoneOtpPhone=null; verifiedPhoneOtpPhone=null;
+      $("seller-phone-otp-form").reset(); $("seller-phone-otp-code-wrap").hidden=true;
+      setFormStatus("seller-phone-otp-status","","");
+    }
     clearDashboard();
     selectedWorkspaceCapabilities = workspaces.find(item => item.tenantId === tenantId)?.capabilities ?? null;
     setState("در حال بارگذاری داشبورد", "دریافت اطلاعات فروشگاه", "داده‌ها با مجوز گزارش‌خوانی و در محدوده فروشگاه انتخاب‌شده دریافت می‌شوند.");
@@ -1875,11 +2183,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       void loadGrowthLinks(tenantId,generation);
       void loadGrowthReferrals(tenantId,generation);
       void loadGrowthAttribution(tenantId,generation);
-      setState("متصل", "اطلاعات فروشگاه بارگذاری شد", "زمان‌ها بر اساس منطقه زمانی فروشگاه نمایش داده می‌شوند. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
+      setState("متصل", "اطلاعات فروشگاهت آماده‌ست", "زمان‌ها بر اساس ساعت محلی فروشگاه نمایش داده می‌شن. مبالغ، مبالغ ثبت‌شده سفارش هستند و اثبات پرداخت یا سود نیستند.");
     } catch (error) {
       if (generation !== requestGeneration) return;
       clearDashboard();
-      setState("سرویس موقتاً در دسترس نیست", "دریافت داشبورد انجام نشد", "اطلاعات قبلی پاک شد. اتصال را بررسی و دوباره تلاش کنید.");
+      setState("سرویس موقتاً در دسترس نیست", "نتونستیم اطلاعات فروشگاهت رو بگیریم", "اطلاعات قبلی پاک شد. اتصال رو بررسی کن و دوباره تلاش کن.");
     }
   }
   function signedOut() {
@@ -1907,7 +2215,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     select.textContent = "";
     const loadingOption = document.createElement("option");
     loadingOption.value = "";
-    loadingOption.textContent = "در حال بارگذاری…";
+    loadingOption.textContent = "کمی صبر کن…";
     select.append(loadingOption);
     select.dispatchEvent(new Event("change"));
     clearDashboard();
@@ -1951,6 +2259,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         const option = document.createElement("option");
         option.value = item.tenantId; option.textContent = item.name;
         option.dataset.canManageStoreSettings = item.capabilities?.canManageStoreSettings === true ? "true" : "false";
+        option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false";
+        option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false";
         option.dataset.canReadMembers = item.capabilities?.canReadMembers === true ? "true" : "false";
         option.dataset.canManageMembers = item.capabilities?.canManageMembers === true ? "true" : "false";
         select.append(option);
@@ -1974,7 +2284,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     const button = form.querySelector('button[type="submit"]');
     const data = new FormData(form);
     button.disabled = true;
-    setFormStatus("workspace-create-status", "در حال ایجاد فروشگاه…");
+    setFormStatus("workspace-create-status", "در حال ساخت فروشگاه…");
     try {
       await api("/tenant", "POST", {
         name: String(data.get("name") || ""),
@@ -1990,10 +2300,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const message = reason === "invalid_store_currency"
         ? "کد ارز معتبر ISO 4217 وارد کنید."
         : reason === "invalid_store_timezone"
-          ? "منطقه زمانی معتبر انتخاب کنید."
+          ? "ساعت محلی فروشگاه معتبر انتخاب کنید."
           : reason === "invalid_seller_referral_code"
             ? "کد دعوت فروشنده معتبر نیست، غیرفعال شده یا منقضی شده است. کد را بررسی کنید."
-            : "ایجاد فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
+            : "ساخت فروشگاه انجام نشد؛ نشست، ورودی‌ها و اتصال را بررسی کنید.";
       setFormStatus("workspace-create-status", message, "error");
     } finally {
       button.disabled = false;
@@ -2028,147 +2338,6 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         :"ساخت لینک انجام نشد؛ مجوز بازاریابی و تنظیمات دامنه را بررسی کنید.";
       setFormStatus("growth-link-status",message,"error");
     }finally{button.disabled=!hasSelectedCapability("canManageMarketing");}
-  });
-  let sellerAssistantConversationId = null;
-  let sellerAssistantConversationTenantId = null;
-  let sellerAssistantSending = false;
-  function sellerAssistantAppend(role, content) {
-    const list = $("seller-assistant-messages");
-    const item = document.createElement("div");
-    item.className = "rina-chat-message " + (role === "assistant" ? "rina-chat-message-agent" : "rina-chat-message-seller");
-    const heading = document.createElement("strong");
-    heading.textContent = role === "assistant" ? "دستیار فروشنده" : "شما";
-    const paragraph = document.createElement("p");
-    paragraph.textContent = content;
-    item.append(heading, paragraph);
-    list.append(item);
-    list.scrollTop = list.scrollHeight;
-    return item;
-  }
-  function sellerAssistantConversationForTenant(tenantId) {
-    if (sellerAssistantConversationTenantId === tenantId && sellerAssistantConversationId) return sellerAssistantConversationId;
-    sellerAssistantConversationTenantId = tenantId;
-    const key = "rinovyx:seller-assistant:conversation:" + tenantId;
-    try {
-      const saved = sessionStorage.getItem(key);
-      sellerAssistantConversationId = saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(saved)
-        ? saved : globalThis.crypto.randomUUID();
-      sessionStorage.setItem(key, sellerAssistantConversationId);
-    } catch {
-      sellerAssistantConversationId = globalThis.crypto.randomUUID();
-    }
-    return sellerAssistantConversationId;
-  }
-  $("seller-assistant-new").addEventListener("click", () => {
-    if (!selectedTenantId || sellerAssistantSending) return;
-    sellerAssistantConversationTenantId = selectedTenantId;
-    sellerAssistantConversationId = globalThis.crypto.randomUUID();
-    try { sessionStorage.setItem("rinovyx:seller-assistant:conversation:" + selectedTenantId, sellerAssistantConversationId); } catch {}
-    $("seller-assistant-messages").textContent = "";
-    sellerAssistantAppend("assistant", "گفت‌وگوی جدید شروع شد. درباره کدام بخش فروشگاه سؤال داری؟");
-    setFormStatus("seller-assistant-status", "");
-  });
-  $("seller-assistant-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (sellerAssistantSending || !selectedTenantId || !hasSelectedCapability("canReadMarketing")) return;
-    const input = $("seller-assistant-input");
-    const message = input.value.trim();
-    if (!message || message.length > 4000) return;
-    const tenantId = selectedTenantId;
-    const conversationGeneration = tenantContextGeneration;
-    const conversationId = sellerAssistantConversationForTenant(tenantId);
-    const send = $("seller-assistant-send");
-    sellerAssistantSending = true;
-    send.disabled = true;
-    input.disabled = true;
-    sellerAssistantAppend("user", message);
-    input.value = "";
-    const pending = sellerAssistantAppend("assistant", "دستیار فروشنده در حال بررسی درخواستته…");
-    setFormStatus("seller-assistant-status", "");
-    try {
-      if (typeof globalThis.crypto?.randomUUID !== "function") throw new Error("secure_idempotency_unavailable");
-      const result = await api("/marketing/agent/conversation?tenantId=" + encodeURIComponent(tenantId), "POST", {
-        conversationId, message, assistantRole: "seller"
-      }, globalThis.crypto.randomUUID());
-      pending.remove();
-      if (conversationGeneration !== tenantContextGeneration || tenantId !== selectedTenantId) return;
-      if (result.status === "completed" && typeof result.reply === "string") {
-        sellerAssistantAppend("assistant", result.reply);
-      } else if (result.status === "pending_reconciliation") {
-        sellerAssistantAppend("assistant", "نتیجه درخواست هنوز قطعی نیست. برای جلوگیری از اجرای تکراری، کمی بعد دوباره وضعیت را بررسی کن.");
-      } else {
-        sellerAssistantAppend("assistant", "فعلاً نتونستم پاسخ رو کامل کنم. لطفاً بعداً دوباره تلاش کن.");
-      }
-    } catch (error) {
-      pending.remove();
-      if (conversationGeneration !== tenantContextGeneration || tenantId !== selectedTenantId) return;
-      const reason = error instanceof Error ? error.message : "";
-      const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
-        ? "دستیار هوشمند هنوز روی این محیط فعال نشده؛ فعلاً می‌تونی از راهنمای بخش‌های پنل استفاده کنی."
-        : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از دستیار فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
-        : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
-        : "ارتباط با دستیار برقرار نشد. کمی بعد دوباره تلاش کن.";
-      sellerAssistantAppend("assistant", messageFa);
-    } finally {
-      sellerAssistantSending = false;
-      send.disabled = !selectedTenantId || !hasSelectedCapability("canReadMarketing");
-      input.disabled = false;
-      if (conversationGeneration === tenantContextGeneration && tenantId === selectedTenantId) input.focus();
-    }
-  });
-  let sellerReplySending = false;
-  $("seller-reply-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (sellerReplySending || !selectedTenantId || !hasSelectedCapability("canSuggestSalesReplies")) return;
-    const form = $("seller-reply-form");
-    const data = new FormData(form);
-    const productId = String(data.get("productId") || "");
-    const customerMessage = String(data.get("customerMessage") || "").trim();
-    const tone = String(data.get("tone") || "professional");
-    if (!products.some(item => item.productId === productId) || customerMessage.length > 1200 ||
-        !["professional", "friendly", "concise"].includes(tone)) {
-      setFormStatus("seller-reply-status", "محصول، پیام یا لحن پاسخ معتبر نیست.", "error");
-      return;
-    }
-    const tenantId = selectedTenantId;
-    const generation = requestGeneration;
-    const button = $("seller-reply-submit");
-    sellerReplySending = true;
-    button.disabled = true;
-    $("seller-reply-output").hidden = true;
-    setFormStatus("seller-reply-status", "در حال ساخت پیش‌نویس بر پایه اطلاعات ثبت‌شده محصول…");
-    try {
-      const result = await api("/marketing/agent/reply-suggestion?tenantId=" + encodeURIComponent(tenantId), "POST", {
-        productId, customerMessage: customerMessage || null, tone
-      });
-      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
-      const suggestion = result.suggestion;
-      if (!suggestion || typeof suggestion.draftReply !== "string" ||
-          typeof suggestion.suggestedSellerAction !== "string" || suggestion.externalMessageSent !== false ||
-          suggestion.sellerReviewRequired !== true) throw new Error("invalid_sales_reply_suggestion");
-      $("seller-reply-draft").textContent = suggestion.draftReply;
-      $("seller-reply-action").textContent = suggestion.suggestedSellerAction;
-      $("seller-reply-safety").textContent = "این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است." +
-        (Array.isArray(suggestion.missingDetails) && suggestion.missingDetails.length
-          ? " اطلاعات تکمیل‌نشده: " + suggestion.missingDetails.join("، ")
-          : "");
-      $("seller-reply-output").hidden = false;
-      setFormStatus("seller-reply-status", "پیش‌نویس آماده شد؛ پیش از استفاده آن را بررسی کن.", "success");
-    } catch (error) {
-      if (generation !== requestGeneration || tenantId !== selectedTenantId) return;
-      const reason = error instanceof Error ? error.message : "";
-      const message = reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
-        : reason === "tenant_not_found" ? "برای این فروشگاه مجوز ساخت پیش‌نویس پاسخ را نداری."
-        : reason === "active_product_not_found" ? "این محصول فعال نیست یا به فروشگاه انتخاب‌شده تعلق ندارد."
-        : "ساخت پیش‌نویس انجام نشد؛ محصول، دسترسی و اتصال را بررسی کن.";
-      setFormStatus("seller-reply-status", message, "error");
-    } finally {
-      sellerReplySending = false;
-      if (generation === requestGeneration && tenantId === selectedTenantId) {
-        button.disabled = !selectedTenantId || !hasSelectedCapability("canSuggestSalesReplies") || products.length === 0;
-      }
-    }
   });
   let rinaConversationId = null;
   let rinaConversationTenantId = null;
@@ -2206,7 +2375,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     rinaConversationId = globalThis.crypto.randomUUID();
     try { sessionStorage.setItem("rinovyx:rina:conversation:" + selectedTenantId, rinaConversationId); } catch {}
     $("rina-chat-messages").textContent = "";
-    rinaAppendMessage("assistant", "گفت‌وگوی جدید شروع شد. دوست داری متن معرفی کدام محصول را آماده کنیم؟");
+    rinaAppendMessage("assistant", "شروع گفت‌وگوی تازه شروع شد. دوست داری متن معرفی کدام محصول را آماده کنیم؟");
     setFormStatus("rina-chat-status", "");
   });
   $("rina-chat-form").addEventListener("submit", async event => {
@@ -2248,7 +2417,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       const messageFa = reason === "rina_conversation_unavailable" || reason === "marketing_agent_unavailable"
         ? "موتور هوش مصنوعی رینا هنوز روی این محیط فعال نشده؛ تا آماده‌شدن اتصال امن و بدون هزینه، امکان گفت‌وگوی هوشمند وجود نداره."
         : reason === "QUOTA_EXCEEDED" ? "سهمیه امن استفاده از رینا فعلاً تمام شده."
-        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک گفت‌وگوی جدید شروع کن."
+        : reason === "CONVERSATION_CONFLICT" ? "این گفت‌وگو هم‌زمان از جای دیگری تغییر کرده؛ یک شروع گفت‌وگوی تازه شروع کن."
         : reason === "session_required" ? "نشستت منقضی شده؛ دوباره وارد پنل شو."
         : "ارتباط با رینا برقرار نشد. اطلاعاتت حفظ شده؛ کمی بعد دوباره تلاش کن.";
       rinaAppendMessage("assistant", messageFa);
@@ -2312,20 +2481,20 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   // Accessible, contextual seller guidance. All content is static and contains no customer data.
   (() => {
     const guides = {
-      overview: ["نمای کلی فروشگاه", "این صفحه خلاصه وضعیت فروشگاه را نشان می‌دهد. ابتدا اتصال امن حساب را کامل و از فهرست بالا فروشگاه موردنظر را انتخاب کنید؛ اعداد فقط پس از دریافت داده واقعی نمایش داده می‌شوند.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
-      "workspace-onboarding": ["ساخت پنل فروشگاهت", "پنل فروشگاهت همان محیط مدیریتی فروشگاه شماست. نام فروشگاه، منطقه زمانی و کد ارز را با دقت وارد کنید؛ انتخاب ارز ممکن است بعد از ثبت داده‌های مالی قابل تغییر نباشد.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "منطقه زمانی محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ایجاد فروشگاه را انتخاب کنید."]],
-      "storefront-management": ["تنظیم و انتشار فروشگاهم", "ابتدا یک نشانی کوتاه و انگلیسی برای فروشگاه انتخاب کن. بعد از انتشار، لینک فروشگاه را در کانال‌های واقعی کسب‌وکارت به اشتراک بگذار. بیعانه خرید ۷٪ است و تا تکمیل موفق سفارش قابل‌استرداد می‌ماند. فروشنده تحویل را اعلام می‌کند و خریدار ۲ ساعت برای تأیید یا اعتراض فرصت دارد؛ اعتراض، تسویه را متوقف می‌کند. در نبود اعتراض، سفارش فقط با رعایت شرایط قرارداد و حقوق قانونی خریدار می‌تواند تکمیل شود. دریافت وجه هنوز فعال نیست؛ از خریدار درخواست واریز نکن.", ["نامک را با حروف کوچک لاتین، عدد و خط تیره بنویس.", "شرایط بیعانه و کمیسیون و تنظیمات لازم را تکمیل کن.", "محصولات فعال و دسته‌بندی آن‌ها را بازبینی کن.", "از بخش رشد، لینک اصلی فروشگاه با کانال شبکه‌های اجتماعی فروشنده بساز و همان لینک را در بیو و استوری منتشر کن."]],
-      customers: ["شاخص‌های اصلی", "این کارت‌ها تعداد فرصت‌های فروش، مشتریان، محصولات و پیگیری‌ها را از داده‌های واقعی پنل فروشگاهت خلاصه می‌کنند. خط تیره یعنی داده هنوز بارگذاری نشده است."],
-      "acquisition-performance": ["آمار جذب اولیه", "این بخش فقط تعداد بازدیدها، معرفی‌ها و ثبت‌نام‌های ثبت‌شده را نشان می‌دهد؛ منبع جذب اثبات خرید یا دلیل شناسایی درآمد خدمات نیست و هیچ پاداشی محاسبه یا پرداخت نمی‌شود."],
-      orders: ["وضعیت سفارش‌ها", "وضعیت‌ها تعداد سفارش‌ها را بر اساس مرحله ثبت‌شده نشان می‌دهند. مبلغ ثبت‌شده به‌تنهایی به معنی پرداخت قطعی یا درآمد دریافت‌شده نیست."],
-      followups: ["پیگیری‌های مشتریان", "این قسمت کارهای نزدیک و سررسیدگذشته را برای برنامه‌ریزی روزانه نمایش می‌دهد. ثبت پیگیری به معنی بفرست خودکار نیست."],
-      "product-workflow": ["مدیریت محصولات", "برای افزودن کالا، نام، قیمت و دسته‌بندی را وارد کنید. شناسه کالا و موجودی در صورت نیاز قابل ثبت‌اند. در حال حاضر بارگذاری تصویر محصول از مسیر امن API فعال نشده؛ بنابراین این پنل نباید کنترل بارگذاری غیرعملیاتی نمایش دهد.", ["نام محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
-      "customer-workflow": ["مشتریان و فرصت‌های فروش", "اطلاعات مشتری را فقط در صورت داشتن مجوز و مبنای مناسب ثبت کنید. منبع جذب و کد کمپین را دقیق وارد کنید؛ اطلاعات تماس محافظت‌شده ممکن است برای برخی رکوردها قابل نمایش نباشد."],
-      "followup-workflow": ["ثبت پیگیری", "یک مشتری یا فرصت فروش را انتخاب کنید، عنوان و زمان پیگیری را با منطقه زمانی مشخص وارد کنید و یادداشت داخلی را در حد نیاز بنویسید. این ابزار یادآور داخلی است."],
-      "order-workflow": ["ثبت سفارش دستی", "ثبت سفارش دستی یک رکورد عملیاتی ایجاد می‌کند و به معنی دریافت وجه نیست. محصول و تعداد را با دقت انتخاب کنید و پیش از تأیید، اطلاعات را بازبینی کنید."],
-      "commission-workflow": ["سیاست بیعانه و کمیسیون فروشنده", "بیعانه خرید رینوویکس برای همه کالاها ۷٪ است و از خریدار دریافت می‌شود؛ مانده ۹۳٪ مستقیم با فروشنده تسویه می‌شود. در سفارش ناموفق، بیعانه دریافتی رینوویکس به خریدار بازپرداخت می‌شود. پذیرش این سیاست جایگزین قرارداد نهایی همکاری نیست."],
-      "marketing-agent": ["رینا؛ دستیار بازاریابی محصول", "یک محصول واقعی و کانال معرفی را انتخاب کنید تا رینا متن کوتاه و آماده کپی بسازد. متن را بررسی و خودتان منتشر کنید؛ رینا کمپین طراحی یا پیام ارسال نمی‌کند."],
-       "growth-engine": ["رشد و معرفی فروشگاه", "برای فروشگاه، محصول یا دعوت مشتری و فروشنده لینک بسازید و در بیو، استوری یا QR به اشتراک بگذارید. آمار لینک، اثبات خرید نیست و پاداش یا کمیسیون معرفی محاسبه نمی‌شود."]
+      overview: ["خلاصه فروشگاهت", "اینجا خلاصه فروشگاهت رو می‌بینی. اول وارد حسابت شو و فروشگاهت رو انتخاب کن؛ آمار وقتی نمایش داده می‌شه که اطلاعات واقعی بارگذاری شده باشه.", ["وضعیت اتصال و پیام‌های بالای صفحه را بررسی کنید.", "برای کارهای پرتکرار از میان‌برهای همین صفحه استفاده کنید.", "برای راهنمای دقیق‌تر، علامت ؟ کنار عنوان هر بخش را بزنید."]],
+      "workspace-onboarding": ["ساخت پنل فروشگاهت", "اینجا محل اداره فروشگاهته. اسم فروشگاه، ساعت محلی و واحد پول رو با دقت انتخاب کن؛ بعد از ثبت محصول یا سفارش، واحد پول قابل تغییر نیست.", ["نام قابل‌شناسایی برای فروشگاه وارد کنید.", "ساعت محلی فروشگاه محل فعالیت را انتخاب کنید.", "کد سه‌حرفی ارز معتبر ISO 4217 را وارد و سپس ساخت فروشگاه را انتخاب کنید."]],
+      "storefront-management": ["تنظیم و نمایش فروشگاه", "اول یک آدرس کوتاه انگلیسی برای فروشگاهت انتخاب کن. بعد از انتشار، لینکش رو برای مشتری‌هات بفرست. سهم رینوویکس ۷٪ و سهم مستقیم تو ۹۳٪ مبلغ کالاست. فعلاً پرداخت واقعی داخل رینوویکس فعال نیست؛ از خریدار نخواه پولی به مسیر تأییدنشده واریز کنه.", ["آدرس فروشگاه رو با حروف کوچک انگلیسی، عدد یا خط تیره بنویس.", "شرایط سهم رینوویکس و تنظیمات لازم را تکمیل کن.", "محصولات فعال و دسته‌بندی آن‌ها را بازبینی کن.", "از بخش رشد، لینک اصلی فروشگاه با کانال اینستاگرام و شبکه‌های اجتماعی بساز و همان لینک را در بیو و استوری منتشر کن."]],
+      customers: ["خلاصه وضعیت", "این کارت‌ها تعداد مشتری‌های احتمالی، مشتری‌ها، محصول‌ها و یادآوری‌هات رو نشون می‌دن. خط تیره یعنی هنوز اطلاعاتی برای نمایش نداریم."],
+      "acquisition-performance": ["آمار جذب اولیه", "اینجا می‌بینی لینک‌هات چند بازدید یا ثبت‌نام ثبت کردن. این آمار به‌تنهایی اثبات خرید نیست و فعلاً پاداش معرفی هم پرداخت نمی‌شه."],
+      orders: ["سفارش‌های من", "اینجا می‌تونی ببینی سفارش‌هات توی چه مرحله‌ای هستن. مبلغ ثبت‌شده لزوماً یعنی پول دریافت شده نیست."],
+      followups: ["یادآوری‌های من", "اینجا کارهایی رو می‌نویسی که باید بعداً انجام بدی. رینوویکس خودش به مشتری پیام نمی‌فرسته."],
+      "product-workflow": ["محصول‌های من", "برای اضافه کردن محصول، اسم، قیمت و دسته‌بندیش رو وارد کن. کد محصول و موجودی هم در صورت نیاز قابل ثبتن. بارگذاری تصویر هنوز فعال نشده.", ["اسم محصول را واضح و قابل جست‌وجو بنویسید.", "قیمت را با ارز انتخاب‌شده فروشگاه وارد کنید.", "دسته‌بندی درست را انتخاب کنید و موجودی را فقط در صورت کنترل تعداد ثبت کنید.", "پس از ثبت، محصول را در فهرست محصولات بازبینی کنید."]],
+      "customer-workflow": ["مشتریان و فرصت‌های فروش", "فقط اطلاعات مشتری‌ای رو ثبت کن که اجازه نگهداریش رو داری. منبع آشنایی مشتری رو درست وارد کن؛ بعضی اطلاعات تماس به دلایل امنیتی نمایش داده نمی‌شن."],
+      "followup-workflow": ["ثبت پیگیری", "مشتری رو انتخاب کن، بنویس چه کاری باید انجام بدی و زمان یادآوری رو مشخص کن. این فقط یادآور خودته."],
+      "order-workflow": ["ثبت سفارش", "ثبت سفارش یعنی اطلاعات سفارش ذخیره می‌شه؛ به معنی دریافت پول نیست. محصول و تعداد رو انتخاب کن و قبل از تأیید، اطلاعات رو چک کن."],
+      "commission-workflow": ["سهم ۷٪ رینوویکس", "سهم رینوویکس ۷٪ مبلغ کالاست. بعد از اینکه دریافت واقعی این مبلغ بررسی و تأیید شد، درآمد رینوویکس حساب می‌شه. ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. زمان و هزینه تحویل رو خودت با خریدار هماهنگ می‌کنی. متن کامل شرایط رو هم پایین همین بخش بخون."],
+      "marketing-agent": ["رینا؛ کمک‌یار معرفی محصول", "یک محصول واقعی و کانال معرفی را انتخاب کنید تا رینا متن کوتاه و آماده کپی بسازد. متن را بررسی و خودتان منتشر کنید؛ رینا کمپین طراحی یا پیام ارسال نمی‌کند."],
+       "growth-engine": ["معرفی و رشد فروشگاه", "برای فروشگاه یا محصولت لینک بساز و توی بیو، استوری یا پیام‌هات بفرست. آمار لینک فقط بازدید و معرفی رو نشون می‌ده؛ اثبات خرید نیست و فعلاً پاداش معرفی نداریم."]
     };
     const panel=document.getElementById("seller-help-panel"),title=document.getElementById("seller-help-title"),copy=document.getElementById("seller-help-copy"),close=document.getElementById("seller-help-close"),open=document.getElementById("seller-help-open");
     if(!panel||!title||!copy||!close||!open)return;

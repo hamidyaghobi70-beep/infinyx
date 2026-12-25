@@ -22,6 +22,7 @@ export type {
 export { InMemoryMemoryStore } from "./in-memory-memory-store.js";
 export { SQLiteVersionedMemoryStore } from "./sqlite-memory-store.js";
 export { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
+export { PostgresAuditPersistence } from "./postgres-audit-persistence.js";
 export { AuditPersistenceError, AUDIT_EVENT_TYPES } from "./audit-persistence.js";
 export type {
   AuditAppendReceipt,

@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
+import { deflateSync, inflateSync } from "node:zlib";
 import express, { Router, type Request, type Response as ExpressResponse, type RequestHandler, type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
+import { RINOVYX_COMMISSION_POLICY_V10_VERSION } from "../core/rinovyx-commission-terms.js";
+import { BuyerContactEncryptionConfigurationError, decryptBuyerContactField, encryptBuyerContactField } from "../security/rinovyx-buyer-contact-encryption.js";
 import { recordRinovyxSellerActivity } from "../core/rinovyx-seller-activity-evidence.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
 import {
@@ -36,6 +39,8 @@ interface StoreProfileRow {
   readonly id: string;
   readonly name: string;
   readonly business_description: string | null;
+  readonly business_city: string | null;
+  readonly business_delivery_address_ciphertext: string | null;
   readonly public_business_email: string | null;
   readonly public_business_phone: string | null;
   readonly website_url: string | null;
@@ -65,8 +70,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
-const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGE_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const PRODUCT_IMAGE_STORE_QUOTA_BYTES = 100 * 1024 * 1024;
+// Upload is intentionally restricted to a small, strictly decoded PNG subset.
+// JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES = ["image/png"] as const;
+const PRODUCT_IMAGE_MAX_DECODED_PIXELS = 4_000_000;
+const PRODUCT_IMAGE_MAX_DECODED_BYTES = 20 * 1024 * 1024;
 
 function imageDimensionsWithinLimit(width: number, height: number): boolean {
   return Number.isSafeInteger(width) && Number.isSafeInteger(height) &&
@@ -108,7 +119,7 @@ function jpegHasSafeDimensions(bytes: Buffer): boolean {
 }
 
 function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONTENT_TYPES[number] | null {
-  if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_BYTES) return null;
+  if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_FILE_BYTES) return null;
 
   if (bytes.length >= 12 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
       bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9 &&
@@ -123,7 +134,7 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
       const chunkLength = bytes.readUInt32BE(offset);
       const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
       const crcOffset = offset + 8 + chunkLength;
-      if (chunkLength > PRODUCT_IMAGE_MAX_BYTES || crcOffset + 4 > bytes.length) return null;
+      if (chunkLength > PRODUCT_IMAGE_MAX_FILE_BYTES || crcOffset + 4 > bytes.length) return null;
       if (firstChunk) {
         if (chunkType !== "IHDR" || chunkLength !== 13) return null;
         const width = bytes.readUInt32BE(offset + 8);
@@ -171,6 +182,179 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
   return null;
 }
 
+function paethPredictor(left: number, above: number, upperLeft: number): number {
+  const estimate = left + above - upperLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const aboveDistance = Math.abs(estimate - above);
+  const upperLeftDistance = Math.abs(estimate - upperLeft);
+  if (leftDistance <= aboveDistance && leftDistance <= upperLeftDistance) return left;
+  if (aboveDistance <= upperLeftDistance) return above;
+  return upperLeft;
+}
+
+function createPngChunk(type: "IHDR" | "IDAT" | "IEND", data: Buffer): Buffer {
+  const chunk = Buffer.allocUnsafe(data.length + 12);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, 4, "ascii");
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(pngCrc32(chunk, 4, 8 + data.length), 8 + data.length);
+  return chunk;
+}
+
+/**
+ * Decodes and re-encodes a deliberately narrow PNG subset. Only 8-bit,
+ * non-interlaced grayscale, grayscale+alpha, RGB, and RGBA are accepted.
+ * All ancillary metadata is discarded; unknown critical chunks, APNG,
+ * palettes, trailing bytes, malformed scanlines, and oversized pixel planes
+ * are rejected. The result contains only IHDR, IDAT, and IEND chunks.
+ */
+export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
+      bytes.length > PRODUCT_IMAGE_MAX_FILE_BYTES || !bytes.subarray(0, 8).equals(signature)) return null;
+
+  let offset = 8;
+  let chunkCount = 0;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = -1;
+  let seenHeader = false;
+  let seenImageData = false;
+  let imageDataClosed = false;
+  let seenEnd = false;
+  const compressedChunks: Buffer[] = [];
+
+  while (offset + 12 <= bytes.length) {
+    chunkCount += 1;
+    if (chunkCount > 512) return null;
+    const chunkLength = bytes.readUInt32BE(offset);
+    const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
+    if (!/^[A-Za-z]{4}$/u.test(chunkType) || chunkLength > PRODUCT_IMAGE_MAX_FILE_BYTES) return null;
+    const dataStart = offset + 8;
+    const crcOffset = dataStart + chunkLength;
+    if (crcOffset + 4 > bytes.length ||
+        bytes.readUInt32BE(crcOffset) !== pngCrc32(bytes, offset + 4, crcOffset)) return null;
+    const data = bytes.subarray(dataStart, crcOffset);
+
+    if (!seenHeader) {
+      if (chunkType !== "IHDR" || chunkLength !== 13) return null;
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8]!;
+      colorType = data[9]!;
+      if (!imageDimensionsWithinLimit(width, height) ||
+          width * height > PRODUCT_IMAGE_MAX_DECODED_PIXELS ||
+          bitDepth !== 8 || ![0, 2, 4, 6].includes(colorType) ||
+          data[10] !== 0 || data[11] !== 0 || data[12] !== 0) return null;
+      seenHeader = true;
+      // IHDR is validated above and must not be reinterpreted as an unknown
+      // critical chunk by the generic ancillary/IDAT handling below.
+      offset = crcOffset + 4;
+      continue;
+    } else if (chunkType === "IHDR") {
+      return null;
+    }
+
+    if (chunkType.charCodeAt(2) >= 0x61 && chunkType.charCodeAt(2) <= 0x7a) return null;
+    if (chunkType === "acTL" || chunkType === "fcTL" || chunkType === "fdAT" ||
+        chunkType === "PLTE" || chunkType === "tRNS") return null;
+
+    if (chunkType === "IDAT") {
+      if (imageDataClosed) return null;
+      seenImageData = true;
+      if (chunkLength > 0) compressedChunks.push(data);
+    } else if (chunkType === "IEND") {
+      if (chunkLength !== 0 || !seenImageData || crcOffset + 4 !== bytes.length) return null;
+      seenEnd = true;
+      offset = crcOffset + 4;
+      break;
+    } else {
+      if (seenImageData) imageDataClosed = true;
+      const firstByte = chunkType.charCodeAt(0);
+      const isCritical = firstByte >= 0x41 && firstByte <= 0x5a;
+      if (isCritical) return null;
+      // Ancillary chunks (including text, EXIF-like, ICC, gamma, and time
+      // metadata) are deliberately not copied to the normalized output.
+    }
+
+    offset = crcOffset + 4;
+  }
+
+  if (!seenHeader || !seenImageData || !seenEnd || offset !== bytes.length ||
+      compressedChunks.length === 0) return null;
+
+  const channels = colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : 4;
+  const bytesPerPixel = channels;
+  const rowBytes = width * channels;
+  const decodedLength = (rowBytes + 1) * height;
+  const pixelBytes = rowBytes * height;
+  if (!Number.isSafeInteger(decodedLength) || decodedLength < 1 ||
+      decodedLength > PRODUCT_IMAGE_MAX_DECODED_BYTES ||
+      pixelBytes > PRODUCT_IMAGE_MAX_DECODED_BYTES) return null;
+
+  let inflated: Buffer;
+  try {
+    inflated = inflateSync(Buffer.concat(compressedChunks), { maxOutputLength: decodedLength });
+  } catch {
+    return null;
+  }
+  if (inflated.length !== decodedLength) return null;
+
+  const pixels = Buffer.allocUnsafe(pixelBytes);
+  for (let y = 0; y < height; y += 1) {
+    const sourceRow = y * (rowBytes + 1);
+    const filter = inflated[sourceRow]!;
+    if (filter > 4) return null;
+    const targetRow = y * rowBytes;
+    for (let x = 0; x < rowBytes; x += 1) {
+      const raw = inflated[sourceRow + 1 + x]!;
+      const left = x >= bytesPerPixel ? pixels[targetRow + x - bytesPerPixel]! : 0;
+      const above = y > 0 ? pixels[targetRow - rowBytes + x]! : 0;
+      const upperLeft = y > 0 && x >= bytesPerPixel
+        ? pixels[targetRow - rowBytes + x - bytesPerPixel]! : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = above;
+      else if (filter === 3) predictor = Math.floor((left + above) / 2);
+      else if (filter === 4) predictor = paethPredictor(left, above, upperLeft);
+      pixels[targetRow + x] = (raw + predictor) & 0xff;
+    }
+  }
+
+  const canonicalScanlines = Buffer.allocUnsafe(decodedLength);
+  for (let y = 0; y < height; y += 1) {
+    const targetRow = y * (rowBytes + 1);
+    canonicalScanlines[targetRow] = 0;
+    pixels.copy(canonicalScanlines, targetRow + 1, y * rowBytes, (y + 1) * rowBytes);
+  }
+
+  let compressed: Buffer;
+  try {
+    compressed = deflateSync(canonicalScanlines, { level: 6 });
+  } catch {
+    return null;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = colorType;
+  header[10] = 0;
+  header[11] = 0;
+  header[12] = 0;
+
+  const normalized = Buffer.concat([
+    signature,
+    createPngChunk("IHDR", header),
+    createPngChunk("IDAT", compressed),
+    createPngChunk("IEND", Buffer.alloc(0))
+  ]);
+  if (normalized.length > PRODUCT_IMAGE_MAX_FILE_BYTES ||
+      detectProductImageContentType(normalized) !== "image/png") return null;
+  return normalized;
+}
+
 function createProductImageStorage() {
   // Fail closed until an operator has verified the provider bucket is private.
   if (process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED !== "true") return null;
@@ -180,24 +364,12 @@ function createProductImageStorage() {
   catch { return null; }
 }
 
-async function deletePrivateProductImageObject(
-  storage: ReturnType<typeof createPrivateObjectStorage>,
-  objectKey: string
-): Promise<void> {
-  try {
-    const signed = storage.createDeleteUrl(objectKey, 60);
-    await fetch(signed.url, { method: "DELETE", redirect: "error", signal: AbortSignal.timeout(10_000) });
-  } catch {
-    // Cleanup is best-effort; objects remain private if provider cleanup fails.
-  }
-}
-
 async function readBoundedPrivateImageResponse(
   objectResponse: Response,
   expectedBytes: number
 ): Promise<Buffer> {
   if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 ||
-      expectedBytes > PRODUCT_IMAGE_MAX_BYTES) {
+      expectedBytes > PRODUCT_IMAGE_MAX_FILE_BYTES) {
     throw new Error("Private product image size is outside the permitted range.");
   }
 
@@ -212,7 +384,7 @@ async function readBoundedPrivateImageResponse(
       if (result.done) break;
       const chunk = Buffer.from(result.value);
       totalBytes += chunk.length;
-      if (totalBytes > expectedBytes || totalBytes > PRODUCT_IMAGE_MAX_BYTES) {
+      if (totalBytes > expectedBytes || totalBytes > PRODUCT_IMAGE_MAX_FILE_BYTES) {
         await reader.cancel().catch(() => undefined);
         throw new Error("Private product image response exceeded its declared size.");
       }
@@ -245,6 +417,10 @@ function readBody(request: Request): Record<string, unknown> | null {
 }
 
 function handleOperationError(response: ExpressResponse, error: unknown): void {
+  if (error instanceof BuyerContactEncryptionConfigurationError) {
+    response.status(503).json({ error: "seller_contact_encryption_unavailable" });
+    return;
+  }
   if (error instanceof RinovyxSellerStoreCapabilityUnavailableError) {
     response.status(503).json({ error: "seller_store_capability_unavailable" });
     return;
@@ -360,6 +536,26 @@ export function createRinovyxStoreRouter(
   const router = Router();
   const tenantPool = createTenantSqlPool(pool);
   const auditSink = new PostgresSecurityAuditSink(pool);
+  const enqueueProductImageCleanup = async (
+    principal: NonNullable<ReturnType<typeof getAuthenticatedPrincipal>>,
+    tenantId: string,
+    productId: string,
+    objectKey: string,
+    reason: "upload_verification_failed" | "upload_commit_uncertain" | "store_quota_exceeded"
+  ): Promise<boolean> => {
+    return runAuthorizedTenantOperation({
+      pool: tenantPool, principal, tenantId, resourceTenantId: tenantId,
+      permission: "product.update",
+      audit: { sink: auditSink, correlationId: randomUUID() },
+      execute: async transaction => {
+        const rows = await transaction.query<{ queued: boolean }>(
+          "SELECT public.rinovyx_enqueue_product_image_cleanup($1,$2::uuid,$3,$4) AS queued",
+          [tenantId, productId, objectKey, reason]
+        );
+        return rows[0]?.queued === true;
+      }
+    });
+  };
 
   router.get("/store/receiving-details", (request: Request, response: ExpressResponse): void => {
     response.setHeader("Cache-Control", "no-store");
@@ -528,7 +724,7 @@ export function createRinovyxStoreRouter(
           return sellerStoreCapability.readProfile(transaction, principal);
         }
         const rows = await transaction.query<StoreProfileRow>(
-          `SELECT id, name, business_description, public_business_email,
+          `SELECT id, name, business_description, business_city, business_delivery_address_ciphertext, public_business_email,
                   public_business_phone, website_url, timezone, currency_code,
                   currency_minor_unit_exponent
              FROM tenants WHERE id = $1`,
@@ -546,6 +742,8 @@ export function createRinovyxStoreRouter(
           id: profile.id,
           name: profile.name,
           businessDescription: profile.business_description,
+          businessCity: profile.business_city,
+          businessDeliveryAddress: decryptBuyerContactField(profile.business_delivery_address_ciphertext, "sellerDeliveryAddress"),
           publicBusinessEmail: profile.public_business_email,
           publicBusinessPhone: profile.public_business_phone,
           websiteUrl: profile.website_url,
@@ -572,7 +770,7 @@ export function createRinovyxStoreRouter(
     }
 
     const allowed = new Set([
-      "name", "businessDescription", "publicBusinessEmail",
+      "name", "businessDescription", "businessCity", "businessDeliveryAddress", "publicBusinessEmail",
       "publicBusinessPhone", "websiteUrl", "timezone"
     ]);
     const keys = Object.keys(body);
@@ -598,6 +796,20 @@ export function createRinovyxStoreRouter(
           return;
         }
         updates.push({ column: "business_description", value });
+      } else if (key === "businessCity") {
+        const value = optionalText(raw, 100);
+        if (value === undefined) {
+          response.status(400).json({ error: "invalid_business_city" });
+          return;
+        }
+        updates.push({ column: "business_city", value });
+      } else if (key === "businessDeliveryAddress") {
+        const value = optionalText(raw, 1000);
+        if (value === undefined) {
+          response.status(400).json({ error: "invalid_business_delivery_address" });
+          return;
+        }
+        updates.push({ column: "business_delivery_address_ciphertext", value });
       } else if (key === "publicBusinessEmail") {
         const value = optionalText(raw, 254);
         if (value === undefined || (value !== null && !validEmail(value))) {
@@ -639,10 +851,15 @@ export function createRinovyxStoreRouter(
       audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         let updated: boolean;
+        const protectedUpdates = updates.map(item => item.column === "business_delivery_address_ciphertext"
+          ? { ...item, value: encryptBuyerContactField(item.value, "sellerDeliveryAddress") }
+          : item);
         if (sellerStoreCapability) {
           const fieldsByColumn: Record<string, RinovyxSellerStoreProfileUpdateField> = {
             name: "name",
             business_description: "businessDescription",
+            business_city: "businessCity",
+            business_delivery_address_ciphertext: "businessDeliveryAddressCiphertext",
             public_business_email: "publicBusinessEmail",
             public_business_phone: "publicBusinessPhone",
             website_url: "websiteUrl",
@@ -651,11 +868,11 @@ export function createRinovyxStoreRouter(
           updated = await sellerStoreCapability.updateProfile(
             transaction,
             principal,
-            updates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
+            protectedUpdates.map(item => ({ field: fieldsByColumn[item.column]!, value: item.value }))
           );
         } else {
-          const assignments = updates.map((item, index) => `${item.column} = $${index + 1}`);
-          const values: unknown[] = updates.map(item => item.value);
+          const assignments = protectedUpdates.map((item, index) => item.column + " = $" + (index + 1) + "::text");
+          const values: unknown[] = protectedUpdates.map(item => item.value);
           values.push(tenantId);
           const rows = await transaction.query<{ id: string }>(
             `UPDATE tenants SET ${assignments.join(", ")}
@@ -1157,7 +1374,7 @@ export function createRinovyxStoreRouter(
 
   const productImageContentTypeGuard: RequestHandler = (request, response, next) => {
     const contentType = (request.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-    if (!(PRODUCT_IMAGE_CONTENT_TYPES as readonly string[]).includes(contentType)) {
+    if (!(PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES as readonly string[]).includes(contentType)) {
       response.status(415).json({ error: "unsupported_product_image_type" });
       return;
     }
@@ -1168,7 +1385,7 @@ export function createRinovyxStoreRouter(
     "/store/products/:productId/image",
     productImageAuthenticationGuard,
     productImageContentTypeGuard,
-    express.raw({ type: [...PRODUCT_IMAGE_CONTENT_TYPES], limit: "5mb", inflate: false }),
+    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "10mb", inflate: false }),
     productImageBodyErrorHandler,
     (request: Request, response: ExpressResponse): void => {
       response.setHeader("Cache-Control", "no-store");
@@ -1194,6 +1411,12 @@ export function createRinovyxStoreRouter(
         response.status(400).json({ error: "invalid_product_image_content" });
         return;
       }
+      const normalizedBytes = normalizeRinovyxProductPng(bytes);
+      if (!normalizedBytes) {
+        response.status(400).json({ error: "unsafe_or_unsupported_product_image" });
+        return;
+      }
+      const normalizedContentType = "image/png";
       const storage = createProductImageStorage();
       if (!storage) { response.status(503).json({ error: "private_object_storage_unavailable" }); return; }
 
@@ -1218,8 +1441,8 @@ export function createRinovyxStoreRouter(
           const uploadUrl = storage.createUploadUrl(objectKey, 300);
           const uploadResponse = await fetch(uploadUrl.url, {
             method: "PUT",
-            headers: { "Content-Type": detectedContentType, "Cache-Control": "private, no-store, max-age=0" },
-            body: Uint8Array.from(bytes),
+            headers: { "Content-Type": normalizedContentType, "Cache-Control": "private, no-store, max-age=0" },
+            body: Uint8Array.from(normalizedBytes),
             redirect: "error",
             signal: AbortSignal.timeout(10_000)
           });
@@ -1231,13 +1454,16 @@ export function createRinovyxStoreRouter(
           const storedLength = Number(headResponse.headers.get("content-length"));
           const storedType = (headResponse.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           const storedCacheControl = (headResponse.headers.get("cache-control") ?? "").toLowerCase();
-          if (!headResponse.ok || storedLength !== bytes.length || storedType !== detectedContentType ||
+          if (!headResponse.ok || storedLength !== normalizedBytes.length || storedType !== normalizedContentType ||
               !storedCacheControl.includes("no-store")) {
             throw new Error("Private object verification failed.");
           }
           uploadVerified = true;
         } catch {
-          await deletePrivateProductImageObject(storage, objectKey);
+          // Persist cleanup intent; never delete directly when a commit or object reference may be uncertain.
+          await enqueueProductImageCleanup(
+            principal, tenantId, productId, objectKey, "upload_verification_failed"
+          ).catch(() => false);
           response.status(503).json({ error: "private_product_image_upload_unavailable" });
           return;
         }
@@ -1255,11 +1481,35 @@ export function createRinovyxStoreRouter(
                 [tenantId, productId]
               );
               if (products.length !== 1) return { outcome: "not_found" as const };
-              const previous = await transaction.query<{ object_key: string }>(
-                `SELECT object_key FROM rinovyx_private_product_images
+              // Serialize all image writes for this tenant. A product-row lock alone
+              // cannot prevent concurrent uploads to two different products from
+              // racing past the aggregate store quota.
+              await transaction.query(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))",
+                [tenantId]
+              );
+              const previous = await transaction.query<{ object_key: string; byte_size: string | number }>(
+                `SELECT object_key, byte_size::text AS byte_size FROM rinovyx_private_product_images
                   WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE`,
                 [tenantId, productId]
               );
+              const usage = await transaction.query<{ used_bytes: string }>(
+                `SELECT COALESCE(SUM(byte_size), 0)::text AS used_bytes
+                   FROM rinovyx_private_product_images
+                  WHERE tenant_id = $1`,
+                [tenantId]
+              );
+              const currentUsage = BigInt(usage[0]?.used_bytes ?? "0");
+              const replacedBytes = BigInt(previous[0]?.byte_size ?? "0");
+              const nextUsage = currentUsage - replacedBytes + BigInt(normalizedBytes.length);
+              if (nextUsage > BigInt(PRODUCT_IMAGE_STORE_QUOTA_BYTES)) {
+                await recordSecurityAuditEvent(auditSink, {
+                  type: "privileged.action", outcome: "denied", correlationId,
+                  actorUserId: principal.userId, tenantId,
+                  resourceType: "product.image", resourceId: productId
+                }, transaction);
+                return { outcome: "quota_exceeded" as const, usedBytes: currentUsage.toString() };
+              }
               const rows = await transaction.query<{ asset_id: string }>(
                 `INSERT INTO rinovyx_private_product_images
                    (asset_id, tenant_id, product_id, object_key, content_type, byte_size, sha256)
@@ -1269,8 +1519,8 @@ export function createRinovyxStoreRouter(
                        content_type = EXCLUDED.content_type, byte_size = EXCLUDED.byte_size,
                        sha256 = EXCLUDED.sha256, updated_at = clock_timestamp()
                  RETURNING asset_id::text AS asset_id`,
-                [randomUUID(), tenantId, productId, objectKey, detectedContentType, bytes.length,
-                 createHash("sha256").update(bytes).digest()]
+                [randomUUID(), tenantId, productId, objectKey, normalizedContentType, normalizedBytes.length,
+                 createHash("sha256").update(normalizedBytes).digest()]
               );
               if (rows.length !== 1) throw new TenantPersistenceError();
               await recordSecurityAuditEvent(auditSink, {
@@ -1278,20 +1528,36 @@ export function createRinovyxStoreRouter(
                 actorUserId: principal.userId, tenantId,
                 resourceType: "product.image", resourceId: productId
               }, transaction);
-              return { outcome: "saved" as const, previousObjectKey: previous[0]?.object_key ?? null };
+              return { outcome: "saved" as const, previousObjectKey: previous[0]?.object_key ?? null, usedBytes: nextUsage.toString() };
             }
           });
           if (saved.outcome === "not_found") {
-            await deletePrivateProductImageObject(storage, objectKey);
+            await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "upload_commit_uncertain"
+            ).catch(() => false);
             response.status(404).json({ error: "product_not_found" });
             return;
           }
-          if (saved.previousObjectKey && saved.previousObjectKey !== objectKey) {
-            await deletePrivateProductImageObject(storage, saved.previousObjectKey);
+          if (saved.outcome === "quota_exceeded") {
+            await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "store_quota_exceeded"
+            ).catch(() => false);
+            response.status(409).json({
+              error: "store_image_quota_exceeded",
+              quotaBytes: PRODUCT_IMAGE_STORE_QUOTA_BYTES,
+              usedBytes: saved.usedBytes
+            });
+            return;
           }
-          response.status(200).json({ status: "ready", contentType: detectedContentType, byteSize: bytes.length });
+          // The database trigger queues a replaced object in the same transaction
+          // that commits the new metadata reference.
+          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length, usedBytes: saved.usedBytes, quotaBytes: PRODUCT_IMAGE_STORE_QUOTA_BYTES });
         } catch (error) {
-          if (uploadVerified) await deletePrivateProductImageObject(storage, objectKey);
+          if (uploadVerified) {
+            await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "upload_commit_uncertain"
+            ).catch(() => false);
+          }
           handleOperationError(response, error);
         }
       }).catch(error => handleOperationError(response, error));
@@ -1492,6 +1758,21 @@ export function createRinovyxStoreRouter(
       permission: "tenant.settings.manage", audit: { sink: auditSink, correlationId },
       execute: async transaction => {
         let result: RinovyxStorefrontPublishResult;
+        const contactProfile = sellerStoreCapability
+          ? await sellerStoreCapability.readProfile(transaction, principal)
+          : (await transaction.query<{
+              business_city: string | null;
+              public_business_phone: string | null;
+              business_delivery_address_ciphertext: string | null;
+            }>(
+              "SELECT business_city, public_business_phone, business_delivery_address_ciphertext FROM tenants WHERE id = $1 FOR UPDATE",
+              [tenantId]
+            ))[0] ?? null;
+        if (!contactProfile?.business_city ||
+            !contactProfile.public_business_phone ||
+            !contactProfile.business_delivery_address_ciphertext) {
+          return "seller_contact_required" as const;
+        }
         if (sellerStoreCapability) {
           result = await sellerStoreCapability.publishStorefront(transaction, principal);
         } else {
@@ -1513,7 +1794,7 @@ export function createRinovyxStoreRouter(
           if (!store.currency_code) return "currency_required" as const;
           const acceptances = await transaction.query<{ policy_version: string }>(
             "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-            [tenantId, "pilot-2026-12-v3"]
+            [tenantId, RINOVYX_COMMISSION_POLICY_V10_VERSION]
           );
           if (acceptances.length !== 1) return "policy_acceptance_required" as const;
           const products = await transaction.query<{ active_count: number; unclassified_count: number }>(
@@ -1553,6 +1834,7 @@ export function createRinovyxStoreRouter(
       else if (result === "policy_acceptance_required") response.status(409).json({ error: "commission_policy_acceptance_required" });
       else if (result === "products_required") response.status(409).json({ error: "active_products_required" });
       else if (result === "product_categories_required") response.status(409).json({ error: "product_categories_required" });
+      else if (result === "seller_contact_required") response.status(409).json({ error: "seller_contact_required_before_publish" });
       else response.status(200).json({
         status: "published",
         url: `https://${result.slug}.${baseDomain}`

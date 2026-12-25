@@ -9,9 +9,9 @@ on:
       - fix/core-engine-shutdown-v6
       - fix/rinovyx-*
       - work/core-engine-v1-hardening
-      - integration/rinovyx-v1-staged-*
   pull_request:
     branches:
+      - main
       - foundation/repository-foundation
       - fix/rinovyx-*
       - feature/core-engine-v1
@@ -19,6 +19,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  # Push and pull_request events for the same branch share one verification slot.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:

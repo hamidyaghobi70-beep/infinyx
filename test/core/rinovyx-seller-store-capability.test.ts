@@ -18,13 +18,15 @@ const principal = await createTestPrincipal({
   tenantId: "tenant-a"
 });
 
-function database() {
+function database(acceptedPolicyVersion = "rinovyx-flat-7-percent-universal-categories-v5") {
   const calls: Array<{ sql: string; values?: readonly unknown[] }> = [];
   let releaseCount = 0;
   const profile = {
     id: "tenant-a",
     name: "Pilot Store",
     business_description: "Home-made goods",
+    business_city: "Tehran",
+    business_delivery_address_ciphertext: null,
     public_business_email: null,
     public_business_phone: null,
     website_url: null,
@@ -51,7 +53,13 @@ function database() {
         return { rows: [{ storefront_slug: "pilot-store", storefront_status: "draft", currency_code: "IRR" } as Row], rowCount: 1 };
       }
       if (sql.includes("FROM rinovyx_store_commission_policy_acceptances")) {
-        return { rows: [{ policy_version: "pilot-2026-12-v3" } as Row], rowCount: 1 };
+        const requestedPolicyVersion = values?.[1];
+        return {
+          rows: requestedPolicyVersion === acceptedPolicyVersion
+            ? [{ policy_version: acceptedPolicyVersion } as Row]
+            : [],
+          rowCount: requestedPolicyVersion === acceptedPolicyVersion ? 1 : 0
+        };
       }
       if (sql.includes("count(*) FILTER (WHERE category_code IS NULL)")) {
         return { rows: [{ active_count: 2, unclassified_count: 0 } as Row], rowCount: 1 };
@@ -277,6 +285,8 @@ describe("RINOVYX Core seller-store capability", () => {
     const publicationQuery = db.calls.find(call => call.sql.includes("count(*) FILTER (WHERE category_code IS NULL)"));
     expect(publicationQuery?.values).toEqual(["tenant-a"]);
     expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'published'"))).toBe(true);
+    const policyAcceptanceQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_store_commission_policy_acceptances"));
+    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v5"]);
     expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'draft'"))).toBe(true);
 
     await expect(
@@ -291,6 +301,26 @@ describe("RINOVYX Core seller-store capability", () => {
         capability.port.publishStorefront(transaction, principal)
       )
     ).rejects.toBeInstanceOf(RinovyxSellerStoreCapabilityUnavailableError);
+  });
+
+  it("rejects publication when the seller accepted only the superseded commission policy", async () => {
+    const core = new CoreEngine();
+    const capability = createRinovyxSellerStoreCapability();
+    registerSellerStoreCoreModules(core, capability);
+    await core.initialize();
+    await core.start();
+    const db = database("rinovyx-flat-7-percent-universal-categories-v4");
+
+    const result = await withTenantTransaction(db.pool, principal, "tenant-a", transaction =>
+      capability.port.publishStorefront(transaction, principal)
+    );
+
+    expect(result).toBe("policy_acceptance_required");
+    const policyAcceptanceQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_store_commission_policy_acceptances"));
+    expect(policyAcceptanceQuery?.values).toEqual(["tenant-a", "rinovyx-flat-7-percent-universal-categories-v5"]);
+    expect(db.calls.some(call => call.sql.includes("UPDATE tenants SET storefront_status = 'published'"))).toBe(false);
+
+    await core.stop();
   });
 
   it("reads the bounded product catalogue using the live tenant transaction", async () => {

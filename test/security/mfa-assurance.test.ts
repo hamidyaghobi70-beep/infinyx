@@ -8,7 +8,10 @@ describe("platform finance MFA assurance", () => {
     expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr, amr: fresh.amr })).toEqual(fresh);
     expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr })).toBeUndefined();
     expect(parseOidcMfaAssurance({ auth_time: "recent", acr: fresh.acr, amr: ["otp"] })).toBeUndefined();
-    expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr, amr: "otp" })).toBeUndefined();
+    expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr, amr: "pwd otp" }))
+      .toEqual(fresh);
+    expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr, amr: "pwd  otp" })).toBeUndefined();
+    expect(parseOidcMfaAssurance({ auth_time: fresh.authTime, acr: fresh.acr, amr: "pwd otp;admin" })).toBeUndefined();
   });
   it("accepts only configured ACR/AMR values within the freshness window", () => {
     expect(isFreshPlatformFinanceMfa(fresh, policy, now)).toBe(true);

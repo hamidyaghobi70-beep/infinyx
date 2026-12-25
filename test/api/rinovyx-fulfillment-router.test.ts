@@ -23,6 +23,9 @@ function createFulfillmentPool() {
       if (sql.includes("rinovyx_record_delivery_notice")) {
         return { rows: [{ result: { status: "awaiting_buyer", replayed: false, deadlineAt: "2026-12-20T20:00:00.000Z" } }], rowCount: 1 };
       }
+      if (sql.includes("rinovyx_request_seller_delivery_deadline_extension")) {
+        return { rows: [{ result: { status: "pending", requestId: "00000000-0000-4000-8000-000000000060", proposedDeadlineAt: "2026-12-24T20:00:00.000Z", expiresAt: "2026-12-23T20:00:00.000Z", replayed: false } }], rowCount: 1 };
+      }
       if (sql.includes("FROM orders") && sql.includes("FOR UPDATE")) {
         return { rows: [{ status: state.orderStatus, fulfillment_status: state.fulfillmentStatus }], rowCount: 1 };
       }
@@ -250,6 +253,19 @@ describe("RINOVYX seller fulfilment API", () => {
     expect(calls.some(call => call.sql.includes("INSERT INTO security_audit_events"))).toBe(true);
   });
 
+  it("retires platform-managed delivery deadlines and extensions without touching order data", async () => {
+    const { pool, calls } = createFulfillmentPool();
+    const app = await authenticatedApp(pool);
+    const response = await request(app)
+      .post("/store/orders/00000000-0000-4000-8000-000000000050/delivery-deadline-extension")
+      .query({ tenantId: "tenant-a" })
+      .send({ extensionHours: 24, reason: "No platform deadline", idempotencyKey: "delivery-extension-key-0001" });
+
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "platform_delivery_deadline_management_retired" });
+    expect(calls).toHaveLength(0);
+  });
+
   it("maps an already-recorded delivery notice to a recoverable conflict", async () => {
     const { pool } = createFulfillmentPool();
     const recordDeliveryNotice = vi.fn(async () => ({
@@ -265,7 +281,11 @@ describe("RINOVYX seller fulfilment API", () => {
       .query({ tenantId: "tenant-a" })
       .send({ idempotencyKey: "delivery-notice-key-0002" });
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "delivery_notice_already_recorded" });
+    expect(response.body).toEqual({
+      error: "delivery_notice_already_recorded",
+      noticeAt: "2026-12-20T18:00:00.000Z",
+      deadlineAt: "2026-12-20T20:00:00.000Z"
+    });
     expect(recordDeliveryNotice).toHaveBeenCalledOnce();
   });
 

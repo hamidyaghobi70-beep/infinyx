@@ -7,6 +7,15 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    -- Migration 074 made the finance executor the function owner and revoked
+    -- SET from the migration login. Re-enable SET only for this owner-only replacement.
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
+    -- Migration 074 revoked CREATE from the executor after defining its function.
+    -- Re-grant it only for this replacement, then revoke it immediately after RESET ROLE.
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    SET LOCAL ROLE infinyx_platform_finance_executor;
+
     CREATE OR REPLACE FUNCTION public.platform_list_due_commission_reviews(p_actor_user_id uuid)
     RETURNS jsonb
     LANGUAGE plpgsql
@@ -41,6 +50,11 @@ exports.up = pgm => {
 
     COMMENT ON FUNCTION public.platform_list_due_commission_reviews(uuid)
       IS 'Retired for V1 direct settlement: never reviews buyer-to-seller payment attestations. Historical outbox rows are retained. A separate commission-revenue reconciliation queue is required.';
+
+    -- Restore the dedicated migration login and immediately remove SET capability.
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
 

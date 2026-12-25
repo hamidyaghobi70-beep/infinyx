@@ -30,7 +30,7 @@ function database() {
     customer_id: "00000000-0000-4000-8000-000000000021",
     status: "confirmed" as const,
     fulfillment_status: "not_started" as const,
-    order_origin: "rinovyx_platform",
+    order_origin: "storefront",
     acquisition_class_snapshot: "rinovyx_platform" as const,
     acquisition_channel_snapshot: "storefront",
     acquisition_actor_snapshot: "rinovyx",
@@ -40,6 +40,7 @@ function database() {
     payable_total_minor_units: "125000",
     notes: null,
     confirmed_at: new Date("2026-12-16T08:00:00.000Z"),
+    seller_delivery_due_at: new Date("2026-12-25T08:00:00.000Z"),
     fulfilled_at: null,
     buyer_received_at: null,
     payment_receipt_recorded: false,
@@ -132,13 +133,19 @@ describe("RINOVYX Core order-read capability", () => {
       capability.port.readOrder(tx, principal, orderId)
     );
 
-    expect(detail?.order).toMatchObject({ order_id: orderId, status: "confirmed", subtotal_minor_units: "125000", payment_receipt_recorded: false });
+    expect(detail?.order).toMatchObject({ order_id: orderId, status: "confirmed", subtotal_minor_units: "125000", payment_receipt_recorded: false, seller_delivery_due_at: new Date("2026-12-25T08:00:00.000Z") });
     expect(detail?.items).toHaveLength(1);
     expect(detail?.items[0]).toMatchObject({ product_name_snapshot: "Handmade item", quantity: 1 });
     const orderQuery = db.calls.find(call => call.sql.includes("FROM orders"));
     const itemQuery = db.calls.find(call => call.sql.includes("FROM order_items"));
     expect(orderQuery?.values).toEqual(["tenant-a", orderId]);
     expect(orderQuery?.sql).toContain("rinovyx_order_payment_receipts");
+    expect(orderQuery?.sql).toContain("event.event_type = 'deposit_verified'");
+    expect(orderQuery?.sql).toContain("AS seller_delivery_due_at");
+    expect(orderQuery?.sql).toContain("rinovyx_delivery_deadline_extension_requests");
+    expect(orderQuery?.sql).toContain("extension.status = 'accepted'");
+    expect(orderQuery?.sql).toContain("seller_delivery_deadline_extension_status");
+    expect(orderQuery?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
     expect(itemQuery?.values).toEqual(["tenant-a", orderId]);
     expect(db.calls.some(call => /buyer_contact|ciphertext/i.test(call.sql))).toBe(false);
     expect(db.releaseCount).toBe(2);
@@ -165,6 +172,12 @@ describe("RINOVYX Core order-read capability", () => {
     expect(rows[0]?.payment_receipt_recorded).toBe(false);
     const query = db.calls.find(call => call.sql.includes("FROM orders"));
     expect(query?.values).toEqual(["tenant-a", "confirmed"]);
+    expect(query?.sql).toContain("event.event_type = 'deposit_verified'");
+    expect(query?.sql).toContain("AS seller_delivery_due_at");
+    expect(query?.sql).toContain("rinovyx_delivery_deadline_extension_requests");
+    expect(query?.sql).toContain("extension.status = 'accepted'");
+    expect(query?.sql).toContain("seller_delivery_deadline_extension_status");
+    expect(query?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
     expect(query?.sql).toContain("ORDER BY orders.created_at DESC, orders.order_id DESC");
     expect(query?.sql).toContain("LIMIT 100");
     expect(db.releaseCount).toBe(1);
@@ -230,6 +243,8 @@ describe("RINOVYX Core order-read capability", () => {
     const orderQuery = db.calls.find(call => call.sql.includes("FROM orders"));
     const historyQuery = db.calls.find(call => call.sql.includes("FROM rinovyx_order_fulfillment_events"));
     expect(orderQuery?.values).toEqual(["tenant-a", orderId]);
+    expect(orderQuery?.sql).toContain("orders.order_origin IS DISTINCT FROM 'storefront'");
+    expect(orderQuery?.sql).toContain("verified.event_type = 'deposit_verified'");
     expect(historyQuery?.values).toEqual(["tenant-a", orderId]);
     expect(db.releaseCount).toBe(1);
 

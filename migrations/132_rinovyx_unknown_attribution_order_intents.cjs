@@ -1,0 +1,177 @@
+exports.shorthands = undefined;
+
+/**
+ * Allows otherwise valid deposit order intents to proceed when attribution
+ * evidence is absent, malformed, expired, replayed, or no longer eligible.
+ * A valid, tenant-bound, unconsumed proof is still consumed atomically by the
+ * existing order trigger. Unknown provenance leaves the transaction-local
+ * proof context empty and therefore does not unlock buyer contact disclosure.
+ */
+exports.up = pgm => {
+  pgm.sql(`
+    DO $migration$
+    DECLARE
+      function_definition text;
+      original_validation text := $old$
+         OR requested_attribution_proof_digest IS NULL
+         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}$'
+      $old$;
+      relaxed_validation text := $new$
+         OR (requested_attribution_proof_digest IS NOT NULL
+             AND requested_attribution_proof_digest <> ''
+             AND requested_attribution_proof_digest !~ '^[a-f0-9]{64}$')
+      $new$;
+      original_proof_block text := $old$
+      IF NOT EXISTS (
+        SELECT 1
+          FROM public.rinovyx_storefront_attribution_proofs proof
+          JOIN public.rinovyx_growth_links growth_link
+            ON growth_link.tenant_id = proof.tenant_id
+           AND growth_link.link_id = proof.link_id
+         WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+           AND proof.tenant_id = store_row.id
+           AND proof.consumed_at IS NULL
+           AND proof.expires_at > clock_timestamp()
+           AND growth_link.disabled_at IS NULL
+           AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+           AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+      ) THEN
+        RAISE EXCEPTION 'Seller social referral proof is invalid or expired' USING ERRCODE = '42501';
+      END IF;
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      $old$;
+      replacement_proof_block text := $new$
+      IF requested_attribution_proof_digest IS NOT NULL
+         AND requested_attribution_proof_digest <> ''
+         AND EXISTS (
+           SELECT 1
+             FROM public.rinovyx_storefront_attribution_proofs proof
+             JOIN public.rinovyx_growth_links growth_link
+               ON growth_link.tenant_id = proof.tenant_id
+              AND growth_link.link_id = proof.link_id
+            WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+              AND proof.tenant_id = store_row.id
+              AND proof.consumed_at IS NULL
+              AND proof.expires_at > clock_timestamp()
+              AND growth_link.disabled_at IS NULL
+              AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+              AND growth_link.channel = 'seller_social'
+         ) THEN
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      ELSE
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
+      END IF;
+      $new$;
+      original_order_insert text := $old$INSERT INTO public.orders$old$;
+      replacement_order_insert text := $new$PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+      INSERT INTO public.orders$new$;
+      original_order_insert_end text := $old$buyer_terms_version, clock_timestamp(), NULL);$old$;
+      replacement_order_insert_end text := $new$buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);$new$;
+    BEGIN
+      SELECT pg_get_functiondef(
+        'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+      ) INTO function_definition;
+
+      IF position(original_validation IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected attribution digest validation was not found';
+      END IF;
+      function_definition := replace(function_definition, original_validation, relaxed_validation);
+
+      IF position(original_proof_block IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected original attribution proof block was not found';
+      END IF;
+      IF position(original_order_insert IN function_definition) = 0
+         OR position(original_order_insert_end IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Expected original order insert anchors were not found';
+      END IF;
+      function_definition := replace(function_definition, original_proof_block, replacement_proof_block);
+      function_definition := replace(function_definition, original_order_insert, replacement_order_insert);
+      function_definition := replace(function_definition, original_order_insert_end, replacement_order_insert_end);
+
+      EXECUTE function_definition;
+    END;
+    $migration$;
+  `);
+};
+
+exports.down = pgm => {
+  pgm.sql(`
+    DO $migration$
+    DECLARE
+      function_definition text;
+      relaxed_validation text := $new$
+         OR (requested_attribution_proof_digest IS NOT NULL
+             AND requested_attribution_proof_digest <> ''
+             AND requested_attribution_proof_digest !~ '^[a-f0-9]{64}$')
+      $new$;
+      original_validation text := $old$
+         OR requested_attribution_proof_digest IS NULL
+         OR requested_attribution_proof_digest !~ '^[a-f0-9]{64}$'
+      $old$;
+      replacement_proof_block text := $new$
+      IF requested_attribution_proof_digest IS NOT NULL
+         AND requested_attribution_proof_digest <> ''
+         AND EXISTS (
+           SELECT 1
+             FROM public.rinovyx_storefront_attribution_proofs proof
+             JOIN public.rinovyx_growth_links growth_link
+               ON growth_link.tenant_id = proof.tenant_id
+              AND growth_link.link_id = proof.link_id
+            WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+              AND proof.tenant_id = store_row.id
+              AND proof.consumed_at IS NULL
+              AND proof.expires_at > clock_timestamp()
+              AND growth_link.disabled_at IS NULL
+              AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+              AND growth_link.channel = 'seller_social'
+         ) THEN
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      ELSE
+        PERFORM set_config('app.rinovyx_attribution_proof_digest', '', true);
+      END IF;
+      $new$;
+      original_proof_block text := $old$
+      IF NOT EXISTS (
+        SELECT 1
+          FROM public.rinovyx_storefront_attribution_proofs proof
+          JOIN public.rinovyx_growth_links growth_link
+            ON growth_link.tenant_id = proof.tenant_id
+           AND growth_link.link_id = proof.link_id
+         WHERE proof.proof_digest_hex = requested_attribution_proof_digest
+           AND proof.tenant_id = store_row.id
+           AND proof.consumed_at IS NULL
+           AND proof.expires_at > clock_timestamp()
+           AND growth_link.disabled_at IS NULL
+           AND (growth_link.expires_at IS NULL OR growth_link.expires_at > clock_timestamp())
+           AND growth_link.channel IN ('seller_social','customer_referral','seller_referral','partner','offline_qr')
+      ) THEN
+        RAISE EXCEPTION 'Seller social referral proof is invalid or expired' USING ERRCODE = '42501';
+      END IF;
+      PERFORM set_config('app.rinovyx_attribution_proof_digest', requested_attribution_proof_digest, true);
+      $old$;
+      replacement_order_insert text := $new$PERFORM set_config('app.rinovyx_order_intent_authorized', 'v1', true);
+      INSERT INTO public.orders$new$;
+      original_order_insert text := $old$INSERT INTO public.orders$old$;
+      replacement_order_insert_end text := $new$buyer_terms_version, clock_timestamp(), NULL);
+      PERFORM set_config('app.rinovyx_order_intent_authorized', '', true);$new$;
+      original_order_insert_end text := $old$buyer_terms_version, clock_timestamp(), NULL);$old$;
+    BEGIN
+      SELECT pg_get_functiondef(
+        'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure
+      ) INTO function_definition;
+      IF position(relaxed_validation IN function_definition) = 0
+         OR position(replacement_proof_block IN function_definition) = 0
+         OR position(replacement_order_insert IN function_definition) = 0
+         OR position(replacement_order_insert_end IN function_definition) = 0 THEN
+        RAISE EXCEPTION 'Migration 132 rollback preconditions were not met';
+      END IF;
+      function_definition := replace(function_definition, relaxed_validation, original_validation);
+      function_definition := replace(function_definition, replacement_proof_block, original_proof_block);
+      function_definition := replace(function_definition, replacement_order_insert, original_order_insert);
+      function_definition := replace(function_definition, replacement_order_insert_end, original_order_insert_end);
+      EXECUTE function_definition;
+    END;
+    $migration$;
+  `);
+};

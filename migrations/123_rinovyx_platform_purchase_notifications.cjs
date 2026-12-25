@@ -53,6 +53,10 @@ exports.up = pgm => {
      )
     ON CONFLICT DO NOTHING;
 
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    SET LOCAL ROLE infinyx_platform_finance_executor;
+
     CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
       p_actor_user_id uuid,
       p_permission text,
@@ -88,6 +92,10 @@ exports.up = pgm => {
          p_permission, p_reason_code, clock_timestamp());
     END;
     $function$;
+
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
     CREATE TABLE public.rinovyx_platform_purchase_notifications (
       notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -175,6 +183,12 @@ exports.up = pgm => {
       ON public.security_audit_events
       TO infinyx_platform_notification_reader;
 
+    -- Function ownership is established by creating each SECURITY DEFINER
+    -- function under its dedicated NOLOGIN owner, not by an unrestricted owner transfer.
+    -- The migration login's SET option is revoked immediately after each bounded block.
+    GRANT infinyx_platform_notification_writer TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    SET LOCAL ROLE infinyx_platform_notification_writer;
+
     CREATE FUNCTION public.create_rinovyx_platform_purchase_notifications()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -225,15 +239,25 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.create_rinovyx_platform_purchase_notifications()
-      OWNER TO infinyx_platform_notification_writer;
     REVOKE ALL ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM PUBLIC, infinyx_app;
+    -- PostgreSQL requires the trigger creator to have EXECUTE on its trigger
+    -- function. Grant it only to this migration login for trigger installation.
+    GRANT EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() TO SESSION_USER;
+    RESET ROLE;
 
     CREATE TRIGGER rinovyx_platform_purchase_notification_after_verified_deposit
       AFTER INSERT ON public.rinovyx_deposit_ledger_events
       FOR EACH ROW
       WHEN (NEW.event_type = 'deposit_verified')
       EXECUTE FUNCTION public.create_rinovyx_platform_purchase_notifications();
+
+    SET LOCAL ROLE infinyx_platform_notification_writer;
+    REVOKE EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM SESSION_USER;
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER;
+
+    GRANT infinyx_platform_notification_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    SET LOCAL ROLE infinyx_platform_notification_reader;
 
     CREATE FUNCTION public.platform_list_purchase_notifications(
       p_actor_user_id uuid,
@@ -372,17 +396,15 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid)
-      OWNER TO infinyx_platform_notification_reader;
-    ALTER FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid)
-      OWNER TO infinyx_platform_notification_reader;
-
-    REVOKE CREATE ON SCHEMA public
-      FROM infinyx_platform_notification_writer, infinyx_platform_notification_reader;
     REVOKE ALL ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app;
+    RESET ROLE;
+    REVOKE SET OPTION FOR infinyx_platform_notification_reader FROM CURRENT_USER;
+
+    REVOKE CREATE ON SCHEMA public
+      FROM infinyx_platform_notification_writer, infinyx_platform_notification_reader;
   `);
 };
 

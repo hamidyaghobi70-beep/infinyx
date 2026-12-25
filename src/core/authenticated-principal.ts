@@ -41,7 +41,8 @@ export function createAuthenticatedPrincipalResolver(
       issuer: identity.issuer,
       subject: identity.subject,
       audience: Object.freeze([...identity.audience]),
-      expiresAt: identity.expiresAt
+      expiresAt: identity.expiresAt,
+      ...(identity.mfaAssurance === undefined ? {} : { mfaAssurance: identity.mfaAssurance })
     });
     authenticatedPrincipals.add(principal);
     return principal;

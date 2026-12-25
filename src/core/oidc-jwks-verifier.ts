@@ -1,11 +1,13 @@
 import { createPublicKey, verify as verifySignature, type KeyObject } from "node:crypto";
 import { AuthenticationError } from "./authentication-error.js";
+import { parseOidcMfaAssurance } from "../security/mfa-assurance.js";
 
 export interface VerifiedExternalIdentity {
   readonly issuer: string;
   readonly subject: string;
   readonly audience: readonly string[];
   readonly expiresAt: number;
+  readonly mfaAssurance?: import("../security/mfa-assurance.js").MfaAssurance;
 }
 
 const verifiedExternalIdentities = new WeakSet<object>();
@@ -184,7 +186,8 @@ export function createOidcJwksPrincipalVerifier(
         issuer,
         subject: claims.sub,
         audience: Object.freeze(audiences),
-        expiresAt: claims.exp
+        expiresAt: claims.exp,
+        ...(parseOidcMfaAssurance(claims) ? { mfaAssurance: parseOidcMfaAssurance(claims)! } : {})
       });
       verifiedExternalIdentities.add(identity);
       return identity;

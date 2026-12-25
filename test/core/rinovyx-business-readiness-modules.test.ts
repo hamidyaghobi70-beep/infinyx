@@ -29,7 +29,7 @@ describe("RINOVYX business readiness modules", () => {
     await core.start();
 
     expect(core.state).toBe("running");
-    expect(query).toHaveBeenCalledTimes(23);
+    expect(query).toHaveBeenCalledTimes(25);
     expect(query).toHaveBeenCalledWith(
       "SELECT to_regprocedure($1) IS NOT NULL AS present",
       ["public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)"]
@@ -40,7 +40,7 @@ describe("RINOVYX business readiness modules", () => {
     );
     expect(query).toHaveBeenCalledWith(
       "SELECT to_regprocedure($1) IS NOT NULL AS present",
-      ["public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)"]
+      ["public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)"]
     );
     expect(ready).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe("RINOVYX business readiness modules", () => {
     const query = vi.fn().mockImplementation(async (_sql: string, values: readonly unknown[] = []) => ({
       rows: [{
         present: values[0] !==
-          "public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)"
+          "public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)"
       }]
     }));
     const core = new CoreEngine();

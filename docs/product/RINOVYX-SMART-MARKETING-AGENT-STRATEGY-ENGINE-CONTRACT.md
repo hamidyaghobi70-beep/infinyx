@@ -12,7 +12,7 @@ Turn verified seller-supplied product information into concise, accurate, ready-
 ## V1 operating constraints
 
 - Local deterministic processing only; no external model/API call, paid AI usage, or hidden network dependency.
-- This contract governs one marketing agent only: Rina. The seller assistant and buyer assistant are separate mandatory V1 roles governed by `docs/product/rinovyx-v1-three-assistants-contract.md`; this document does not create additional marketing, analytics, support, design, or research agents.
+- This contract governs one marketing agent only: Rina. Buyer and seller assistants are deferred to V2. This contract governs the only V1 assistant, Rina; it does not create additional marketing, analytics, support, design, or research agents.
 - No autonomous posting, customer messaging, paid ads, or campaign launch.
 - Drafts remain subject to seller review and explicit authorization.
 - Keep RINOVYX-owned storefront destinations and the existing mediated order path; never insert seller-controlled contact or destination links.

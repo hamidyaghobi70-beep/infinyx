@@ -173,7 +173,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     }
   });
 
-  it("withholds buyer contact when acquisition provenance is unknown", async () => {
+  it("withholds buyer contact before deposit verification regardless of acquisition provenance", async () => {
     const tenantId = `buyer-contact-provenance-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -273,7 +273,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     `);
     expect(result.rows).toEqual([{ rls_enabled: true, rls_forced: true, can_select: false, can_insert: false, can_update: false }]);
   });
-  it("rejects storefront buyer notes without a valid seller-social referral proof", async () => {
+  it("rejects direct storefront inserts even when the transaction-local writer marker is spoofed", async () => {
     const tenantId = `buyer-order-notes-${randomUUID()}`;
     const customerId = randomUUID();
     const orderId = randomUUID();
@@ -285,15 +285,28 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
          VALUES ($1::uuid, $2, 'customer', 'Test buyer', 'manual')`,
         [customerId, tenantId]
       );
-      await expect(adminPool.query(
-        `INSERT INTO public.orders
-          (order_id, tenant_id, customer_id, status, currency_code,
-           currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
-           order_origin, notes)
-         VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
-                 'storefront', 'private delivery instruction')`,
-        [orderId, tenantId, customerId]
-      )).rejects.toMatchObject({ code: "42501" });
+      const directInsertClient = await adminPool.connect();
+      try {
+        await directInsertClient.query("BEGIN");
+        await directInsertClient.query(
+          "SELECT set_config('app.rinovyx_order_intent_authorized', 'v1', true)"
+        );
+        await expect(directInsertClient.query(
+          `INSERT INTO public.orders
+            (order_id, tenant_id, customer_id, status, currency_code,
+             currency_minor_unit_exponent, subtotal_minor_units, total_minor_units,
+             order_origin, notes)
+           VALUES ($1::uuid, $2, $3::uuid, 'draft', 'IRR', 0, 0, 0,
+                   'storefront', 'private delivery instruction')`,
+          [orderId, tenantId, customerId]
+        )).rejects.toMatchObject({ code: "42501" });
+        await directInsertClient.query("ROLLBACK");
+      } catch (error) {
+        await directInsertClient.query("ROLLBACK");
+        throw error;
+      } finally {
+        directInsertClient.release();
+      }
       const rejected = await adminPool.query(
         "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
         [tenantId, orderId]
@@ -363,6 +376,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS attributed_order_wrapper_public_execute,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS attributed_order_wrapper_runtime_execute,
+             (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_owner,
+             (SELECT p.proacl::text FROM pg_proc p WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_acl,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS legacy_direct_runtime_execute,
              pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS buyer_contact_read_definition,
              EXISTS (
@@ -385,6 +400,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.storefront_definition).toMatch(/availability_status\s*=\s*'active'/iu);
     expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s+IS\s+NULL/iu);
     expect(result.rows[0]!.storefront_definition).toMatch(/stock_quantity\s*>\s*0/iu);
+    expect(result.rows[0]!.storefront_definition).toMatch(/business_city/iu);
+    expect(result.rows[0]!.storefront_definition).not.toMatch(/public_business_(email|phone)/iu);
     expect(result.rows[0]!.order_definition).toMatch(/availability_status\s*=\s*'active'/iu);
     expect(result.rows[0]!.order_definition).toMatch(/stock_quantity\s+IS\s+NULL/iu);
     expect(result.rows[0]!.order_definition).toMatch(/stock_quantity\s*>?=\s*item_quantity/iu);
@@ -397,25 +414,48 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.encrypted_order_public_execute).toBe(false);
     expect(result.rows[0]!.encrypted_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.address_aware_order_definition).toMatch(/app\.rinovyx_buyer_address_ciphertext/u);
-    expect(result.rows[0]!.address_aware_order_runtime_execute).toBe(true);
+    expect(result.rows[0]!.address_aware_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.legacy_attributed_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\.rinovyx_attribution_proof_digest/u);
     expect(result.rows[0]!.attributed_order_wrapper_public_execute).toBe(false);
-    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(true);
+    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute,
+      JSON.stringify({
+        owner: result.rows[0]!.attributed_order_wrapper_owner,
+        acl: result.rows[0]!.attributed_order_wrapper_acl
+      })).toBe(false);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_class_snapshot = 'seller_owned_channel'/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_actor_snapshot = 'seller'/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_evidence_id_snapshot IS NOT NULL/iu);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/acquisition_recorded_at_snapshot IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/acquisition_class_snapshot|acquisition_actor_snapshot|acquisition_evidence_id_snapshot|acquisition_recorded_at_snapshot/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
-    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
+
+    const sellerContact = await adminPool.query<{
+      definition: string;
+      public_execute: boolean;
+      runtime_execute: boolean;
+    }>(`
+      SELECT pg_get_functiondef('public.rinovyx_get_buyer_seller_contact(bytea)'::regprocedure) AS definition,
+             EXISTS (
+               SELECT 1 FROM pg_proc p
+               CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+               WHERE p.oid = 'public.rinovyx_get_buyer_seller_contact(bytea)'::regprocedure
+                 AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+             ) AS public_execute,
+             has_function_privilege('infinyx_app', 'public.rinovyx_get_buyer_seller_contact(bytea)', 'EXECUTE') AS runtime_execute
+    `);
+    expect(sellerContact.rows[0]!.definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(sellerContact.rows[0]!.definition).toMatch(/expires_at\s*<=\s*clock_timestamp\(\)/iu);
+    expect(sellerContact.rows[0]!.definition).toMatch(/business_delivery_address_ciphertext/iu);
+    expect(sellerContact.rows[0]!.public_execute).toBe(false);
+    expect(sellerContact.rows[0]!.runtime_execute).toBe(true);
   });
 
 

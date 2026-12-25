@@ -1,28 +1,29 @@
 import { Router } from "express";
-import type { Store } from "express-rate-limit";
 import type { Pool } from "pg";
 import { createRinovyxCustomerRouter } from "./rinovyx-customer-router.js";
-import { createRinovyxCompanionRouter } from "./rinovyx-companion-router.js";
+import { createRinovyxBuyerWalletRouter } from "./rinovyx-buyer-wallet-router.js";
+import { createRinovyxBuyerEngagementRouter } from "./rinovyx-buyer-engagement-router.js";
 import { createRinovyxGrowthRouter } from "./rinovyx-growth-router.js";
 import { createRinovyxDashboardRouter } from "./rinovyx-dashboard-router.js";
 import { createRinovyxOrderRouter } from "./rinovyx-order-router.js";
 import { createRinovyxOrderCaseRouter } from "./rinovyx-order-case-router.js";
+import { createRinovyxSellerReviewRouter } from "./rinovyx-review-router.js";
 import { createRinovyxStoreRouter } from "./rinovyx-store-router.js";
 import { createRinovyxInventoryRouter } from "./rinovyx-inventory-router.js";
 import { createRinovyxFulfillmentRouter } from "./rinovyx-fulfillment-router.js";
 import { createRinovyxFollowUpRouter } from "./rinovyx-follow-up-router.js";
 import { createRinovyxMarketingRouter } from "./rinovyx-marketing-router.js";
 import { createRinovyxMarketingAgentRouter } from "./rinovyx-marketing-agent-router.js";
-import { createRinovyxSalesAssistantRouter } from "./rinovyx-sales-assistant-router.js";
 import { createRinovyxCommissionRouter } from "./rinovyx-commission-router.js";
-import { createRinovyxSuspensionRouter } from "./rinovyx-suspension-router.js";
-import { createRinovyxDisputeRouter } from "./rinovyx-dispute-router.js";
-import { createRinovyxAdjustmentRouter } from "./rinovyx-adjustment-router.js";
+import { createRinovyxSellerTermsRouter } from "./rinovyx-seller-terms-router.js";
 import { createTenantRouter } from "./tenant-router.js";
 import { createRinovyxWorkspaceRouter } from "./rinovyx-workspace-router.js";
 import { createPlatformFinanceRouter } from "./platform-finance-router.js";
+import { createPlatformSellerIdentityRouter } from "./platform-seller-identity-router.js";
 import { createPlatformCaseReviewRouter } from "./platform-case-review-router.js";
 import { createPlatformPurchaseNotificationRouter } from "./platform-purchase-notification-router.js";
+import { createPlatformReviewModerationRouter } from "./platform-review-moderation-router.js";
+import { createRinovyxPhoneOtpRouter, type RinovyxPhoneOtpRouterOptions } from "./rinovyx-phone-otp-router.js";
 import type { PlatformFinanceMfaPolicy } from "../security/mfa-assurance.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
 import type { RinovyxOrderReadCapabilityPort } from "../core/rinovyx-order-read-capability.js";
@@ -45,7 +46,6 @@ import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina
 export function createRinovyxAuthenticatedApiRouter(
   pool: Pool,
   mfaPolicy?: PlatformFinanceMfaPolicy,
-  companionRateLimitStore?: Store,
   sellerStoreCapability?: RinovyxSellerStoreCapabilityPort,
   orderReadCapability?: RinovyxOrderReadCapabilityPort,
   orderDraftCapability?: RinovyxOrderDraftCapabilityPort,
@@ -53,18 +53,21 @@ export function createRinovyxAuthenticatedApiRouter(
   orderInventoryCapability?: RinovyxOrderInventoryCapabilityPort,
   marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort,
   orderStateTransitionCapability?: RinovyxOrderStateTransitionCapabilityPort,
-  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort
+  rinaConversationCapability?: RinovyxRinaConversationCapabilityPort,
+  phoneOtpOptions?: RinovyxPhoneOtpRouterOptions
 ): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
   router.use("/platform", createPlatformFinanceRouter(pool, mfaPolicy));
+  router.use("/platform", createPlatformSellerIdentityRouter(pool, mfaPolicy));
   router.use("/platform", createPlatformCaseReviewRouter(pool));
   router.use("/platform", createPlatformPurchaseNotificationRouter(pool));
-  // Companion turns are authenticated and CSRF-protected by the parent /api boundary.
-  router.use(createRinovyxCompanionRouter(companionRateLimitStore));
+  router.use("/platform", createPlatformReviewModerationRouter(pool));
   router.use(createTenantRouter(pool));
+  router.use(createRinovyxBuyerWalletRouter(pool));
+  router.use(createRinovyxBuyerEngagementRouter(pool));
   router.use(createRinovyxWorkspaceRouter(pool));
   router.use(createRinovyxDashboardRouter(pool));
   router.use(createRinovyxGrowthRouter(pool));
@@ -78,12 +81,11 @@ export function createRinovyxAuthenticatedApiRouter(
     orderStateTransitionCapability
   ));
   router.use(createRinovyxOrderCaseRouter(pool));
-  router.use(createRinovyxMarketingRouter(pool));
+  router.use(createRinovyxSellerReviewRouter(pool));
+  router.use(createRinovyxMarketingRouter());
   router.use(createRinovyxMarketingAgentRouter(pool, marketingAgentCapability, rinaConversationCapability));
-  router.use(createRinovyxSalesAssistantRouter(pool));
   router.use(createRinovyxCommissionRouter(pool));
-  router.use(createRinovyxSuspensionRouter(pool));
-  router.use(createRinovyxDisputeRouter(pool));
-  router.use(createRinovyxAdjustmentRouter(pool));
+  router.use(createRinovyxSellerTermsRouter(pool, phoneOtpOptions?.provider && phoneOtpOptions.secrets ? phoneOtpOptions.secrets : undefined));
+  if (phoneOtpOptions) router.use(createRinovyxPhoneOtpRouter(pool, phoneOtpOptions));
   return router;
 }
