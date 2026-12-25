@@ -436,9 +436,12 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         acl: result.rows[0]!.attributed_order_wrapper_acl
       })).toBe(false);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.buyer_terms_version\s*=\s*'storefront-deposit-v1'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.buyer_terms_accepted_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/seller_rejected/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/acquisition_class_snapshot|acquisition_actor_snapshot|acquisition_evidence_id_snapshot|acquisition_recorded_at_snapshot/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
