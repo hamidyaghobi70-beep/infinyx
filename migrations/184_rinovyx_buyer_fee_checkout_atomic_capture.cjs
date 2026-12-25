@@ -133,6 +133,8 @@ GRANT SELECT (source_type,source_reference,idempotency_key)
 GRANT SELECT (fee_quote_minor_units,currency_code,currency_minor_unit_exponent,quote_digest)
   ON public.rinovyx_buyer_wallet_reservations
   TO infinyx_rinovyx_fee_checkout_executor;
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)
   TO infinyx_rinovyx_fee_checkout_executor;
