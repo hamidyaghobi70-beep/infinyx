@@ -1089,7 +1089,9 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
               ?"فضای ذخیره‌سازی خصوصی در محیط فعلی آماده نیست؛ تصویر ذخیره نشد."
               :code==="unsafe_or_unsupported_product_image"
                 ?"این PNG در قالب امن پشتیبانی‌شده نیست؛ تصویر ذخیره نشد."
-                :"بارگذاری انجام نشد؛ نشست، مجوز و اتصال را بررسی کن.";
+                :code==="store_image_quota_exceeded"
+                  ?"سهمیه کلی ۱۰۰ مگابایتی تصاویر این فروشگاه پر شده است؛ با حذف یا جایگزینی تصاویر قبلی فضا آزاد کن."
+                  :"بارگذاری انجام نشد؛ نشست، مجوز و اتصال را بررسی کن.";
           }finally{
             imageUpload.disabled=!hasSelectedCapability("canUpdateProducts")||!imageInput.files||imageInput.files.length===0;
             imageInput.disabled=!hasSelectedCapability("canUpdateProducts");
