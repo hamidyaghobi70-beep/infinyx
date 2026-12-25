@@ -22,7 +22,7 @@ This is a staging audit, not a production security certification. The 104 applic
 - **94 of the 104** application-executable SECURITY DEFINER functions have `row_security=off`. This is a review-scope count, not a finding that 94 functions are vulnerable. Many contain explicit actor/tenant checks or call a dedicated identity helper.
 - Of the 113 functions owned by `rinovyx_app`, **87** have `row_security=off`; **37** of its owned SECURITY DEFINER functions are trigger functions. There are **47** SECURITY DEFINER trigger functions in total.
 - Four SECURITY DEFINER functions have effective PUBLIC EXECUTE: one ordinary function (`platform_check_permission`) and three trigger-returning functions. The trigger functions cannot be invoked as ordinary SQL functions.
-- A catalog review of the 146 public tables found 119 with RLS/FORCE RLS. The remaining 27 had no direct SELECT/INSERT/UPDATE/DELETE grants to `infinyx_app` in the reviewed privilege set.
+- A catalog review of the 146 public tables found 119 with both RLS enabled and FORCE RLS. The remaining 27 have no RLS; four of those expose SELECT only to `infinyx_app` (commission category rates, commission policy versions, deposit contract versions and seller delivery policy state), while none of the 27 grants direct INSERT, UPDATE or DELETE to that role. The other 23 have no direct CRUD grants.
 - The private Neon staging object-storage bucket exists but is empty; provider-backed PUT/HEAD/GET/DELETE and reconciliation tests remain outstanding.
 
 ## Findings
