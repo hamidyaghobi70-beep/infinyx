@@ -2,22 +2,28 @@
 
 **Date:** 2026-12-25  
 **Environment:** Neon project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`  
-**Method:** read-only PostgreSQL catalog queries and source inspection on `integration/rinovyx-v1-staged-finance-20261222`. No grants, roles, functions, data, secrets, or migrations were changed.
+**Method:** read-only PostgreSQL catalog queries, function-definition review and repository source inspection on `integration/rinovyx-v1-staged-finance-20261222`. No grants, roles, functions, data, secrets or migrations were changed.
 
 ## Executive result
 
-**Status: BLOCKED for backend runtime connection.** The staging migration succeeded, but the live role topology is not ready for application runtime. The privileged migration login must not be used by the backend, and the intended separate runtime login does not yet exist.
+**Status: BLOCKED for backend runtime connection.** The staging migrations are applied and the catalog is reviewable, but the live role topology is not ready for application runtime. The privileged migration login must never be used by the backend, a separate runtime login does not exist, and several system/worker functions remain callable through the shared application privilege group.
+
+This is a staging audit, not a production security certification. The 104 application-executable functions have been inventoried at catalog level and sampled across financial, buyer, identity, API-key and worker paths. Adversarial negative tests and full line-by-line review of every function are still required before release.
 
 ## Verified live database facts
 
-- Migration ledger: 183 unique migrations; migration IDs 039, 098 and 116 are present.
-- Public schema: 194 `SECURITY DEFINER` functions; all 194 have a fixed `search_path`.
+- Migration ledger: **183 unique migrations**; migration IDs 039, 098 and 116 are present.
+- Public schema: **194 SECURITY DEFINER functions**; all 194 have a fixed `search_path`.
 - `infinyx_app`: NOLOGIN, non-superuser, NOBYPASSRLS, no CREATEDB/CREATEROLE.
 - `rinovyx_runtime`: does not exist.
-- `rinovyx_app`: LOGIN, non-superuser, but has CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS; it inherits membership in Neon-managed `neon_superuser`. It also owns 113 public SECURITY DEFINER functions. This is a migration identity, not a runtime identity.
+- `rinovyx_app`: LOGIN, non-superuser, but has CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS; it inherits membership in Neon-managed `neon_superuser`. It owns **113** public SECURITY DEFINER functions. This is a migration identity, not a runtime identity.
 - `rinovyx_app` is the only member recorded for `infinyx_app`, but that membership has both INHERIT and SET disabled. It does not establish a separate runtime principal.
-- 104 SECURITY DEFINER functions are executable by the `infinyx_app` group. Of these, 55 are owned by the privileged migration login `rinovyx_app`.
-- 37 SECURITY DEFINER trigger functions are owned by `rinovyx_app`; 87 SECURITY DEFINER functions owned by that login have `row_security=off`. These counts identify review scope, not 87 confirmed vulnerabilities.
+- **104** SECURITY DEFINER functions are executable by the `infinyx_app` group. Of these, **55** are owned by the privileged migration login `rinovyx_app`.
+- **94 of the 104** application-executable SECURITY DEFINER functions have `row_security=off`. This is a review-scope count, not a finding that 94 functions are vulnerable. Many contain explicit actor/tenant checks or call a dedicated identity helper.
+- Of the 113 functions owned by `rinovyx_app`, **87** have `row_security=off`; **37** of its owned SECURITY DEFINER functions are trigger functions. There are **47** SECURITY DEFINER trigger functions in total.
+- Four SECURITY DEFINER functions have effective PUBLIC EXECUTE: one ordinary function (`platform_check_permission`) and three trigger-returning functions. The trigger functions cannot be invoked as ordinary SQL functions.
+- A catalog review of the 146 public tables found 119 with RLS/FORCE RLS. The remaining 27 had no direct SELECT/INSERT/UPDATE/DELETE grants to `infinyx_app` in the reviewed privilege set.
+- The private Neon staging object-storage bucket exists but is empty; provider-backed PUT/HEAD/GET/DELETE and reconciliation tests remain outstanding.
 
 ## Findings
 
@@ -28,31 +34,28 @@ The database has no `rinovyx_runtime` login. The available `rinovyx_app` login h
 
 The current Render inventory has only the static preview; no backend runtime is deployed. Therefore this is not evidence that a running backend is currently using the migration login. It is a hard blocker against connecting or provisioning the backend until a separate, least-privilege runtime identity and secret are established and tested.
 
-**Required correction:** create a separate LOGIN role with only the intended reviewed membership in `infinyx_app`; do not grant it membership in `rinovyx_app`, Neon admin roles, executor roles, or worker roles. Keep migration credentials isolated to the migration workflow. Validate the effective role attributes and privileges using the actual runtime identity before connection.
+**Required correction:** create a separate LOGIN role with only the intended reviewed membership in `infinyx_app`; do not grant it membership in `rinovyx_app`, Neon admin roles, executor roles or worker roles. Keep migration credentials isolated to the migration workflow. Validate effective role attributes and privileges using the actual runtime identity before connection.
 
 ### F-02 — Live PUBLIC EXECUTE on platform permission-check function conflicts with migration source
 **Severity: High**
 
-Live ACL for `public.platform_check_permission(uuid,text)` includes `PUBLIC EXECUTE`:
-`{=X/infinyx_platform_finance_executor,...}`.
-
-The applied migration `039_platform_staff_authorization` is present in `pgmigrations`, and the current branch source explicitly contains:
+Live ACL for `public.platform_check_permission(uuid,text)` includes PUBLIC EXECUTE. The applied migration `039_platform_staff_authorization` is present in `pgmigrations`, and the current branch source explicitly contains both:
 - `REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text) FROM PUBLIC;`
 - a grant of EXECUTE to `infinyx_app`.
 
-The live ACL does not match that source expectation. The function checks that `app.user_id` matches the supplied actor and checks active staff/permission assignments, so this is not by itself proof of a privilege-escalation path. It does expose a permission-decision function to every database role with database/schema access and is a concrete source/live drift finding.
+The live ACL does not match that source expectation. The function checks that `app.user_id` matches the supplied actor and checks active staff/permission assignments, so this is not by itself proof of a privilege-escalation path. It does expose a permission-decision function to every database role with database/schema access and is a concrete source/live ACL drift finding. The exact cause of the drift has not yet been established; the migration ledger alone does not prove that the current source text was the exact SQL applied historically.
 
-**Required correction:** reconcile the staging ACL with the migration ledger and exact applied SQL. A forward-only, reviewed ACL correction should revoke PUBLIC and preserve only the intended app-group grant. Do not edit the live database manually or weaken the actor checks.
+**Required correction:** reconcile the staging ACL with the migration ledger and exact applied SQL. A forward-only, reviewed ACL correction should revoke PUBLIC and preserve only the intended app-group grant. Do not edit the live database manually or weaken actor checks.
 
 ### F-03 — Three trigger-only functions have default PUBLIC EXECUTE ACL
 **Severity: Low / hardening**
 
-These SECURITY DEFINER functions have NULL `proacl`, which means PostgreSQL default function privileges apply, including PUBLIC EXECUTE:
+These SECURITY DEFINER functions have NULL `proacl`, so PostgreSQL default function privileges include PUBLIC EXECUTE:
 - `record_rinovyx_phone_otp_audit_event()`
 - `validate_rinovyx_order_item_commission_rate()`
 - `validate_rinovyx_phone_otp_acceptance()`
 
-Catalog inspection confirms all three are attached to their intended table triggers. PostgreSQL does not permit trigger-returning functions to be invoked as ordinary SQL functions, so the PUBLIC ACL does not make these trigger functions directly callable through a normal SELECT. The remaining concern is least-privilege hygiene and ownership: all three are SECURITY DEFINER and owned by the privileged migration login.
+Catalog inspection confirms all three are attached to their intended table triggers. PostgreSQL does not permit trigger-returning functions to be invoked as ordinary SQL functions, so these ACLs do not make the trigger functions directly callable through a normal SELECT. The remaining concern is least-privilege hygiene and ownership: all three are SECURITY DEFINER and owned by the privileged migration login.
 
 **Required correction:** transfer ownership to narrowly scoped, NOLOGIN trigger-owner roles with only the exact table privileges needed, and revoke PUBLIC EXECUTE as a hardening measure. Prove trigger behavior and role requirements in a temporary rehearsal before staging application.
 
@@ -61,33 +64,74 @@ Catalog inspection confirms all three are attached to their intended table trigg
 
 Catalog counts show 113 SECURITY DEFINER functions owned by `rinovyx_app`; 55 are executable by `infinyx_app`, 37 are attached trigger functions, and 87 have `row_security=off`. A fixed search_path is necessary but does not neutralize the owner’s privilege level or replace function-level authorization, tenant binding, idempotency and side-effect review.
 
-The 55 app-group-executable functions include high-impact paths such as wallet-credit approval, manual refund completion, deposit verification, API-key lifecycle operations and delivery-deadline processing. Sampled definitions include explicit actor/context checks and idempotency in several privileged finance functions. This is encouraging but is not a complete review of all 104 functions.
+The 55 app-group-executable functions include high-impact paths such as wallet-credit approval, manual refund completion, deposit verification, API-key lifecycle operations and delivery-deadline processing. Sampled financial functions include active-staff/permission checks, actor-context matching, financial state validation and idempotency guards. This is positive evidence, but it does not replace adversarial tests for cross-tenant access, duplicate execution and unauthorized actors.
 
-**Required correction:** complete a function-by-function inventory. Move SECURITY DEFINER ownership away from the migration login to domain-specific NOLOGIN executor roles, grant only the exact underlying privileges, and separately isolate scheduled worker functions. Verify each caller, transaction context, tenant scope, authorization predicate, RLS behavior, and idempotency under integration tests.
+**Required correction:** move SECURITY DEFINER ownership away from the migration login to domain-specific NOLOGIN executor roles, grant only exact underlying privileges, and separately isolate scheduled worker functions. Verify each caller, transaction context, tenant scope, authorization predicate, RLS behavior and idempotency under integration tests.
 
 ### F-05 — Delivery-deadline worker shares the application privilege boundary
-**Severity: Medium / pre-runtime blocker**
+**Severity: High / pre-runtime blocker**
 
-Migration 116 grants `infinyx_app` EXECUTE on `rinovyx_auto_confirm_expired_delivery_windows(integer)`. The source worker module calls this function using the general Postgres pool. The function is not PUBLIC-executable in the live ACL and applies a bounded batch with row locks and idempotent event insertion. Nevertheless, the worker operation is not isolated from the general app role.
+Migration 116 grants `infinyx_app` EXECUTE on `rinovyx_auto_confirm_expired_delivery_windows(integer)`. The source worker module calls this function using the general Postgres pool. The function has no `app.user_id` caller-context check; it is a system operation that selects expired workflows, locks order rows with SKIP LOCKED, changes workflow state and appends an idempotent system event.
 
-**Required correction:** before runtime activation, decide and implement a dedicated worker identity/pool with a narrowly scoped grant, or document and test an explicit approved shared-role threat model. Do not enable a worker merely because the function exists.
+The function is not PUBLIC-executable, but the shared app group can call it. This means any trusted code path holding the general application DB role can trigger a system-wide batch operation. It is not evidence of an externally reachable endpoint, but it is an avoidable privilege-boundary weakness.
+
+**Required correction:** give the deadline worker a separate database identity/pool and grant the function only to that identity. Remove the worker grant from the general app group in a forward-only migration after verifying the dedicated worker path in a disposable rehearsal.
+
+### F-06 — Buyer engagement functions use a shared actor-validation helper
+**Severity: Positive control / verify in integration tests**
+
+Ten buyer-engagement functions do not contain a direct `current_setting('app.user_id')` expression. Inspection of their shared helper, `rinovyx_buyer_engagement_actor()`, confirms that it reads the transaction-local `app.user_id`, rejects missing or malformed context, and returns the authenticated actor. The saved products, sellers, searches and preferences are then scoped to that actor.
+
+This is an intentional shared authorization boundary, not a missing authorization check. It still requires negative integration tests proving that a missing context and a different buyer context cannot read or mutate another buyer's records.
+
+### F-07 — Session-revocation completion helpers are callable by the general app group
+**Severity: Medium / pre-runtime hardening**
+
+`complete_identity_session_revocation(uuid,uuid)` and `complete_user_account_session_revocation(uuid,uuid)` are SECURITY DEFINER functions owned by `rinovyx_app`, executable by `infinyx_app`, and do not bind their operation to `app.user_id`. They require a matching pending outbox ID and user ID, lock the outbox row, revoke sessions for that user and mark the outbox row complete.
+
+The migration source grants these helpers to the general application group. Repository search did not identify a normal seller/API route that calls them; their intended consumer is a controlled session-revocation completion path. Their current grant therefore deserves review rather than being assumed necessary.
+
+**Required correction:** identify and test the exact outbox worker caller. If these are worker-only, move EXECUTE to a dedicated NOLOGIN identity/worker boundary and remove the general app grant in a forward-only migration. Preserve the outbox locking and idempotency semantics.
+
+### F-08 — External identity lifecycle lock is an app-group security boundary
+**Severity: Medium / architecture review**
+
+`lock_active_external_identity_lifecycle(uuid,text,text)` is executable by `infinyx_app` and intentionally does not use a transaction-local app user context. It is called by `src/web/session-store.ts` during the authenticated external-identity/session lifecycle path. The function matches user ID, issuer and subject against an active external identity, locks the lifecycle row and returns the lifecycle/session generation values; its internal user-lock helper is not granted to the app group.
+
+This is not a confirmed vulnerability: the caller is part of the authentication/session establishment flow. However, the function is a privileged identity primitive and should not be casually exposed to unrelated business modules. Keep it behind the trusted session-store path and consider a dedicated identity executor role when runtime identities are separated.
+
+### F-09 — Agentic API-key lookup and touch are intentionally server-only primitives
+**Severity: Medium / trust-boundary requirement**
+
+The five API-key lifecycle functions have explicit PUBLIC revocations in migration 098 and are granted to `infinyx_app`. Create/list/revoke bind the actor to `app.user_id` and tenant scope. Lookup returns the stored digest and key metadata by random key ID; touch updates last-used time only when both key ID and digest match.
+
+The lookup/touch functions do not require a user context because they are used during trusted server-side bearer-token verification. Their safety depends on keeping the database credential and lookup path behind trusted server code. They must not be exposed as direct public SQL or user-controlled API operations. The runtime DB credential separation in F-01 is therefore a prerequisite.
+
+### F-10 — Buyer wallet summary performs idempotent creation during a read
+**Severity: Low / behavior to document**
+
+`rinovyx_get_buyer_wallet_summary()` creates the buyer's wallet row if one does not yet exist, using `ON CONFLICT DO NOTHING`, before returning its balance. The operation is idempotent and actor-scoped, but a GET-like summary operation has a write side effect. Keep this explicit in the API contract and ensure it cannot create duplicate wallets or ledger entries under concurrent requests. It must not be mistaken for a credit, deposit or financial transaction.
 
 ## Positive evidence and false-positive controls
 
-- The three trigger-only PUBLIC ACLs above are not directly invocable as ordinary SQL functions; they are attached triggers. Do not report them as direct public function-call exploits.
-- The sampled finance functions `platform_approve_buyer_wallet_credit`, `platform_complete_manual_refund`, and `platform_verify_deposit_payment_declaration` contain active-staff/permission checks, actor-context matching, financial state validation, and/or idempotency guards. Their presence reduces risk but does not substitute for adversarial tests.
-- The five Agentic API-key functions have explicit PUBLIC revocations in migration 098 and are granted to `infinyx_app`. The lookup function intentionally returns the stored digest by random key ID for server-side bearer-token verification; its safety depends on keeping database credentials and the lookup path behind trusted server code.
+- All 194 SECURITY DEFINER functions have a fixed search_path; no dynamic SQL execution pattern was detected in the 104 app-executable function definitions during the catalog scan.
+- The three trigger-only PUBLIC ACLs are not directly invocable as ordinary SQL functions. Do not report them as direct public function-call exploits.
+- Buyer engagement functions call a helper that validates the transaction-local authenticated buyer identity before accessing buyer-owned records.
+- The sampled finance functions `platform_approve_buyer_wallet_credit`, `platform_complete_manual_refund` and `platform_verify_deposit_payment_declaration` contain authorization/context and state/idempotency controls. Adversarial tests remain required.
+- The five Agentic API-key functions have explicit PUBLIC revocations in migration 098. The lookup/touch functions are intended only for server-side credential verification.
 - No live data, ledger entries, role memberships, grants or function definitions were modified by this audit.
 
 ## Release blockers, in order
 
 1. Provision and verify a separate low-privilege runtime login; prove the migration credential is never used by the backend.
 2. Resolve the live/source ACL discrepancy for `platform_check_permission` through a reviewed forward-only migration and exact-staging verification.
-3. Replace migration-login ownership on SECURITY DEFINER trigger functions and other high-impact routines with narrowly scoped executor roles.
-4. Complete all 104 app-group-executable SECURITY DEFINER function reviews, including negative cross-tenant and unauthorized-caller tests.
-5. Separate the delivery-deadline worker privilege boundary and validate its scheduling/operational behavior.
-6. Re-run exact-head CI and security tests after any repository change; prior green results do not apply to a new SHA.
+3. Isolate `rinovyx_auto_confirm_expired_delivery_windows` behind a dedicated worker identity.
+4. Review the two session-revocation completion helper grants and move them to the intended worker boundary if they are worker-only.
+5. Replace migration-login ownership on SECURITY DEFINER trigger functions and other high-impact routines with narrowly scoped executor roles.
+6. Complete adversarial cross-tenant, unauthorized-caller, idempotency and race tests for all 104 app-group-executable functions.
+7. Prove private object-storage PUT/HEAD/GET/DELETE and cleanup/reconciliation behavior in staging.
+8. Re-run exact-head CI and security tests after each repository change; prior green results do not apply to a new SHA.
 
 ## Scope limits
 
-This audit did not create or alter roles, grants, RLS policies, functions, data, secrets, storage objects, Render services, deployments, or production resources. It did not prove production readiness, provider-backed object-storage behavior, real SMS delivery, legal readiness, or real-money operations. PR #365 remains open and Draft; no merge or deployment is authorized by this report.
+This audit did not create or alter roles, grants, RLS policies, functions, data, secrets, storage objects, Render services, deployments or production resources. It did not prove production readiness, provider-backed object-storage behavior, real SMS delivery, legal readiness or real-money operations. PR #365 remains open and Draft; no merge or deployment is authorized by this report.
