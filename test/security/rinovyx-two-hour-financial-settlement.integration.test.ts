@@ -2657,4 +2657,22 @@ postgresDescribe("RINOVYX two-hour financial settlement PostgreSQL integration",
     ).rejects.toMatchObject({ code: "42501" });
   });
 
+
+
+  it("keeps the deferred two-hour automatic delivery worker unavailable to the application runtime", async () => {
+    const privileges = await appPool.query<{ can_execute: boolean }>(
+      `SELECT has_function_privilege(
+         current_user,
+         'public.rinovyx_auto_confirm_expired_delivery_windows(integer)',
+         'EXECUTE'
+       ) AS can_execute`
+    );
+
+    expect(privileges.rows[0]?.can_execute).toBe(false);
+
+    await expect(
+      appPool.query("SELECT public.rinovyx_auto_confirm_expired_delivery_windows(100)")
+    ).rejects.toMatchObject({ code: "42501" });
+  });
+
 });
