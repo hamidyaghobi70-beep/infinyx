@@ -78,8 +78,10 @@ RESET ROLE;
 
 GRANT SELECT (tenant_id,internal_user_id,status,role)
   ON public.tenant_memberships TO infinyx_rinovyx_fee_checkout_executor;
-GRANT SELECT (tenant_id,order_id,event_type,actor_type,actor_user_id)
+GRANT SELECT (event_id,tenant_id,order_id,event_type,actor_type,actor_user_id)
   ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_fee_checkout_executor;
+GRANT SELECT (tenant_id,internal_user_id,status,role)
+  ON public.tenant_memberships TO infinyx_rinovyx_fee_checkout_executor;
 GRANT INSERT ON public.rinovyx_deposit_ledger_events
   TO infinyx_rinovyx_fee_checkout_executor;
 
