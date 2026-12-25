@@ -52,23 +52,51 @@ jobs:
       - name: Validate migration sources
         run: npm run db:migrate:check
 
-      - name: Provision least-privilege application role
+      - name: Provision least-privilege app role and isolated migration runner
         run: |
           node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { randomBytes } from 'node:crypto';
           import { Pool } from 'pg';
+
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
             await pool.query(
               "CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE"
             );
-            const result = await pool.query(
+            const appResult = await pool.query(
               "SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
             );
-            const role = result.rows[0];
-            if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
+            const appRole = appResult.rows[0];
+            if (!appRole || appRole.rolsuper || appRole.rolbypassrls || appRole.rolcanlogin) {
               throw new Error('infinyx_app does not satisfy the required least-privilege attributes.');
             }
-            console.log('Verified least-privilege infinyx_app role.');
+
+            // Match the dedicated Neon migration login's effective attributes without
+            // running the migration chain as PostgreSQL superuser.
+            const password = randomBytes(32).toString('hex');
+            const ddl = await pool.query(
+              "SELECT format('CREATE ROLE rinovyx_migrator LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD %L', $1) AS statement",
+              [password]
+            );
+            await pool.query(ddl.rows[0].statement);
+            await pool.query('GRANT CONNECT ON DATABASE rinovyx_migration_rehearsal TO rinovyx_migrator');
+            await pool.query('GRANT USAGE, CREATE ON SCHEMA public TO rinovyx_migrator WITH GRANT OPTION');
+
+            const migrationResult = await pool.query(
+              "SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_migrator'"
+            );
+            const migrator = migrationResult.rows[0];
+            if (!migrator || migrator.rolsuper || !migrator.rolcreaterole ||
+                !migrator.rolcreatedb || !migrator.rolbypassrls || !migrator.rolcanlogin) {
+              throw new Error('The isolated migration runner does not match the approved non-superuser privilege profile.');
+            }
+
+            appendFileSync(
+              process.env.GITHUB_ENV,
+              `DATABASE_URL=postgresql://rinovyx_migrator:${password}@localhost:5432/rinovyx_migration_rehearsal\\n`
+            );
+            console.log('Verified least-privilege app role and non-superuser migration runner; ephemeral credential was not printed.');
           } finally {
             await pool.end();
           }
