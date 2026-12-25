@@ -56,36 +56,41 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Verify migrator identity and provision least-privilege application role
+      - name: Verify non-privileged migrator and pre-provisioned application roles
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
           const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
           try {
-            const identity = await pool.query(
-              'SELECT current_user AS role_name, current_database() AS database_name'
-            );
-            if (identity.rows[0]?.role_name !== 'rinovyx_migrator' ||
-                identity.rows[0]?.database_name !== 'rinovyx_test') {
-              throw new Error('Migration connection must use rinovyx_migrator on the dedicated rinovyx_test database.');
-            }
-
-            await pool.query(`
-              DO $provision$
-              BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app') THEN
-                  CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
-                END IF;
-              END
-              $provision$;
+            const identity = await pool.query(`
+              SELECT current_user AS role_name,
+                     current_database() AS database_name,
+                     role.rolcanlogin, role.rolsuper, role.rolcreaterole,
+                     role.rolcreatedb, role.rolbypassrls,
+                     pg_catalog.has_database_privilege(current_user, current_database(), 'CONNECT') AS can_connect,
+                     pg_catalog.has_schema_privilege(current_user, 'public', 'USAGE') AS can_use_public,
+                     pg_catalog.has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_public,
+                     pg_catalog.pg_has_role(current_user, 'neon_superuser', 'MEMBER') AS is_neon_superuser_member
+                FROM pg_catalog.pg_roles AS role
+               WHERE role.rolname = current_user
             `);
+            const migrator = identity.rows[0];
+            if (!migrator || migrator.role_name !== 'rinovyx_migrator' ||
+                migrator.database_name !== 'rinovyx_test' ||
+                !migrator.rolcanlogin || migrator.rolsuper ||
+                migrator.rolcreaterole || migrator.rolcreatedb ||
+                migrator.rolbypassrls || migrator.is_neon_superuser_member ||
+                !migrator.can_connect || !migrator.can_use_public ||
+                !migrator.can_create_public) {
+              throw new Error('Migrator must be a dedicated non-privileged login with only the required public-schema migration access.');
+            }
 
             const groupRole = await pool.query(
               "SELECT rolsuper, rolbypassrls, rolcanlogin, rolcreaterole, rolcreatedb FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
             );
             const group = groupRole.rows[0];
             if (!group || group.rolsuper || group.rolbypassrls || group.rolcanlogin || group.rolcreaterole || group.rolcreatedb) {
-              throw new Error('infinyx_app must remain a non-login, non-superuser, non-bypass, non-provisioning group role.');
+              throw new Error('infinyx_app must be pre-provisioned as a non-login, non-superuser, non-bypass, non-provisioning group role.');
             }
 
             const runtimeRole = await pool.query(
@@ -96,17 +101,19 @@ jobs:
               throw new Error('rinovyx_app_limited does not satisfy the required runtime least-privilege attributes.');
             }
 
-            await pool.query('GRANT infinyx_app TO rinovyx_app_limited');
-            const membership = await pool.query(
-              "SELECT pg_catalog.pg_has_role('rinovyx_app_limited', 'infinyx_app', 'MEMBER') AS is_member"
-            );
-            if (!membership.rows[0]?.is_member) {
-              throw new Error('Runtime role is not a member of infinyx_app; application grants would not be inherited.');
+            const membership = await pool.query(`
+              SELECT membership.admin_option
+                FROM pg_catalog.pg_auth_members AS membership
+                JOIN pg_catalog.pg_roles AS parent ON parent.oid = membership.roleid
+                JOIN pg_catalog.pg_roles AS member ON member.oid = membership.member
+               WHERE parent.rolname = 'infinyx_app'
+                 AND member.rolname = 'rinovyx_app_limited'
+            `);
+            if (membership.rowCount !== 1 || membership.rows[0].admin_option) {
+              throw new Error('The limited runtime role must have a pre-provisioned, non-admin membership in infinyx_app.');
             }
 
-            // The runtime role must not inherit any unrelated role or hold
-            // ADMIN OPTION. In particular, never allow membership in the
-            // legacy rinovyx_app role, which has elevated role attributes.
+            // The runtime role must not inherit any unrelated role or hold ADMIN OPTION.
             const unexpectedMemberships = await pool.query(`
               SELECT parent.rolname, membership.admin_option
                 FROM pg_catalog.pg_auth_members AS membership
@@ -116,9 +123,9 @@ jobs:
                  AND (parent.rolname <> 'infinyx_app' OR membership.admin_option)
             `);
             if (unexpectedMemberships.rowCount > 0) {
-              throw new Error('Runtime role has an unexpected role membership or ADMIN OPTION; remove elevated memberships before migrations.');
+              throw new Error('Runtime role has an unexpected role membership or ADMIN OPTION; correct role grants before migrations.');
             }
-            console.log('Verified dedicated migrator identity, non-login grant role, and isolated limited runtime membership.');
+            console.log('Verified least-privilege migrator, pre-provisioned grant role, and isolated limited runtime identity.');
           } finally {
             await pool.end();
           }
