@@ -53,6 +53,10 @@ exports.up = pgm => {
      )
     ON CONFLICT DO NOTHING;
 
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+    SET LOCAL ROLE infinyx_platform_finance_executor;
+
     CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
       p_actor_user_id uuid,
       p_permission text,
@@ -88,6 +92,10 @@ exports.up = pgm => {
          p_permission, p_reason_code, clock_timestamp());
     END;
     $function$;
+
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
     CREATE TABLE public.rinovyx_platform_purchase_notifications (
       notification_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
