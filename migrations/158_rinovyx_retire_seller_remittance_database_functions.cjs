@@ -7,12 +7,16 @@ exports.shorthands = undefined;
  * migration-131/156 functions and remain available.
  */
 exports.up = pgm => pgm.sql(`
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_list_due_commission_reviews(uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_list_settlements(uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_list_payment_submissions(uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_get_payment_submission(uuid, uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC, infinyx_app;
   REVOKE ALL ON FUNCTION public.platform_reject_payment(uuid, uuid, text) FROM PUBLIC, infinyx_app;
+  RESET ROLE;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   REVOKE ALL ON TABLE
     public.rinovyx_daily_settlement_statements,
     public.rinovyx_daily_settlement_items,
