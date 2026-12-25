@@ -205,6 +205,19 @@ describe("RINOVYX private PNG normalization", () => {
   });
 });
 
+describe("RINOVYX product image upload size boundary", () => {
+  it("rejects a single PNG upload above 10 MiB before database or storage access", async () => {
+    const app = await authenticatedApp();
+    const response = await request(app)
+      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+      .query({ tenantId: "tenant-a" })
+      .set("Content-Type", "image/png")
+      .send(Buffer.alloc(10 * 1024 * 1024 + 1));
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "product_image_too_large" });
+  });
+});
+
 describe("RINOVYX Store API boundary", () => {
 
   it("rejects unauthenticated seller receiving-detail reads and writes", async () => {
