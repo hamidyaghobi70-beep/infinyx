@@ -258,13 +258,13 @@ exports.up = pgm => {
 
     ALTER FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) OWNER TO infinyx_platform_case_reader;
     ALTER FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) OWNER TO infinyx_platform_case_reader;
-    RESET ROLE;
-    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_case_reader;
-    REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER;
     REVOKE ALL ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) TO infinyx_app;
     GRANT EXECUTE ON FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) TO infinyx_app;
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_case_reader;
+    REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER;
   `);
 };
 
