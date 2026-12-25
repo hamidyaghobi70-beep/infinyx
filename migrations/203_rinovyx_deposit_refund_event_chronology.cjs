@@ -6,6 +6,27 @@ exports.shorthands = undefined;
  * the matching refund initiation. Existing immutable history is not rewritten.
  */
 exports.up = pgm => pgm.sql(`
+  DO $preflight$
+  DECLARE role_row record;
+  BEGIN
+    SELECT rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolreplication,rolbypassrls,rolcanlogin
+      INTO role_row
+      FROM pg_catalog.pg_roles
+     WHERE rolname='infinyx_platform_refund_order_executor';
+    IF NOT FOUND
+       OR role_row.rolsuper OR NOT role_row.rolinherit
+       OR role_row.rolcreaterole OR role_row.rolcreatedb
+       OR role_row.rolreplication OR NOT role_row.rolbypassrls
+       OR role_row.rolcanlogin
+       OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','tenant_id','SELECT')
+       OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','order_id','SELECT')
+       OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','status','UPDATE')
+       OR NOT has_table_privilege('infinyx_platform_refund_order_executor','public.rinovyx_deposit_ledger_events','SELECT') THEN
+      RAISE EXCEPTION 'Least-privilege refund order executor is not ready for chronology guard ownership';
+    END IF;
+  END;
+  $preflight$;
+
   CREATE FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
   RETURNS trigger
   LANGUAGE plpgsql
@@ -68,7 +89,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology() FROM PUBLIC;
+  ALTER FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
+    OWNER TO infinyx_platform_refund_order_executor;
+  REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
+    FROM PUBLIC, infinyx_app, rinovyx_runtime;
 
   CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
