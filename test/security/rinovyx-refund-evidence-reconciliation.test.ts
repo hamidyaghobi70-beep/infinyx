@@ -10,7 +10,9 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("CREATE FUNCTION public.platform_refund_evidence_reconciliation_state");
     expect(migration).toContain("LANGUAGE plpgsql SECURITY DEFINER");
     expect(migration).toContain("SET row_security = off");
-    expect(migration).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(migration).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(migration).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(migration).not.toContain("OWNER TO infinyx_platform_finance_executor");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state");
     expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
@@ -47,6 +49,9 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("CREATE FUNCTION public.platform_lock_refund_order");
     expect(migration).toContain("LANGUAGE plpgsql SECURITY DEFINER");
     expect(migration).toContain("SET row_security = off");
+    expect(migration).toContain("GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(migration).toContain("SET LOCAL ROLE infinyx_platform_refund_order_executor");
+    expect(migration).toContain("REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER");
     expect(migration).toContain("OWNER TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("ALTER FUNCTION public.platform_record_manual_refund_beneficiary(");
     expect(migration).toContain("CREATE ROLE infinyx_platform_refund_order_executor NOLOGIN INHERIT BYPASSRLS");
@@ -54,6 +59,16 @@ describe("RINOVYX refund evidence reconciliation", () => {
     expect(migration).toContain("GRANT SELECT (tenant_id, order_id) ON public.orders TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("GRANT UPDATE (status) ON public.orders TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("REVOKE UPDATE (order_id) ON public.orders FROM infinyx_platform_finance_executor");
+    const financeRoleAt = migration.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
+    const reconciliationAt = migration.indexOf("CREATE FUNCTION public.platform_refund_evidence_reconciliation_state");
+    const financeResetAt = migration.indexOf("RESET ROLE", reconciliationAt);
+    const refundRoleAt = migration.indexOf("SET LOCAL ROLE infinyx_platform_refund_order_executor");
+    const lockFunctionAt = migration.indexOf("CREATE FUNCTION public.platform_lock_refund_order");
+    const refundResetAt = migration.indexOf("RESET ROLE", lockFunctionAt);
+    expect(reconciliationAt).toBeGreaterThan(financeRoleAt);
+    expect(financeResetAt).toBeGreaterThan(reconciliationAt);
+    expect(lockFunctionAt).toBeGreaterThan(refundRoleAt);
+    expect(refundResetAt).toBeGreaterThan(lockFunctionAt);
     expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
     expect(migration).toContain("FROM public.orders");
     expect(migration).toContain("FOR UPDATE");
