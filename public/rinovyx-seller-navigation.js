@@ -327,9 +327,19 @@
     if (roomPanels.has(id)) return id;
     return sectionRoom.get(id) || "room-dashboard";
   };
+  const initialHashId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
   const initialRoom = roomForHash(window.location.hash);
   activateRoom(initialRoom);
-  window.addEventListener("hashchange", () => activateRoom(roomForHash(window.location.hash)));
+  if (sectionRoom.has(initialHashId)) {
+    window.requestAnimationFrame(() => document.getElementById(initialHashId)?.scrollIntoView({ block: "start" }));
+  }
+  window.addEventListener("hashchange", () => {
+    const targetId = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    activateRoom(roomForHash(window.location.hash));
+    if (sectionRoom.has(targetId)) {
+      window.requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView({ block: "start" }));
+    }
+  });
 
   const workspaceSelect = document.getElementById("workspace-select");
   const profileForm = document.getElementById("seller-profile-form");
@@ -410,7 +420,10 @@
   if (reviewsRoom) {
     reviewsRoom.append(sellerReviewsSection);
     sectionRoom.set("seller-reviews", "room-orders");
-    if (window.location.hash === "#seller-reviews") activateRoom("room-orders");
+    if (window.location.hash === "#seller-reviews") {
+      activateRoom("room-orders");
+      window.requestAnimationFrame(() => sellerReviewsSection.scrollIntoView({ block: "start" }));
+    }
   }
 
   async function loadSellerReviews(tenantId, generation) {
