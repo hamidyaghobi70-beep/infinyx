@@ -128,6 +128,36 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(published.rows[0]?.count).toBe("0");
   });
 
+  it("keeps legacy direct-settlement order writers unavailable to the runtime app role", async () => {
+    const legacy = await admin.query<{ signature: string; can_execute: boolean }>(
+      `SELECT p.oid::regprocedure::text AS signature,
+              has_function_privilege($1, p.oid, 'EXECUTE') AS can_execute
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname IN (
+            'rinovyx_submit_direct_settlement_order_intent',
+            'rinovyx_submit_encrypted_direct_settlement_order_intent'
+          )
+        ORDER BY signature`,
+      [role]
+    );
+    expect(legacy.rows).toHaveLength(5);
+    expect(legacy.rows.every(row => row.can_execute === false)).toBe(true);
+
+    const active = await admin.query<{ deposit_writer: boolean; attributed_writer: boolean }>(
+      `SELECT
+         has_function_privilege($1,
+           'public.rinovyx_submit_encrypted_deposit_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)',
+           'EXECUTE') AS deposit_writer,
+         has_function_privilege($1,
+           'public.rinovyx_submit_storefront_order_intent_with_attribution(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text,text)',
+           'EXECUTE') AS attributed_writer`,
+      [role]
+    );
+    expect(active.rows[0]).toEqual({ deposit_writer: true, attributed_writer: true });
+  });
+
   it("keeps 30-day attribution touch rows private to the trusted database path", async () => {
     const privileges = await admin.query<{
       can_select: boolean;
