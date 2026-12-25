@@ -773,6 +773,7 @@ try {
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
     await page.locator("#workspace-select").selectOption("tenant-a");
+    await openSellerRoom(page, "room-dashboard");
     await page.getByText("نتونستیم اطلاعات فروشگاهت رو بگیریم").waitFor();
     assert.equal(await page.locator("#metric-customers").textContent(), "—");
     assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "");
