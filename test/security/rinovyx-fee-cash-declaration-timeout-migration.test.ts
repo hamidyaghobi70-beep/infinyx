@@ -42,4 +42,29 @@ describe("RINOVYX stale fee cash declaration reconciliation", () => {
     expect(worker).toContain("can_flag_stale_cash_checkouts");
     expect(worker).toContain("cash_timeout_function_available");
   });
+  it("revises the existing finance review function and applies ACLs as its dedicated owner", () => {
+    const grantAt = migration.indexOf("GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    const roleAt = migration.indexOf("SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor");
+    const reviewAt = migration.indexOf("DO $review_function$");
+    const reviewResetAt = migration.indexOf("RESET ROLE", reviewAt);
+    const workerFunctionAt = migration.indexOf("CREATE FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts");
+    expect(grantAt).toBeGreaterThanOrEqual(0);
+    expect(roleAt).toBeGreaterThan(grantAt);
+    expect(reviewAt).toBeGreaterThan(roleAt);
+    expect(reviewResetAt).toBeGreaterThan(reviewAt);
+    expect(workerFunctionAt).toBeGreaterThan(reviewResetAt);
+
+    const ownerTransferAt = migration.indexOf("OWNER TO infinyx_rinovyx_fee_checkout_executor", workerFunctionAt);
+    const aclAt = migration.indexOf("REVOKE ALL ON FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts", ownerTransferAt);
+    const aclRoleAt = migration.lastIndexOf("SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor", aclAt);
+    const reviewCommentAt = migration.indexOf("COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration", aclAt);
+    const finalResetAt = migration.indexOf("RESET ROLE", reviewCommentAt);
+    expect(ownerTransferAt).toBeGreaterThan(workerFunctionAt);
+    expect(aclRoleAt).toBeGreaterThan(ownerTransferAt);
+    expect(aclAt).toBeGreaterThan(aclRoleAt);
+    expect(reviewCommentAt).toBeGreaterThan(aclAt);
+    expect(finalResetAt).toBeGreaterThan(reviewCommentAt);
+    expect(migration).toContain("REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER");
+  });
+
 });
