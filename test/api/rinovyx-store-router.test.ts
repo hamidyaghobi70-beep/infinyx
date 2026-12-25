@@ -1151,15 +1151,33 @@ describe("RINOVYX Store API boundary", () => {
     expect(response.body).toEqual({ error: "invalid_product_image_content" });
   });
 
-  it("returns 413 when a product image exceeds the five-megabyte request ceiling", async () => {
-    const app = await authenticatedApp();
-    const response = await request(app)
-      .post("/store/products/00000000-0000-4000-8000-000000000002/image")
-      .query({ tenantId: "tenant-a" })
-      .set("Content-Type", "image/png")
-      .send(Buffer.alloc(5 * 1024 * 1024 + 1));
-    expect(response.status).toBe(413);
-    expect(response.body).toEqual({ error: "product_image_too_large" });
+  it("accepts a structurally valid PNG larger than five MiB without a separate per-image cap", async () => {
+    const previousStorage = process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+    try {
+      const source = validPngWithMetadata();
+      const largeMetadata = pngChunk("tEXt", Buffer.concat([
+        Buffer.from("Note\\0", "latin1"), Buffer.alloc(6 * 1024 * 1024, 65)
+      ]));
+      const expanded = Buffer.concat([
+        source.subarray(0, source.length - 12),
+        largeMetadata,
+        source.subarray(source.length - 12)
+      ]);
+      const app = await authenticatedApp();
+      const response = await request(app)
+        .post("/store/products/00000000-0000-4000-8000-000000000002/image")
+        .query({ tenantId: "tenant-a" })
+        .set("Content-Type", "image/png")
+        .send(expanded);
+      // The request parser and PNG normalizer accept the >5 MiB source;
+      // the expected 503 is the separate, intentional private-storage gate.
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "private_object_storage_unavailable" });
+    } finally {
+      if (previousStorage === undefined) delete process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED;
+      else process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED = previousStorage;
+    }
   });
 
   it("rejects image payloads whose bytes do not match an allowed image format", async () => {
