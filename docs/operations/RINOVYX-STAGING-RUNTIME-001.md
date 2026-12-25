@@ -141,3 +141,20 @@ No production configuration change, no automatic migration, no external payment 
 - روی PR #365 و SHA `a3a83c83ac107bf5147f0d8d4101acfcf4fef327`، Neon migration، PostgreSQL 17 migration rehearsal، push CI، Browser E2E، Core Engine v1 و Authenticated Principal Security موفق‌اند. CI مربوط به pull_request نیز پس از بررسی نهایی موفق شد.
 - این وضعیت به معنی production readiness نیست. Merge، production migration، real-money operations و provisioning هزینه‌دار همچنان جداگانه ممنوع/نیازمند مجوز صریح‌اند.
 
+
+
+## Verified SECURITY DEFINER and runtime ACL audit — 2026-12-25
+
+This snapshot supersedes older statements in this runbook that the dedicated runtime login is not provisioned. The following observations were obtained directly from the current Neon staging branch using read-only catalog queries:
+
+- Project: `still-star-62000138`; branch: `br-winter-queen-bglz74wu`; database: `rinovyx_test`; PostgreSQL 17.
+- `rinovyx_runtime` exists and can log in. It is not SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, or BYPASSRLS.
+- 194 public-schema functions are SECURITY DEFINER. All 194 have an explicit pinned `search_path`; none grants EXECUTE to PUBLIC.
+- `rinovyx_runtime` can EXECUTE 100 of those functions. This count is an inventory, not a finding that all 100 are unsafe: several are narrow SECURITY DEFINER boundaries owned by dedicated executor roles and perform actor, tenant-context, token, or worker-identity checks. The runtime login is not a member of the dedicated platform finance, deposit-verifier, refund, wallet, review, product-image-cleanup, or Rina worker roles checked in this audit.
+- The seller-referral registration function is called by the tenant-registration route and validates the referred owner’s active tenant membership; do not revoke it as an unused function.
+- The two-hour cross-tenant delivery-deadline function is the concrete unresolved exception. It is not part of the initial five-store pilot, yet the live staging ACL still allows `rinovyx_runtime` to execute it. Migration 198 (`198_rinovyx_restrict_deferred_delivery_deadline_worker.cjs`) is present in the feature branch and its integration test asserts denial, but the migration is **not applied**: the staging migration ledger still ends at `197_rinovyx_private_product_image_file_limit`.
+- Migration 198 is forward-only and revokes PUBLIC plus the explicit application/runtime grants. Its PostgreSQL 17 rehearsal and exact-commit automated checks passed. Applying it to Neon changes database privileges and remains a separately authorized operation; do not apply it without explicit Founder approval.
+- Code validation on commit `51aaecfc50eb447918b5c420e893f31fafd7a4f2` completed successfully for push CI, Browser E2E, PostgreSQL 17 migration rehearsal, PR CI, Core Engine v1, and authenticated-principal security tests. The current feature branch is two commits ahead of that code-validation commit; the comparison shows only this runbook file changed, so the code validation applies to the unchanged code, not to an untested code delta.
+- No database privilege was changed by this audit. No merge, deployment, or paid resource was created.
+
+Acceptance remains blocked until Migration 198 is explicitly approved, applied through the controlled migration workflow, and verified by checking both the migration ledger and the runtime role's EXECUTE privilege.
