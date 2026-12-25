@@ -179,6 +179,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       userId: adminUserId
     });
     const productId = randomUUID();
+    const quotaProductId = randomUUID();
+    const occupiedProductId = randomUUID();
     const sku = "IMG-" + randomUUID();
     await adminPool.query(
       "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
@@ -250,9 +252,39 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(metadata.rows[0]?.content_type).toBe("image/png");
       expect(Number(metadata.rows[0]?.byte_size)).toBe(uploadedBytes!.length);
       expect(metadata.rows[0]?.sha256.equals(createHash("sha256").update(uploadedBytes!).digest())).toBe(true);
+
+      // Seed almost the full tenant allowance on a second product. A fresh
+      // upload to a third product must be denied even though each object is
+      // individually small; this proves the quota is aggregate per tenant.
       await adminPool.query(
-        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id=$2::uuid",
-        [tenantA, productId]
+        "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100),($5::uuid,$2,$6,$7,100)",
+        [quotaProductId,tenantA,"Quota attempt product","IMG-"+randomUUID(),occupiedProductId,"Quota fixture product","IMG-"+randomUUID()]
+      );
+      await adminPool.query(
+        `INSERT INTO public.rinovyx_private_product_images
+          (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',104857599,$5)`,
+        [randomUUID(),tenantA,occupiedProductId,`product-images/${randomUUID()}`,Buffer.alloc(32,7)]
+      );
+      const quotaResponse = await request(app)
+        .post(`/store/products/${quotaProductId}/image`)
+        .query({ tenantId: tenantA })
+        .set("Content-Type", "image/png")
+        .send(png);
+      expect(quotaResponse.status).toBe(409);
+      expect(quotaResponse.body.error).toBe("store_image_quota_exceeded");
+
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id=$2::uuid",
+        [tenantA,quotaProductId]
+      );
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,[productId,quotaProductId,occupiedProductId]]
+      );
+      await adminPool.query(
+        "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,[productId,quotaProductId,occupiedProductId]]
       );
       await adminPool.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantA,productId]);
     } finally {
@@ -270,10 +302,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         else process.env[environmentKey] = value;
       }
       await adminPool.query(
-        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id=$2::uuid",
-        [tenantA,productId]
-      );
-      await adminPool.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantA,productId]);
+        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id=$2::uuid",
+        [tenantA,quotaProductId]
+      ).catch(() => undefined);
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,[productId,quotaProductId,occupiedProductId]]
+      ).catch(() => undefined);
+      await adminPool.query(
+        "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,[productId,quotaProductId,occupiedProductId]]
+      ).catch(() => undefined);
     }
   });
 
