@@ -13,6 +13,8 @@ describe("RINOVYX quota cleanup reason migration 196", () => {
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.rinovyx_enqueue_product_image_cleanup");
     expect(sql).toContain("p_reason_code NOT IN");
     expect(sql).toContain("GRANT infinyx_product_image_cleanup_executor TO CURRENT_USER");
+    expect(sql).toContain("GRANT CREATE ON SCHEMA public TO infinyx_product_image_cleanup_executor");
+    expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_product_image_cleanup_executor");
     expect(sql).toContain("REVOKE SET OPTION FOR infinyx_product_image_cleanup_executor");
   });
 
