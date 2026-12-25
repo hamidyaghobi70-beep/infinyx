@@ -9,7 +9,8 @@ const ENV_KEYS = [
   "RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF",
   "RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME",
   "RINOVYX_DEPOSIT_CARD_NUMBER",
-  "RINOVYX_DEPOSIT_IBAN"
+  "RINOVYX_DEPOSIT_IBAN",
+  "RINOVYX_REAL_MONEY_ENABLED"
 ] as const;
 
 describe("RINOVYX buyer platform-deposit instructions", () => {
@@ -18,6 +19,7 @@ describe("RINOVYX buyer platform-deposit instructions", () => {
   });
 
   function configureDestination(): void {
+    process.env.RINOVYX_REAL_MONEY_ENABLED = "true";
     process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF = "rinovyx-main-deposit";
     process.env.RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME = "RINOVYX";
     process.env.RINOVYX_DEPOSIT_CARD_NUMBER = "6037997512345670";
@@ -72,6 +74,24 @@ describe("RINOVYX buyer platform-deposit instructions", () => {
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "buyer_order_credential_unavailable" });
     expect(JSON.stringify(response.body)).not.toContain("not_configured");
+  });
+
+  it("keeps real-money collection disabled unless the explicit runtime flag is true", async () => {
+    process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF = "rinovyx-main-deposit";
+    process.env.RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME = "RINOVYX";
+    process.env.RINOVYX_DEPOSIT_CARD_NUMBER = "6037997512345670";
+    const query = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
+    });
+
+    const response = await request(app)
+      .post("/api/public/storefront/orders/platform-deposit-instructions")
+      .send({ token: "g".repeat(64) });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "platform_deposit_collection_disabled" });
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("fails closed when the authorized platform destination is not configured", async () => {
