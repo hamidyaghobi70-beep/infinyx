@@ -33,6 +33,9 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("REVOKE SET OPTION FOR %I FROM CURRENT_USER");
     expect(sql).toContain("GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
     expect(sql).toContain("GRANT infinyx_seller_terms_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql.indexOf("DO $role_registry$")).toBeLessThan(
+      sql.indexOf("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE")
+    );
   });
 
   it("requires a platform identity-verifier permission and an independent reviewer", () => {
