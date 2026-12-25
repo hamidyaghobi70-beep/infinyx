@@ -87,7 +87,7 @@ jobs:
             `);
             const row = result.rows[0];
             if (row?.database_name !== 'rinovyx_test' ||
-                row?.role_name !== 'rinovyx_migrator' ||
+                row?.role_name !== 'rinovyx_app' ||
                 row?.can_create_public !== true) {
               throw new Error('The dedicated staging migration role lacks the expected database/schema permissions.');
             }
