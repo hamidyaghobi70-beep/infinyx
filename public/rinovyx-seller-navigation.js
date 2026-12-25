@@ -406,11 +406,11 @@
   sellerReviewsPanel.append(sellerReviewsStatus, sellerReviewsList);
   sellerReviewsSection.append(sellerReviewsHead, sellerReviewsPanel);
   if (main && !document.getElementById("seller-reviews")) main.append(sellerReviewsSection);
-  const sellerReviewsLink = create("a");
-  sellerReviewsLink.href = "#seller-reviews";
-  sellerReviewsLink.append(create("span", "nav-icon", "★"), document.createTextNode("نظرهای مشتریان"));
-  nav.append(sellerReviewsLink);
-  existing.set("#seller-reviews", sellerReviewsLink);
+  const reviewsRoom = roomPanels.get("room-orders");
+  if (reviewsRoom) {
+    reviewsRoom.append(sellerReviewsSection);
+    sectionRoom.set("seller-reviews", "room-orders");
+  }
 
   async function loadSellerReviews(tenantId, generation) {
     sellerReviewsList.replaceChildren();
