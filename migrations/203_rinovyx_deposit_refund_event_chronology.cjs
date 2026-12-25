@@ -62,8 +62,7 @@ exports.up = pgm => pgm.sql(`
         FROM public.rinovyx_deposit_ledger_events
        WHERE tenant_id = NEW.tenant_id
          AND order_id = NEW.order_id
-         AND event_type = 'deposit_verified'
-       FOR SHARE;
+         AND event_type = 'deposit_verified';
 
       IF NOT FOUND OR NEW.occurred_at < reference_at THEN
         RAISE EXCEPTION 'Refund initiation cannot predate verified deposit receipt'
@@ -76,8 +75,7 @@ exports.up = pgm => pgm.sql(`
        WHERE tenant_id = NEW.tenant_id
          AND order_id = NEW.order_id
          AND event_type = 'refund_initiated'
-         AND refund_reference = NEW.refund_reference
-       FOR SHARE;
+         AND refund_reference = NEW.refund_reference;
 
       IF NOT FOUND OR NEW.occurred_at < reference_at THEN
         RAISE EXCEPTION 'Refund completion cannot predate its matching initiation'
@@ -95,6 +93,7 @@ exports.up = pgm => pgm.sql(`
     OWNER TO infinyx_platform_refund_order_executor;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
   REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
+  SET LOCAL ROLE infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
     FROM PUBLIC, infinyx_app;
   DO $runtime_revoke$
@@ -104,6 +103,7 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $runtime_revoke$;
+  RESET ROLE;
 
   CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
