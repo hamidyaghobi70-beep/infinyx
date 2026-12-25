@@ -57,7 +57,7 @@ The service will use only its auto-assigned `onrender.com` hostname for staging;
 
 - **Backend:** Render still contains only the static preview service. No Node.js web service has been provisioned and no backend environment variables are installed.
 - **OIDC:** issuer, client credentials, public origin, callback and MFA policy values remain manual secrets. Until a provider is configured and the callback is verified, authenticated login cannot be accepted.
-- **Phone verification:** HMAC keys alone do not deliver SMS. No phone-OTP delivery provider is wired into the runtime, so the OTP endpoint fails closed and seller contract acceptance cannot complete through that path.
+- **Phone verification:** no phone-OTP delivery provider is wired into the runtime. OTP HMAC secrets are intentionally not provisioned in the blueprint until a provider adapter is implemented and approved; the OTP endpoint therefore fails closed and seller contract acceptance cannot complete through that path.
 - **Runtime database ACL:** Neon currently has migrations through 199. The `rinovyx_runtime` role still lacks the required effective grants on the OIDC/session tables; migration 201 is pending review in PR #369.
 - **Pending migrations:** migrations 200–203 are not applied to Neon. PRs #370 and #371 contain pending policy and refund-ledger changes; do not treat them as deployed.
 - **Product images:** the private Object Storage bucket is configured but `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=false` and no storage credential is installed. Upload remains intentionally disabled.
