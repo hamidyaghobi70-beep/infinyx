@@ -122,8 +122,6 @@ GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHER
 GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
-REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
-REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)
   FROM PUBLIC,infinyx_app,infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer)
@@ -133,6 +131,8 @@ COMMENT ON FUNCTION public.rinovyx_flag_stale_buyer_fee_cash_checkouts(integer) 
   'After 24 hours, flags a pending buyer fee cash declaration for finance reconciliation. It retains any wallet reservation and never auto-verifies, rejects, refunds, or releases cash/credit.';
 COMMENT ON FUNCTION public.platform_review_buyer_fee_cash_declaration(uuid,text,text) IS
   'Platform finance review command. A stale exception remains reviewable; verify or reject records the actual previous checkout state and does not auto-release held credit.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
