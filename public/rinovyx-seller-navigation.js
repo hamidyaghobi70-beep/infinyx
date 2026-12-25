@@ -115,14 +115,14 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "قرارداد و سهم رینوویکس");
+  const depositTermsTitle = create("h2", "", "قرارداد و کارمزد رینوویکس");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "سهم رینوویکس از هر خرید: ۷٪"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد رینوویکس از هر خرید: ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس ابزار فروشگاه، ویترین، ثبت سفارش و معرفی محصول رو در اختیارت می‌ذاره. سهم رینوویکس ۷٪ مبلغ کالاست و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. بعد از اینکه دریافت ۷٪ واقعاً تأیید و ثبت شد، این مبلغ درآمد رینوویکسه. رینوویکس قیمت، ارسال و توافق تو با مشتری رو مدیریت نمی‌کنه. متن پایین شرایط فعلی سهم رینوویکسه؛ قرارداد کامل همکاری جداگانه بررسی و نهایی می‌شه.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس ابزار فروشگاه، ویترین، ثبت سفارش و معرفی محصول رو در اختیارت می‌ذاره. کارمزد رینوویکس ۷٪ مبلغ کالاست و ۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری. بعد از اینکه دریافت ۷٪ واقعاً تأیید و ثبت شد، این مبلغ درآمد رینوویکسه. رینوویکس قیمت، ارسال و توافق تو با مشتری رو مدیریت نمی‌کنه. متن پایین شرایط فعلی کارمزد رینوویکسه؛ قرارداد کامل همکاری جداگانه بررسی و نهایی می‌شه.");
   const depositTermsSummary = create("div", "seller-terms-summary");
   const summaryItems = [
-    ["سهم رینوویکس", "۷٪ از مبلغ کالا؛ فقط یک‌بار."],
+    ["کارمزد رینوویکس", "۷٪ از مبلغ کالا؛ فقط یک‌بار."],
     ["پول فروشنده", "۹۳٪ باقی‌مانده رو مستقیم از خریدار می‌گیری."],
     ["ارسال و تحویل", "زمان، روش و هزینه رو خودت با خریدار هماهنگ می‌کنی."],
     ["بعد از اعلام تحویل", "خریدار ۲ ساعت فرصت داره دریافت رو تأیید کنه یا اعتراض ثبت کنه."]
@@ -233,7 +233,7 @@
     { id: "room-customers", title: "مشتری‌ها و پیگیری", icon: "♙", subtitle: "ثبت مشتریان، سرنخ‌ها و یادآوری‌های پیگیری", sections: ["customer-workflow", "followup-workflow"] },
     { id: "room-orders", title: "سفارش‌ها", icon: "▤", subtitle: "ثبت سفارش، وضعیت، تحویل و درخواست‌های خریدار", sections: ["order-workflow", "recent-orders"] },
     { id: "room-growth", title: "رشد و بازاریابی", icon: "✦", subtitle: "رینا، محتوای پیشنهادی و معرفی فروشگاه", sections: ["marketing-agent", "growth-engine", "seller-marketplace-entry"] },
-    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-receiving-panel"] },
+    { id: "room-finance", title: "مالی و کارمزد رینوویکس", icon: "٪", subtitle: "شرایط کارمزد ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-receiving-panel"] },
     { id: "room-account", title: "حساب و تنظیمات", icon: "⚙", subtitle: "اطلاعات حساب و اعضای فروشگاه", sections: ["seller-account-settings"] }
   ];
 
@@ -539,13 +539,13 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v5") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v6") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "شرایط سهم ۷٪ برای این فروشگاه ثبت شده. قرارداد کامل همکاری، مرحله جداگانه‌ای داره."
-        : "شرایط سهم ۷٪ آماده‌ست. پذیرش این شرایط با قرارداد کامل همکاری یکی نیست.");
+        ? "شرایط کارمزد ۷٪ برای این فروشگاه ثبت شده. قرارداد کامل همکاری، مرحله جداگانه‌ای داره."
+        : "شرایط کارمزد ۷٪ آماده‌ست. پذیرش این شرایط با قرارداد کامل همکاری یکی نیست.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
@@ -754,7 +754,7 @@
         : error?.message === "invalid_website_url" ? "نشانی وب‌سایت باید با http یا https و بدون اطلاعات ورود باشد."
         : error?.message === "invalid_store_timezone" ? "ساعت محلی فروشگاه معتبر انتخاب کنید."
         : error?.message === "tenant_settings_manage_denied" ? "با دسترسی فعلی نمی‌تونی این تنظیمات رو تغییر بدی."
-        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت سهم رینوویکس قفل شده باشد.";
+        : "ذخیره انجام نشد؛ ممکن است تغییر ارز پس از ثبت کارمزد رینوویکس قفل شده باشد.";
       if (generation === settingsGeneration && activeTenantId === tenantId) setStatus(profileStatus, message, "error");
     } finally {
       if (generation === settingsGeneration && activeTenantId === tenantId) {
