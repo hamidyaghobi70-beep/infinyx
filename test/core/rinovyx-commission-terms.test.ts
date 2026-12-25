@@ -191,11 +191,11 @@ describe("RINOVYX current RINOVYX fee policy v6", () => {
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("f8c333f35610365bf9b66e603f18aa6b11ea4ffcaf9301d99b6fbe4826fd31c0");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("4014b521f7b09fbb02e91c48f5312a0a1bbd9265e0372c0adcdd2d3073198eef");
   });
 
   it("uses the clear RINOVYX fee term without changing the approved money flow", () => {
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کارمزد رینوویکس");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("عنوانی که در صفحه خرید، رسید و توضیحات قابل مشاهده خریدار نمایش داده می‌شود باید دقیقاً «کارمزد رینوویکس» باشد");
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دقیقاً ۷٪");
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند");
