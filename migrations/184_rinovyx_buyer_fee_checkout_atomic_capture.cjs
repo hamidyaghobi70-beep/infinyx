@@ -140,6 +140,10 @@ GRANT SELECT (reservation_id)
 -- which locks the checkout before the reservation. The generic reservation
 -- worker must never release a reservation attached to a cash declaration or
 -- verified cash remainder while finance reconciliation is in progress.
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
+
 CREATE OR REPLACE FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
   requested_limit integer DEFAULT 100
 ) RETURNS integer
@@ -198,6 +202,9 @@ REVOKE ALL ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
   FROM PUBLIC,infinyx_app;
 GRANT EXECUTE ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
   TO rinovyx_financial_worker;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 
 CREATE FUNCTION public.reject_rinovyx_platform_fee_cash_journal_mutation()
 RETURNS trigger
@@ -261,6 +268,8 @@ BEGIN
   RETURN NULL;
 END;
 $function$;
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
@@ -683,6 +692,9 @@ COMMENT ON TABLE public.rinovyx_platform_fee_cash_journal_batches IS
   'Platform-global double-entry cash-clearing journal for the manually verified cash remainder of a buyer fee checkout; not a bank integration.';
 COMMENT ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid) IS
   'Atomic capture primitive: redeems only reserved internal fee credit, journals only the verified cash remainder, and completes only when both split components reconcile exactly to the gross platform fee. Application EXECUTE remains withheld until legal refunds and seller confirmation are integrated.';
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
