@@ -21,11 +21,20 @@ exports.up = pgm => pgm.sql(`
        OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','tenant_id','SELECT')
        OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','order_id','SELECT')
        OR NOT has_column_privilege('infinyx_platform_refund_order_executor','public.orders','status','UPDATE')
-       OR NOT has_table_privilege('infinyx_platform_refund_order_executor','public.rinovyx_deposit_ledger_events','SELECT') THEN
+       OR NOT has_table_privilege('infinyx_platform_refund_order_executor','public.rinovyx_deposit_ledger_events','SELECT')
+       OR has_schema_privilege('infinyx_platform_refund_order_executor','public','CREATE')
+       OR has_table_privilege('infinyx_platform_refund_order_executor','public.rinovyx_deposit_ledger_events','TRIGGER') THEN
       RAISE EXCEPTION 'Least-privilege refund order executor is not ready for chronology guard ownership';
     END IF;
   END;
   $preflight$;
+
+  -- Create the SECURITY DEFINER trigger function as its dedicated owner.
+  -- Both schema CREATE and table TRIGGER are temporary, narrowly scoped grants.
+  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
+  GRANT TRIGGER ON TABLE public.rinovyx_deposit_ledger_events TO infinyx_platform_refund_order_executor;
+  SET LOCAL ROLE infinyx_platform_refund_order_executor;
 
   CREATE FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
   RETURNS trigger
@@ -87,8 +96,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  -- Revoke default PUBLIC/app/runtime execution while the migration owner
-  -- still owns the function, then transfer it to the dedicated executor.
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
     FROM PUBLIC, infinyx_app;
   DO $runtime_revoke$
@@ -99,19 +106,17 @@ exports.up = pgm => pgm.sql(`
   END;
   $runtime_revoke$;
 
-  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
-  ALTER FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
-    OWNER TO infinyx_platform_refund_order_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
-  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
-  RESET ROLE;
-
   CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
     FOR EACH ROW
     WHEN (NEW.event_type IN ('refund_initiated', 'refund_completed'))
     EXECUTE FUNCTION public.guard_rinovyx_deposit_refund_event_chronology();
+
+  RESET ROLE;
+  REVOKE TRIGGER ON TABLE public.rinovyx_deposit_ledger_events
+    FROM infinyx_platform_refund_order_executor;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
+  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
