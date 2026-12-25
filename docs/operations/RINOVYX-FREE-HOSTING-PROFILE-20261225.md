@@ -50,7 +50,7 @@ The expected hostname is reserved by the service name only; it is not live until
 
 - No Render service was created, no billing/workspace plan was changed, and no deployment was triggered.
 - No Neon Function or Function Trigger was created or deployed.
-- No migration was applied to Neon by this work. Migration 192 and the pending preceding forward-only migrations must pass exact-head rehearsal and security review before a guarded staging migration run.
+- Neon staging migrations through `197_rinovyx_private_product_image_file_limit` are already applied on the dedicated branch. The latest direct read-only ledger check returned 193 migration entries, with migration 197 as the latest named migration. Migration 198 (`rinovyx_restrict_deferred_delivery_deadline_worker`) is not applied; it revokes runtime execution of the cross-tenant two-hour deadline worker and remains separately approval-gated. Do not describe the current staging database as empty or pending its initial migration.
 - No production resource, real-money path, seller balance, or financial ledger was changed.
 - No Cloudflare resource or configuration is part of this design.
 
