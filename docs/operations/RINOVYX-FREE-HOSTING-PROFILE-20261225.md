@@ -35,7 +35,7 @@ Required secret/configuration values must be supplied through the Render environ
 - `DATABASE_URL`: Neon staging URL using `rinovyx_runtime`, never `rinovyx_app`.
 - `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME`: verified Neon TLS trust material and hostname.
 - OIDC issuer, client ID/secret, callback URI, public origin, API audience and MFA policy values.
-- `RINOVYX_REAL_MONEY_ENABLED`: explicit runtime kill-switch; it must remain unset/false until the founder's separate activation approval and all release gates pass. The buyer-instructions API returns 503 before database access unless this value is exactly `true`.
+- `RINOVYX_REAL_MONEY_ENABLED`: explicit runtime kill-switch; it must remain unset/false until the founder's separate activation approval and all release gates pass. Both buyer deposit-instructions and buyer deposit-declaration APIs return 503 before database access unless this value is exactly `true`.
 - `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`: internal accounting alias for the platform's 7% manual bank-transfer deposit; never expose it to the browser.
 - `RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME`: exact account-holder display name.
 - At least one of `RINOVYX_DEPOSIT_CARD_NUMBER` or `RINOVYX_DEPOSIT_IBAN`; both are optional individually, but the application fails closed unless one valid destination is configured.
