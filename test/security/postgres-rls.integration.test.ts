@@ -181,6 +181,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const productId = randomUUID();
     const quotaProductId = randomUUID();
     const occupiedProductId = randomUUID();
+    const quotaFixtureProductIds = [occupiedProductId, ...Array.from({ length: 9 }, () => randomUUID())];
+    const allImageProductIds = [productId, quotaProductId, ...quotaFixtureProductIds];
     const sku = "IMG-" + randomUUID();
     await adminPool.query(
       "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
@@ -257,14 +259,25 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       // upload to a third product must be denied even though each object is
       // individually small; this proves the quota is aggregate per tenant.
       await adminPool.query(
-        "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100),($5::uuid,$2,$6,$7,100)",
-        [quotaProductId,tenantA,"Quota attempt product","IMG-"+randomUUID(),occupiedProductId,"Quota fixture product","IMG-"+randomUUID()]
+        "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
+        [quotaProductId,tenantA,"Quota attempt product","IMG-"+randomUUID()]
       );
+      await adminPool.query(
+        `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
+         SELECT fixture_id,$1,'Quota fixture product','IMG-'||fixture_id::text,100
+           FROM unnest($2::uuid[]) AS fixture_id`,
+        [tenantA,quotaFixtureProductIds]
+      );
+      // Fill the tenant quota using ten separate assets, each at or below 10 MiB.
+      // The final fixture subtracts the already-uploaded first image size.
       await adminPool.query(
         `INSERT INTO public.rinovyx_private_product_images
           (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
-         VALUES ($1::uuid,$2,$3::uuid,$4,$5,$6,$7)`,
-        [randomUUID(),tenantA,occupiedProductId,`product-images/${randomUUID()}`,"image/png",104857600-Number(metadata.rows[0]?.byte_size)-1,Buffer.alloc(32,7)]
+         SELECT gen_random_uuid(),$1,fixture.product_id,
+                'product-images/'||gen_random_uuid()::text,'image/png',
+                CASE WHEN fixture.ordinal=10 THEN $3 ELSE 10485760 END,$4
+           FROM unnest($2::uuid[]) WITH ORDINALITY AS fixture(product_id,ordinal)`,
+        [tenantA,quotaFixtureProductIds,10485760-Number(metadata.rows[0]?.byte_size),Buffer.alloc(32,7)]
       );
       // The database trigger must reject an over-quota direct metadata write,
       // independently of the HTTP API's friendly quota preflight.
@@ -284,7 +297,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
 
       await adminPool.query(
         "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       );
       await adminPool.query(
         "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
@@ -294,7 +307,6 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
         [tenantA,[productId,quotaProductId,occupiedProductId]]
       );
-      await adminPool.query("DELETE FROM public.products WHERE tenant_id=$1 AND product_id=$2::uuid", [tenantA,productId]);
     } finally {
       vi.unstubAllGlobals();
       for (const [key, value] of Object.entries(previousEnvironment)) {
