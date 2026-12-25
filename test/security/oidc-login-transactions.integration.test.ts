@@ -35,6 +35,7 @@ integrationDescribe("PostgreSQL OIDC login transactions under the runtime role",
     const binding = randomBytes(32).toString("base64url");
     const verifier = randomBytes(32).toString("base64url");
     const nonce = randomBytes(32).toString("base64url");
+    const expiredState = randomBytes(32).toString("base64url");
     let now = new Date();
     const store = new PostgresOidcLoginTransactionStore(appPool, encryptionKey, () => new Date(now));
 
@@ -46,7 +47,6 @@ integrationDescribe("PostgreSQL OIDC login transactions under the runtime role",
       });
       await expect(store.consume(state, binding)).resolves.toBeNull();
 
-      const expiredState = randomBytes(32).toString("base64url");
       const expiredBinding = randomBytes(32).toString("base64url");
       await store.create(
         expiredState,
@@ -64,12 +64,8 @@ integrationDescribe("PostgreSQL OIDC login transactions under the runtime role",
       expect(persisted.rowCount).toBe(0);
     } finally {
       await adminPool.query(
-        "DELETE FROM public.web_login_transactions WHERE state_hash = ANY($1::bytea[])",
-        [[hashOpaqueSecret(state)]]
-      );
-      await adminPool.query(
-        "DELETE FROM public.web_login_transactions WHERE state_hash = $1",
-        [hashOpaqueSecret(state)]
+        "DELETE FROM public.web_login_transactions WHERE state_hash = $1 OR state_hash = $2",
+        [hashOpaqueSecret(state), hashOpaqueSecret(expiredState)]
       );
     }
   });
