@@ -20,6 +20,7 @@ exports.up = pgm => pgm.sql(`
 
   GRANT infinyx_product_image_cleanup_executor TO CURRENT_USER
     WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_product_image_cleanup_executor;
   SET LOCAL ROLE infinyx_product_image_cleanup_executor;
 
   CREATE OR REPLACE FUNCTION public.rinovyx_enqueue_product_image_cleanup(
@@ -51,6 +52,7 @@ exports.up = pgm => pgm.sql(`
   $function$;
 
   RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_product_image_cleanup_executor;
   REVOKE SET OPTION FOR infinyx_product_image_cleanup_executor FROM CURRENT_USER;
 `);
 
