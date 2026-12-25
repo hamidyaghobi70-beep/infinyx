@@ -10,6 +10,9 @@ describe("RINOVYX due commission review queue migration 074", () => {
     migration.up({ sql: (statement: string) => statements.push(statement) });
     const sql = statements.join("\\n");
 
+    expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("ALTER FUNCTION public.platform_list_due_commission_reviews(uuid)");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
     expect(sql).toContain("GRANT SELECT");
     expect(sql).toContain("infinyx_platform_finance_executor");
     expect(sql).toContain("platform.finance.settlement.read");
