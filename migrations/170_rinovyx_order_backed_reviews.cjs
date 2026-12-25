@@ -745,6 +745,7 @@ exports.up = pgm => pgm.sql(`
   -- must not retain schema object-creation capability at runtime.
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_review_mutation() FROM PUBLIC;
+  SET LOCAL ROLE infinyx_rinovyx_review_executor;
   REVOKE ALL ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_list_public_store_reviews(text,integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) FROM PUBLIC;
@@ -766,6 +767,7 @@ exports.up = pgm => pgm.sql(`
     'One immutable buyer review per storefront order; eligibility requires explicit buyer_confirmed delivery, never auto_confirmed.';
   COMMENT ON TABLE public.rinovyx_order_review_events IS
     'Append-only buyer, seller and platform review evidence, including moderation history.';
+  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
 `);
