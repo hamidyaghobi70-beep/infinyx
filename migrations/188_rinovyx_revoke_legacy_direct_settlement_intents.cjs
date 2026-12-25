@@ -49,6 +49,15 @@ exports.up = pgm => pgm.sql(`
     text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text
   ) FROM PUBLIC, infinyx_app;
 
+  -- The only supported V1 public checkout writer is the deposit-based wrapper.
+  -- Keep it explicitly callable by the application group, not by PUBLIC.
+  REVOKE ALL ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
+    text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text,text
+  ) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_submit_storefront_order_intent_with_attribution(
+    text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text,text
+  ) TO infinyx_app;
+
   COMMENT ON FUNCTION public.rinovyx_submit_encrypted_direct_settlement_order_intent(
     text,text,text,text,text,text,text,jsonb,text,text,text,boolean
   ) IS 'Legacy direct-settlement storefront writer retained for schema compatibility only; PUBLIC and infinyx_app execution revoked by migration 188. Use the V1 deposit-based storefront order-intent path.';
