@@ -50,6 +50,7 @@ describe("RINOVYX buyer card-to-card deposit declaration", () => {
   });
 
   it("rejects malformed or extra buyer-supplied fields before database access", async () => {
+    process.env.RINOVYX_REAL_MONEY_ENABLED = "true";
     process.env.RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF = "rinovyx-main-deposit";
     const query = vi.fn();
     const app = createApiApp({
