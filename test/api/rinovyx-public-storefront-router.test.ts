@@ -219,7 +219,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('class="marketplace-art"');
     expect(response.text).toContain('href="https://rinovyx.ir/marketplace"');
     expect(response.text).toContain("هر ویترین، یه کشف تازه");
-    expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
+    // Do not emit a broken <img> URL while private object storage is unavailable.
+    expect(response.text).not.toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
     expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
