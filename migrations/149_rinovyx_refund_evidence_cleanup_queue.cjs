@@ -45,6 +45,10 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON public.rinovyx_refund_evidence_cleanup_jobs FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
   GRANT SELECT,INSERT,UPDATE ON public.rinovyx_refund_evidence_cleanup_jobs TO infinyx_platform_finance_executor;
 
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE FUNCTION public.platform_enqueue_refund_evidence_cleanup(p_actor_user_id uuid,p_evidence_review_id uuid,p_object_key text,p_sha256 text,p_size_bytes integer,p_content_type text,p_reason_code text)
   RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public SET row_security=off AS $function$
   BEGIN
@@ -136,15 +140,16 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_enqueue_refund_evidence_cleanup(uuid,uuid,text,text,integer,text,text) OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.rinovyx_claim_refund_evidence_cleanup(integer) OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.rinovyx_finish_refund_evidence_cleanup(uuid,uuid,boolean,text) OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_enqueue_refund_evidence_cleanup(uuid,uuid,text,text,integer,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_claim_refund_evidence_cleanup(integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_finish_refund_evidence_cleanup(uuid,uuid,boolean,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_enqueue_refund_evidence_cleanup(uuid,uuid,text,text,integer,text,text) TO infinyx_app;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_refund_evidence_cleanup(integer) TO rinovyx_financial_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_finish_refund_evidence_cleanup(uuid,uuid,boolean,text) TO rinovyx_financial_worker;
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
+
   COMMENT ON TABLE public.rinovyx_refund_evidence_cleanup_jobs IS 'Durable bounded retry queue for DB-proven orphan private refund evidence; no bytes or storage credentials.';
 `);
 exports.down = () => { throw new Error('Migration 149 is forward-only: cleanup attempts and outcomes are durable audit evidence.'); };
