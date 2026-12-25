@@ -275,15 +275,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       // Fill the tenant quota using ten separate assets, each at or below 10 MiB.
       // The final fixture subtracts the already-uploaded first image size.
-      await adminPool.query(
-        `INSERT INTO public.rinovyx_private_product_images
-          (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
-         SELECT gen_random_uuid(),$1,fixture.product_id,
-                'product-images/'||gen_random_uuid()::text,'image/png',
-                CASE WHEN fixture.ordinal=10 THEN $3 ELSE 10485760 END,$4
-           FROM unnest($2::uuid[]) WITH ORDINALITY AS fixture(product_id,ordinal)`,
-        [tenantA,quotaFixtureProductIds,9437184-Number(metadata.rows[0]?.byte_size),Buffer.alloc(32,7)]
-      );
+      for (const [index, fixtureProductId] of quotaFixtureProductIds.entries()) {
+        await adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',$5,$6)`,
+          [
+            randomUUID(),tenantA,fixtureProductId,`product-images/${randomUUID()}`,
+            index === 9 ? 9437184-Number(metadata.rows[0]?.byte_size) : 10485760,
+            Buffer.alloc(32,7)
+          ]
+        );
+      }
       // Two concurrent 1 MiB writes race for the final 1 MiB. The
       // tenant advisory transaction lock must serialize them: exactly one
       // succeeds and the other is rejected by the database quota trigger.
