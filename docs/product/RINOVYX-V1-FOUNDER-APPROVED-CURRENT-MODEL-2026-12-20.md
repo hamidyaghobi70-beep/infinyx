@@ -60,7 +60,7 @@ The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVY
 - The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
 - **Implementation status (Issue #340):** policy is resolved. The qualifying event is a server-validated seller-owned referral landing/click, recorded at server-side proof issuance (`issued_at`); views, impressions, analytics-only events and seller-entered CRM codes do not qualify. The 30-minute single-use proof remains a separate order-intent credential. Migration 160 now stores an immutable tenant/link-bound touch with a server timestamp and only a SHA-256 digest of a random host-only HttpOnly visitor cookie; the encrypted order writer can use the latest same-tenant touch within 30 days when no fresh short proof is present. Migrations 132–133 continue to allow otherwise-valid orders with unknown provenance when no valid proof or touch exists. Exact-head PostgreSQL migration-upgrade, RLS, API and browser acceptance is still pending; do not describe the change as production-accepted until those checks pass. Do not extend the bearer proof to 30 days. Referral commissions/rewards remain outside V1, and attribution never substitutes for payment, delivery, buyer consent or contact authorization.
 
-The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-universal-categories-v3`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-universal-categories-v6`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. V1 assistant scope — one marketing assistant only
 
@@ -183,3 +183,12 @@ This decision supersedes every earlier 72-hour delivery commitment, platform dea
 - RINOVYX must not impose a fixed delivery deadline, require a platform extension workflow, or automatically penalize a seller for missing a platform-defined deadline.
 - A valid seller delivery notice starts the separate two-hour buyer confirmation/objection workflow. This workflow supports order-status and case handling only and does not determine when the 7% platform revenue is recognized.
 - Migration 159 retires the former platform deadline-management database functions. Preserve historical migrations and evidence; do not restore the retired runtime behavior.
+
+
+## 12. Founder terminology clarification — RINOVYX fee (2026-12-26)
+
+- The customer-facing and seller-facing name for the fixed 7% amount is **«کارمزد رینوویکس»**.
+- Do not label the amount as «کمیسیون فروشنده»، «سهم پلتفرم» or an additional seller charge in current UI, checkout copy, seller terms or buyer-facing explanations.
+- The underlying approved money flow is unchanged: the buyer pays 7% of the eligible merchandise basis to RINOVYX; after authorized manual confirmation of actual receipt and the immutable `deposit_verified` event, the amount is recognized as RINOVYX revenue. The seller receives the remaining 93% directly from the buyer and is not charged a second 7%.
+- Any refund required by applicable law or valid contract remains a separately authorized and auditable reversal; calling it a RINOVYX fee does not remove consumer rights.
+- Policy wording is versioned as `rinovyx-flat-7-percent-universal-categories-v6`. Earlier policy versions, seller acceptances and financial records remain immutable. Sellers must accept the new wording version before the seller policy gate opens.
