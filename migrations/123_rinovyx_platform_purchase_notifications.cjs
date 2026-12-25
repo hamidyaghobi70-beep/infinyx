@@ -183,6 +183,9 @@ exports.up = pgm => {
       ON public.security_audit_events
       TO infinyx_platform_notification_reader;
 
+    -- Function ownership is established by creating each SECURITY DEFINER
+    -- function under its dedicated NOLOGIN owner, not by an unrestricted owner transfer.
+    -- The migration login's SET option is revoked immediately after each bounded block.
     GRANT infinyx_platform_notification_writer TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
     SET LOCAL ROLE infinyx_platform_notification_writer;
 
