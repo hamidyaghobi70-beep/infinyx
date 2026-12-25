@@ -1502,6 +1502,11 @@ export function createRinovyxStoreRouter(
               const replacedBytes = BigInt(previous[0]?.byte_size ?? "0");
               const nextUsage = currentUsage - replacedBytes + BigInt(normalizedBytes.length);
               if (nextUsage > BigInt(PRODUCT_IMAGE_MAX_BYTES)) {
+                await recordSecurityAuditEvent(auditSink, {
+                  type: "privileged.action", outcome: "denied", correlationId,
+                  actorUserId: principal.userId, tenantId,
+                  resourceType: "product.image", resourceId: productId
+                }, transaction);
                 return { outcome: "quota_exceeded" as const, usedBytes: currentUsage.toString() };
               }
               const rows = await transaction.query<{ asset_id: string }>(
