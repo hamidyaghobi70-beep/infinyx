@@ -236,6 +236,7 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  GRANT infinyx_product_image_cleanup_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_queue_product_image_cleanup_after_change() OWNER TO infinyx_product_image_cleanup_executor;
   ALTER FUNCTION public.rinovyx_enqueue_product_image_cleanup(text,uuid,text,text) OWNER TO infinyx_product_image_cleanup_executor;
   ALTER FUNCTION public.rinovyx_claim_product_image_cleanup(integer) OWNER TO infinyx_product_image_cleanup_executor;
@@ -248,6 +249,7 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_product_image_cleanup(integer) TO rinovyx_product_image_cleanup_worker;
   GRANT EXECUTE ON FUNCTION public.rinovyx_finish_product_image_cleanup(uuid,uuid,boolean,text) TO rinovyx_product_image_cleanup_worker;
   REVOKE CREATE ON SCHEMA public FROM infinyx_product_image_cleanup_executor;
+  REVOKE SET OPTION FOR infinyx_product_image_cleanup_executor FROM CURRENT_USER;
   COMMENT ON TABLE public.rinovyx_product_image_cleanup_jobs IS
     'Durable bounded retry queue for unreferenced private product-image objects; stores keys and outcomes only, never bytes or storage credentials.';
 `);
