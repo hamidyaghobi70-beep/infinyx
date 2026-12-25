@@ -15,7 +15,7 @@ RINOVYX provides sales infrastructure. It does not operate the seller's commerci
 - A buyer declaration, transfer reference or uploaded receipt is not proof of actual receipt. The receiving-side evidence must be reviewed and verified before `deposit_verified`.
 - The seller receives the remaining **93% directly from the buyer**. RINOVYX never receives, holds, transfers, accounts for or refunds this seller-direct amount.
 - The seller pays no second 7% commission for the same order.
-- The 72-hour fulfilment commitment and two-hour buyer response/objection window are operational order/case workflows only. They do not defer, release, recognize or reverse the 7% revenue.
+- Delivery timing, method, place and cost are agreed directly between seller and buyer; RINOVYX imposes no fixed fulfilment deadline, extension workflow or automatic seller-delay penalty. The separate two-hour buyer response/objection window starts only after a valid seller delivery notice and governs operational order/case handling only. Neither workflow defers, releases, recognizes or reverses the 7% revenue.
 - Any valid refund from RINOVYX's 7% is a separately authorized and auditable revenue reversal linked to the original journal. The seller-direct 93% is never included.
 - Partial platform-share refunds remain blocked until a separately approved, versioned policy exists. Applicable buyer rights remain unaffected by the operational two-hour window.
 
@@ -38,7 +38,7 @@ The 93% remainder is not a RINOVYX asset, liability, revenue, expense, payable o
 ## 4. Operational order lifecycle
 
 - After verified receipt, the seller may accept or reject the order through the supported order workflow.
-- The seller has up to 72 hours to fulfil the order, subject to a mutually accepted, recorded extension where supported.
+- The seller and buyer agree delivery timing, method, place and cost directly. The platform does not impose a fulfilment deadline or extension process. A valid seller delivery notice starts the separate two-hour buyer confirmation/objection window.
 - A valid seller delivery notice starts the separate two-hour buyer confirmation/objection window.
 - Buyer confirmation, objection, timeout, late objection and case review update operational order/case status only.
 - A timely objection does not defer the already-recognized 7% revenue. Any valid platform-share refund requires its own authorized reversal.
