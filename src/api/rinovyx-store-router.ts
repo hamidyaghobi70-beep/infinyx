@@ -70,7 +70,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
-const PRODUCT_IMAGE_MAX_FILE_BYTES = 10 * 1024 * 1024;\nconst PRODUCT_IMAGE_STORE_QUOTA_BYTES = 100 * 1024 * 1024;
+const PRODUCT_IMAGE_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const PRODUCT_IMAGE_STORE_QUOTA_BYTES = 100 * 1024 * 1024;
 // Upload is intentionally restricted to a small, strictly decoded PNG subset.
 // JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
