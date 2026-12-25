@@ -492,3 +492,15 @@ This audit is a dependency map, not an integration or merge operation. No branch
 4. Finalize legal treatment of fee recognition, cancellations, non-delivery, valid disputes and statutory refunds before enabling any real-money path.
 5. Complete production encryption-key provisioning/rotation, backup/restore, monitoring, incident response, support/complaints and legal acceptance gates.
 
+
+
+### Read-only Neon staging identity audit — 2026-12-25
+
+A separate read-only query was run after the isolated PostgreSQL rehearsal; no Neon settings, roles, secrets or data were changed.
+
+- Project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`.
+- `current_user = session_user = rinovyx_app`.
+- `public.pgmigrations` contains 0 rows; no application migration has been applied to this Neon staging database.
+- `rinovyx_migrator` is absent.
+- `rinovyx_app` is a LOGIN role with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, and is a member of Neon-managed `neon_superuser`. It must not be used as the production/runtime application identity.
+- Staging remains blocked until a dedicated, least-privilege migration/runtime role arrangement and the matching GitHub Actions secret are deliberately configured and independently verified. Do not create or alter Neon roles, rotate credentials or apply migrations as part of this read-only audit.
