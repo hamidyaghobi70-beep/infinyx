@@ -53,6 +53,7 @@ function freeStagingEnvironment() {
     AUDIT_DB_PATH: undefined,
     RINOVYX_AUDIT_STORAGE: "postgres",
     RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: "false",
+    DATABASE_URL: "postgresql://rinovyx_runtime:runtime-only@db.staging.example.test:5432/rinovyx_stage",
     PUBLIC_ORIGIN: "https://rinovyx-free-staging.onrender.com",
     OIDC_REDIRECT_URI: "https://rinovyx-free-staging.onrender.com/auth/callback"
   };
