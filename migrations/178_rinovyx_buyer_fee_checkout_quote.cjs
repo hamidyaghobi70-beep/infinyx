@@ -32,6 +32,7 @@ GRANT SELECT (tenant_id,order_id,deposit_minor_units,currency_code,currency_mino
 GRANT SELECT (tenant_id,order_id,event_type)
   ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_wallet_executor;
 
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 CREATE FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(requested_order_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -157,6 +158,7 @@ GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) TO i
 
 COMMENT ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) IS
   'Read-only server-calculated fee quote for an order securely claimed by the authenticated buyer; exposes internal credit applicability only and never calls external payment systems.';
+RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
