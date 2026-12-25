@@ -53,6 +53,9 @@ CREATE UNIQUE INDEX rinovyx_buyer_fee_checkout_one_active_order
     'wallet_captured','completed','exception'
   );
 
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 DO $checkout_function$
 DECLARE
   definition text;
@@ -71,6 +74,7 @@ BEGIN
   EXECUTE definition;
 END;
 $checkout_function$;
+RESET ROLE;
 
 GRANT SELECT (tenant_id,internal_user_id,status,role)
   ON public.tenant_memberships TO infinyx_rinovyx_fee_checkout_executor;
@@ -126,8 +130,6 @@ BEGIN
   RETURN jsonb_build_object('kind','active','state',checkout_row.state);
 END;
 $function$;
-GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
