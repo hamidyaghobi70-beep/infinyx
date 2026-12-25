@@ -274,8 +274,11 @@ END;
 $function$;
 ALTER FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance()
   FROM PUBLIC,infinyx_app;
+GRANT EXECUTE ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance() TO SESSION_USER;
+RESET ROLE;
 
 CREATE CONSTRAINT TRIGGER rinovyx_platform_fee_cash_journal_batch_balanced
   AFTER INSERT ON public.rinovyx_platform_fee_cash_journal_batches
@@ -285,6 +288,9 @@ CREATE CONSTRAINT TRIGGER rinovyx_platform_fee_cash_journal_line_balanced
   AFTER INSERT ON public.rinovyx_platform_fee_cash_journal_lines
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance();
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
+REVOKE EXECUTE ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_balance() FROM SESSION_USER;
+RESET ROLE;
 
 CREATE FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source()
 RETURNS trigger
@@ -326,11 +332,17 @@ END;
 $function$;
 ALTER FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source()
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source()
   FROM PUBLIC,infinyx_app;
+GRANT EXECUTE ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source() TO SESSION_USER;
+RESET ROLE;
 CREATE TRIGGER rinovyx_platform_fee_cash_journal_source_valid
   BEFORE INSERT ON public.rinovyx_platform_fee_cash_journal_batches
   FOR EACH ROW EXECUTE FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source();
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
+REVOKE EXECUTE ON FUNCTION public.validate_rinovyx_platform_fee_cash_journal_source() FROM SESSION_USER;
+RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_post_platform_fee_cash_journal(
   requested_checkout_id uuid,
@@ -391,8 +403,10 @@ $function$;
 
 ALTER FUNCTION public.rinovyx_post_platform_fee_cash_journal(uuid,uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_post_platform_fee_cash_journal(uuid,uuid)
   FROM PUBLIC,infinyx_app,infinyx_rinovyx_wallet_executor;
+RESET ROLE;
 
 CREATE FUNCTION public.validate_rinovyx_fee_checkout_completion()
 RETURNS trigger
@@ -451,13 +465,19 @@ END;
 $function$;
 ALTER FUNCTION public.validate_rinovyx_fee_checkout_completion()
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.validate_rinovyx_fee_checkout_completion()
   FROM PUBLIC,infinyx_app;
+GRANT EXECUTE ON FUNCTION public.validate_rinovyx_fee_checkout_completion() TO SESSION_USER;
+RESET ROLE;
 CREATE CONSTRAINT TRIGGER rinovyx_fee_checkout_completion_financial_link
   AFTER UPDATE ON public.rinovyx_buyer_fee_checkouts
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW
   EXECUTE FUNCTION public.validate_rinovyx_fee_checkout_completion();
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
+REVOKE EXECUTE ON FUNCTION public.validate_rinovyx_fee_checkout_completion() FROM SESSION_USER;
+RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_capture_buyer_fee_checkout(requested_checkout_id uuid)
 RETURNS jsonb
@@ -685,13 +705,16 @@ $function$;
 
 ALTER FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid)
   FROM PUBLIC,infinyx_app,infinyx_rinovyx_wallet_executor;
+RESET ROLE;
 -- Do not grant application EXECUTE until refunds and seller-confirmation
 -- integration pass the complete vertical slice.
 
 COMMENT ON TABLE public.rinovyx_platform_fee_cash_journal_batches IS
   'Platform-global double-entry cash-clearing journal for the manually verified cash remainder of a buyer fee checkout; not a bank integration.';
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 COMMENT ON FUNCTION public.rinovyx_capture_buyer_fee_checkout(uuid) IS
   'Atomic capture primitive: redeems only reserved internal fee credit, journals only the verified cash remainder, and completes only when both split components reconcile exactly to the gross platform fee. Application EXECUTE remains withheld until legal refunds and seller confirmation are integrated.';
 RESET ROLE;
