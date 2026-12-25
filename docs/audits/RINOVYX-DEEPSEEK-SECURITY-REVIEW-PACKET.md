@@ -89,3 +89,37 @@ This section supersedes earlier statements in this packet that Neon staging migr
 - No production migration, merge, backend deployment, live payment, real SMS or real-money movement has occurred.
 
 The reviewer must inspect the current branch head rather than assuming this recorded SHA remains current after subsequent documentation or code commits. Automated results above apply only to the exact SHA named above.
+
+
+## Follow-up code and staging review — 2026-12-25 (candidate ecb13f60625770913ad1ef167fb244d4bd784e8a)
+
+This is an evidence update for the independent reviewer, not an independent security verdict.
+
+### Exact-head automated evidence
+- PR #365 head: `ecb13f60625770913ad1ef167fb244d4bd784e8a`; PR remains open, Draft and unmerged.
+- Push CI run `51795732133`: all 9 jobs completed successfully, including macOS/Node 24, Ubuntu and Windows matrix, PostgreSQL RLS integration, historical migration upgrade, dependency audit and Keycloak OIDC/BFF interoperability.
+- PostgreSQL 17 migration rehearsal run `51795731962`: success.
+- Browser E2E run `51795731968`: success.
+- These results apply only to the named SHA.
+
+### Function-level review evidence
+- Read the live staging definitions (as `rinovyx_runtime`) for `platform_verify_deposit_payment_declaration`, `platform_complete_manual_refund`, `platform_record_manual_refund_beneficiary`, and `platform_approve_buyer_wallet_credit`.
+- The reviewed functions are SECURITY DEFINER with fixed `search_path = pg_catalog, public`; each checks that the supplied actor matches transaction-local `app.user_id` and independently checks active platform staff / permission before privileged work.
+- Deposit verification locks the order row, verifies the declaration amount against the persisted deposit snapshot, requires a payment-reported event, refuses a previously reviewed declaration, and writes a privileged audit event alongside the verified ledger event.
+- Manual refund completion checks the exact persisted deposit amount/currency, requires a matching pending refund initiation and a previously recorded beneficiary confirmation, validates evidence metadata, serializes order/idempotency operations, and writes the refund evidence review, ledger completion event and security audit event in one database transaction.
+- Buyer wallet credit approval requires a claimed buyer order, active buyer case, exact recognized platform-fee amount, and no pending/completed cash refund. It writes an immutable approval record; the separate buyer remedy-election path remains disabled pending the legal cash-refund exception.
+- The API currently hard-disables buyer fee checkout reservation, cash declaration review and checkout capture. The wallet API comments and route guards confirm that mutating wallet operations are not exposed pending complete vertical-slice acceptance.
+- Platform finance transaction middleware enforces permission checks and fresh MFA for payment verify/reject and refund completion. API tests include unauthenticated, malformed-input and stale-MFA rejection cases.
+
+### Residual findings / not independently verifiable
+- The refund-beneficiary record stores an operator-entered confirmation method, opaque buyer confirmation reference and reason. The database validates their shape and actor permission, but does not itself prove that the buyer actually supplied that confirmation. Before any real refund operation, the operational procedure must retain verifiable buyer-consent evidence and the independent reviewer must decide whether the evidence reference is sufficient.
+- Manual refund bank transaction identifiers, transfer references, settlement timestamps and uploaded evidence are operator-supplied. The current workflow records and audits them; it does not independently query a bank or PSP. Reconciliation against the receiving bank statement remains an operational control, not a code-proven fact.
+- Live OIDC provider behavior, signed MFA claims from a real OTP challenge, provider-backed private object-storage PUT/HEAD/GET/DELETE, and actual Render runtime behavior remain unverified.
+- A fresh read-only ACL check confirms `rinovyx_runtime` can still execute `rinovyx_auto_confirm_expired_delivery_windows(integer)`. Migration 198 is present on the candidate branch but has not been applied to staging. This cross-tenant worker is deferred from the five-store pilot; revoke its runtime/PUBLIC execution through the guarded migration workflow before any future activation. Do not apply a privilege migration without explicit approval for that exact database change.
+- Runtime can also execute the reviewed SECURITY DEFINER finance functions. This is not, by itself, proof of an exploitable route: the API and function bodies apply actor/permission checks. Continue the complete function-by-function review, especially verifying that every route sets a verified actor context and requires the appropriate MFA where applicable.
+
+### Release implications
+- Do not enable buyer wallet credit election, fee checkout capture, or live-money processing for the pilot.
+- Do not accept the manual refund process as bank-verified until its external evidence/reconciliation procedure is documented and tested.
+- Keep the two-hour deadline worker disabled in the application configuration; its database privilege remains a separate hardening task.
+- No Neon privilege change, merge, deployment, paid resource, or real-money transaction was performed during this review.
