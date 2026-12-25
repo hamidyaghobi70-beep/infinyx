@@ -136,6 +136,7 @@ export function transitionRinovyxDepositOrder(
 }
 
 /** Seller contact is disclosed for this order immediately after verified deposit confirmation. */
-export function canRevealRinovyxSellerContact(orderStatus: RinovyxDepositOrderStatus): boolean {
-  return new Set<RinovyxDepositOrderStatus>(["confirmed", "seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"]).has(orderStatus);
+export function canRevealRinovyxSellerContact(state: RinovyxDepositOrderState): boolean {
+  return state.paymentStatus === "deposit_verified" &&
+    new Set<RinovyxDepositOrderStatus>(["confirmed", "seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"]).has(state.orderStatus);
 }
