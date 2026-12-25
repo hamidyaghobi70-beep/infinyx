@@ -18,8 +18,11 @@ exports.up = pgm => {
     GRANT SELECT (tenant_id, order_id, status)
       ON public.orders TO infinyx_platform_finance_executor;
 
+    -- Grant schema creation only for the function-creation window. Migration 039
+    -- intentionally removed this privilege from the executor after prior ownership transfers.
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+
     -- Create the SECURITY DEFINER function while acting as its intended owner.
-    -- The migration runner itself must not retain ownership or broad schema access.
     SET LOCAL ROLE infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_list_due_commission_reviews(p_actor_user_id uuid)
@@ -84,8 +87,9 @@ exports.up = pgm => {
     REVOKE ALL ON FUNCTION public.platform_list_due_commission_reviews(uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_due_commission_reviews(uuid) TO infinyx_app;
 
-    -- Return to the dedicated migration login before removing its temporary SET path.
+    -- Return to the dedicated migration login, then remove both temporary privileges.
     RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
     REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
