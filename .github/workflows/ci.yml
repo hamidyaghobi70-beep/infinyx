@@ -267,27 +267,49 @@ jobs:
             await admin.end();
           }
           NODE
-      - name: Provision isolated least-privilege session test role
+      - name: Use the actual least-privilege runtime role for auth integration tests
         run: |
           node --input-type=module <<'NODE'
           import { randomBytes } from 'node:crypto';
           import { appendFileSync } from 'node:fs';
           import { Pool } from 'pg';
 
-          const role = 'infinyx_session_test';
+          const role = 'rinovyx_runtime';
           const password = randomBytes(32).toString('hex');
           const admin = new Pool({ connectionString: process.env.DATABASE_URL });
           try {
-            await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`);
-            await admin.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-            await admin.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE web_sessions TO ${role}`);
-            await admin.query(`GRANT SELECT ON TABLE user_account_security, user_external_identities, user_external_identity_lifecycle, user_account_session_revocation_outbox, identity_session_revocation_outbox TO ${role}`);
-            await admin.query(`GRANT EXECUTE ON FUNCTION user_session_security_generation_matches(uuid, integer) TO ${role}`);
-            await admin.query(`GRANT EXECUTE ON FUNCTION lock_active_external_identity_lifecycle(uuid, text, text) TO ${role}`);
+            await admin.query(`ALTER ROLE ${role} PASSWORD '${password}'`);
+            const result = await admin.query(`
+              SELECT
+                has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'SELECT') AS sessions_select,
+                has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'INSERT') AS sessions_insert,
+                has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'UPDATE') AS sessions_update,
+                has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'DELETE') AS sessions_delete,
+                has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'SELECT') AS login_select,
+                has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'INSERT') AS login_insert,
+                has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'UPDATE') AS login_update,
+                has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'DELETE') AS login_delete,
+                has_function_privilege('rinovyx_runtime', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') AS generation_check,
+                has_function_privilege('rinovyx_runtime', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') AS lifecycle_lock,
+                (SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+                   AND NOT rolreplication AND NOT rolbypassrls
+                   FROM pg_roles WHERE rolname = 'rinovyx_runtime') AS role_is_restricted
+            `);
+            const grants = result.rows[0];
+            const expected = [
+              'sessions_select', 'sessions_insert', 'sessions_update',
+              'login_select', 'login_insert', 'login_update', 'login_delete',
+              'generation_check', 'lifecycle_lock', 'role_is_restricted'
+            ];
+            const missing = expected.filter(key => grants?.[key] !== true);
+            if (missing.length || grants?.sessions_delete !== false) {
+              throw new Error(`Runtime auth ACL mismatch: missing=${missing.join(',')}; sessions_delete=${grants?.sessions_delete}`);
+            }
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = role;
             appUrl.password = password;
-            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
+            appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\\n`);
+            console.log('Auth integration tests will connect as the actual restricted rinovyx_runtime role.');
           } finally {
             await admin.end();
           }
