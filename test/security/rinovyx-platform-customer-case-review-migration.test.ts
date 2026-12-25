@@ -45,8 +45,13 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
     const getFunctionAt = sql.indexOf("\\n    CREATE FUNCTION public.platform_get_customer_case(");
     const listOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) OWNER TO infinyx_platform_case_reader");
     const getOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) OWNER TO infinyx_platform_case_reader");
+    const revokeListAt = sql.indexOf("REVOKE ALL ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) FROM PUBLIC");
+    const grantListAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) TO infinyx_app");
     const resetRoleAt = sql.lastIndexOf("\\n    RESET ROLE;");
     const revokeSetAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER");
+    expect(revokeListAt).toBeGreaterThan(getOwnerAt);
+    expect(grantListAt).toBeGreaterThan(revokeListAt);
+    expect(resetRoleAt).toBeGreaterThan(grantListAt);
     expect(setRoleAt).toBeGreaterThanOrEqual(0);
     expect(listFunctionAt).toBeGreaterThan(setRoleAt);
     expect(getFunctionAt).toBeGreaterThan(listFunctionAt);
