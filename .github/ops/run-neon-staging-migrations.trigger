@@ -9,3 +9,5 @@ Requested on: 2026-12-25.
 Re-trigger after repository Actions variable was enabled by the project owner.
 
 Trigger commit explicitly carries the required workflow marker.
+
+Execution authorized in this conversation on 2026-12-25 by the project owner: apply and verify candidate migrations 188-192 on the dedicated Neon staging branch only.
