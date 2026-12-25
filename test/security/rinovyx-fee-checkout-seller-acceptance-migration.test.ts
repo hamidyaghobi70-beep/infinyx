@@ -49,8 +49,10 @@ describe("RINOVYX completed fee checkout seller-acceptance bridge", () => {
   });
 
   it("grants the dedicated trigger owner only the ledger columns required to verify seller acceptance", () => {
-    expect(migration).toContain("GRANT SELECT (tenant_id,order_id,event_type,actor_type,actor_user_id)");
+    expect(migration).toContain("GRANT SELECT (event_id,tenant_id,order_id,event_type,actor_type,actor_user_id)");
     expect(migration).toContain("ON public.rinovyx_deposit_ledger_events TO infinyx_rinovyx_fee_checkout_executor");
+    expect(migration).toContain("GRANT SELECT (tenant_id,internal_user_id,status,role)");
+    expect(migration).toContain("ON public.tenant_memberships TO infinyx_rinovyx_fee_checkout_executor");
   });
 
   it("uses a controlled seller-scoped gate instead of granting direct checkout-table reads to the app", () => {
