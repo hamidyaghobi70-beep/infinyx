@@ -1527,7 +1527,7 @@ export function createRinovyxStoreRouter(
                 actorUserId: principal.userId, tenantId,
                 resourceType: "product.image", resourceId: productId
               }, transaction);
-              return { outcome: "saved" as const, previousObjectKey: previous[0]?.object_key ?? null };
+              return { outcome: "saved" as const, previousObjectKey: previous[0]?.object_key ?? null, usedBytes: nextUsage.toString() };
             }
           });
           if (saved.outcome === "not_found") {
@@ -1550,7 +1550,7 @@ export function createRinovyxStoreRouter(
           }
           // The database trigger queues a replaced object in the same transaction
           // that commits the new metadata reference.
-          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length });
+          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length, usedBytes: saved.usedBytes, quotaBytes: PRODUCT_IMAGE_MAX_BYTES });
         } catch (error) {
           if (uploadVerified) {
             await enqueueProductImageCleanup(
