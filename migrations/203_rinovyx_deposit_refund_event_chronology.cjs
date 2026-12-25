@@ -96,7 +96,14 @@ exports.up = pgm => pgm.sql(`
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
   REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
-    FROM PUBLIC, infinyx_app, rinovyx_runtime;
+    FROM PUBLIC, infinyx_app;
+  DO $runtime_revoke$
+  BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='rinovyx_runtime') THEN
+      EXECUTE 'REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology() FROM rinovyx_runtime';
+    END IF;
+  END;
+  $runtime_revoke$;
 
   CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
