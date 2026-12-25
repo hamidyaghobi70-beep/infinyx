@@ -23,17 +23,22 @@ export function validatePlatformFinanceMfaPolicy(value: PlatformFinanceMfaPolicy
 export function parseOidcMfaAssurance(claims: unknown): MfaAssurance | undefined {
   if (!claims || typeof claims !== "object") return undefined;
   const value = claims as Record<string, unknown>;
+  const amr = Array.isArray(value.amr)
+    ? value.amr
+    : typeof value.amr === "string" && value.amr.length <= 1024
+      ? value.amr.split(" ")
+      : undefined;
   if (!Number.isSafeInteger(value.auth_time) || (value.auth_time as number) < 1 ||
       typeof value.acr !== "string" || value.acr.length < 1 || value.acr.length > 256 ||
       /[\u0000-\u001f\u007f-\u009f]/u.test(value.acr) ||
-      !Array.isArray(value.amr) || value.amr.length < 1 || value.amr.length > 16 ||
-      !value.amr.every(item => typeof item === "string" && /^[A-Za-z0-9._:-]{1,64}$/u.test(item))) {
+      !amr || amr.length < 1 || amr.length > 16 ||
+      !amr.every(item => typeof item === "string" && /^[A-Za-z0-9._:-]{1,64}$/u.test(item))) {
     return undefined;
   }
   return Object.freeze({
     authTime: value.auth_time as number,
     acr: value.acr,
-    amr: Object.freeze([...value.amr] as string[])
+    amr: Object.freeze([...amr] as string[])
   });
 }
 export function isFreshPlatformFinanceMfa(
