@@ -1151,7 +1151,7 @@ try {
       "exactly one seller room must be visible at a time");
     const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
     for (const roomName of [/میزکار/u, /ویترین و محصولات/u, /مشتری‌ها و پیگیری/u,
-      /سفارش‌ها/u, /رشد و بازاریابی/u, /مالی و سهم رینوویکس/u, /حساب و تنظیمات/u]) {
+      /سفارش‌ها/u, /رشد و بازاریابی/u, /مالی و کارمزد رینوویکس/u, /حساب و تنظیمات/u]) {
       assert.equal(await navigation.getByRole("link", { name: roomName }).count(), 1,
         "every focused work area must have one navigation entry");
     }
