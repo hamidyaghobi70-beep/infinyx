@@ -112,6 +112,15 @@ The lookup/touch functions do not require a user context because they are used d
 
 `rinovyx_get_buyer_wallet_summary()` creates the buyer's wallet row if one does not yet exist, using `ON CONFLICT DO NOTHING`, before returning its balance. The operation is idempotent and actor-scoped, but a GET-like summary operation has a write side effect. Keep this explicit in the API contract and ensure it cannot create duplicate wallets or ledger entries under concurrent requests. It must not be mistaken for a credit, deposit or financial transaction.
 
+### F-11 — Legacy direct-settlement order writers remain executable by the app group
+**Severity: High / financial-model bypass risk**
+
+The live database still grants `infinyx_app` EXECUTE on two overloads of `rinovyx_submit_encrypted_direct_settlement_order_intent` (the 12-argument and 13-argument wrappers). These legacy functions create storefront orders under the old `storefront-direct-settlement-v1` terms, rather than the current deposit-based V1 model. They are not PUBLIC-executable.
+
+The current public storefront router calls `rinovyx_submit_storefront_order_intent_with_attribution`, which delegates to `rinovyx_submit_encrypted_deposit_order_intent` and creates immutable deposit snapshots. Repository search found no active API route calling the old direct-settlement wrappers. However, the wrappers remain callable by the general app privilege group, and the Core business-readiness module had incorrectly required their presence as a capability dependency. This leaves an unnecessary legacy path available to trusted application code and risks reintroducing a checkout path that bypasses the platform deposit model.
+
+**Correction prepared in the PR, not yet applied to staging:** forward-only migration 188 revokes PUBLIC and `infinyx_app` execution from all five direct-settlement overloads; the Core readiness module now checks the active deposit-based writer and attribution wrapper; a PostgreSQL integration test asserts legacy signatures are inaccessible while the current deposit writer remains executable. This correction must pass exact-head CI and then be applied to staging before runtime activation.
+
 ## Positive evidence and false-positive controls
 
 - All 194 SECURITY DEFINER functions have a fixed search_path; no dynamic SQL execution pattern was detected in the 104 app-executable function definitions during the catalog scan.
@@ -128,9 +137,10 @@ The lookup/touch functions do not require a user context because they are used d
 3. Isolate `rinovyx_auto_confirm_expired_delivery_windows` behind a dedicated worker identity.
 4. Review the two session-revocation completion helper grants and move them to the intended worker boundary if they are worker-only.
 5. Replace migration-login ownership on SECURITY DEFINER trigger functions and other high-impact routines with narrowly scoped executor roles.
-6. Complete adversarial cross-tenant, unauthorized-caller, idempotency and race tests for all 104 app-group-executable functions.
-7. Prove private object-storage PUT/HEAD/GET/DELETE and cleanup/reconciliation behavior in staging.
-8. Re-run exact-head CI and security tests after each repository change; prior green results do not apply to a new SHA.
+6. Apply and verify migration 188 in staging to revoke legacy direct-settlement writers after its exact-head tests pass.
+7. Complete adversarial cross-tenant, unauthorized-caller, idempotency and race tests for all 104 app-group-executable functions.
+8. Prove private object-storage PUT/HEAD/GET/DELETE and cleanup/reconciliation behavior in staging.
+9. Re-run exact-head CI and security tests after each repository change; prior green results do not apply to a new SHA.
 
 ## Scope limits
 
