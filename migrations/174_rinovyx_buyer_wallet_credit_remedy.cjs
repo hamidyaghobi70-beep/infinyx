@@ -22,7 +22,7 @@ $preflight$;
 
 CREATE ROLE infinyx_platform_wallet_credit_approval_executor
   NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS;
-GRANT USAGE ON SCHEMA public TO infinyx_platform_wallet_credit_approval_executor;
+GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_wallet_credit_approval_executor;
 
 CREATE TABLE public.rinovyx_buyer_wallet_credit_approvals (
   approval_id uuid PRIMARY KEY,
@@ -216,8 +216,11 @@ BEGIN
     'amountMinorUnits',snapshot_row.deposit_minor_units::text);
 END;
 $function$;
+GRANT infinyx_platform_wallet_credit_approval_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 ALTER FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text)
   OWNER TO infinyx_platform_wallet_credit_approval_executor;
+REVOKE CREATE ON SCHEMA public FROM infinyx_platform_wallet_credit_approval_executor;
+REVOKE SET OPTION FOR infinyx_platform_wallet_credit_approval_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) TO infinyx_app;
 
@@ -259,6 +262,8 @@ BEGIN
   RETURN offers;
 END;
 $function$;
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() OWNER TO infinyx_rinovyx_wallet_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() TO infinyx_app;
@@ -377,6 +382,8 @@ BEGIN
 END;
 $function$;
 ALTER FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() OWNER TO infinyx_rinovyx_wallet_executor;
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() FROM PUBLIC;
 CREATE TRIGGER a_rinovyx_wallet_credit_cash_refund_guard
   BEFORE INSERT ON public.rinovyx_deposit_ledger_events
