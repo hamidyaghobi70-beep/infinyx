@@ -66,6 +66,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(normalized).toContain("orders.buyer_terms_version = 'storefront-deposit-v1'");
     expect(normalized).toContain("orders.buyer_terms_accepted_at is not null");
     expect(normalized).toContain("event.event_type = 'deposit_verified'");
+    expect(normalized).toContain("rejected.event_type = 'seller_rejected'");
     expect(normalized).not.toContain("buyer_contact_shared_at is not null");
   });
 
