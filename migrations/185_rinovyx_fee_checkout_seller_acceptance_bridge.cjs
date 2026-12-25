@@ -130,10 +130,12 @@ GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHER
 GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
   FROM PUBLIC,infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_get_fee_checkout_order_gate(uuid)
   TO infinyx_app;
+RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(
   requested_order_id uuid
@@ -246,10 +248,12 @@ $function$;
 
 ALTER FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   FROM PUBLIC,infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   TO infinyx_app;
+RESET ROLE;
 
 DO $seller_confirmation_guard$
 DECLARE
@@ -343,8 +347,10 @@ BEGIN
 END;
 $validator$;
 
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 COMMENT ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid) IS
   'Records only the seller operational acceptance after an immutable completed buyer fee checkout. It creates no deposit_verified or platform_share_recognized event and performs no seller settlement.';
+RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
