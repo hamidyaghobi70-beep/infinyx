@@ -73,3 +73,19 @@ Return a concise but evidence-rich report:
 - **What you could not verify:** explicitly list missing runtime, environment, secret, legal or production evidence.
 
 Do not modify the repository, run migrations, change secrets, dispatch workflows or perform external actions during this review. Do not treat a green CI result as a substitute for inspecting the code.
+
+ 
+## Superseding staging evidence — 2026-12-25
+
+This section supersedes earlier statements in this packet that Neon staging migrations have not been run.
+
+- Exact candidate at the time of this audit: PR #365 head `a3a83c83ac107bf5147f0d8d4101acfcf4fef327`, open/Draft/unmerged.
+- Neon staging migration run `51714955686`: success. The dedicated Neon branch `rinovyx-v1-staging-20261225` / `br-winter-queen-bglz74wu`, database `rinovyx_test`, now contains 183 unique applied migrations. Ordered ledger verification and rerun idempotency passed.
+- PostgreSQL 17 migration rehearsal run `51714955702`: success.
+- Exact-head push CI `51714955680`, Browser E2E `51714955669`, Core Engine v1 `51714960148`, authenticated-principal security `51714960152`, and pull_request CI `51714960156`: all completed successfully.
+- Direct read-only catalog audit: 146 public tables; 119 have RLS enabled and forced; 27 do not have RLS, but the NOLOGIN runtime privilege-group `infinyx_app` has no direct CRUD privileges on those 27. The separate Neon login `rinovyx_app` is a highly privileged migration identity (including Neon administrative membership) and must never be used by application runtime.
+- The intended runtime login `rinovyx_runtime` and separate secret are not yet provisioned. The Render inventory contains only a live static-site preview, not the backend/worker runtime. Neon private object storage has an empty private bucket; provider-backed PUT/HEAD/GET/DELETE and durable cleanup acceptance remain outstanding.
+- The direct SQL review found 194 SECURITY DEFINER functions with fixed search_path; 104 are executable by `infinyx_app`. Review the complete definitions, grants, ownership, tenant scoping, authorization checks and side effects function-by-function. A fixed search_path alone is not sufficient proof of safety.
+- No production migration, merge, backend deployment, live payment, real SMS or real-money movement has occurred.
+
+The reviewer must inspect the current branch head rather than assuming this recorded SHA remains current after subsequent documentation or code commits. Automated results above apply only to the exact SHA named above.
