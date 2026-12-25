@@ -129,8 +129,12 @@ GRANT SELECT,INSERT,UPDATE ON public.rinovyx_buyer_fee_cash_declarations
   TO infinyx_rinovyx_fee_checkout_executor;
 GRANT SELECT,INSERT ON public.rinovyx_buyer_fee_cash_declaration_events
   TO infinyx_rinovyx_fee_checkout_executor;
+GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+SET LOCAL ROLE infinyx_platform_finance_executor;
 GRANT EXECUTE ON FUNCTION public.platform_check_permission(uuid,text)
   TO infinyx_rinovyx_fee_checkout_executor;
+RESET ROLE;
+REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
 CREATE FUNCTION public.reject_rinovyx_fee_cash_declaration_event_mutation()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public
@@ -176,6 +180,9 @@ CREATE TRIGGER rinovyx_fee_cash_declaration_identity_immutable
   BEFORE UPDATE ON public.rinovyx_buyer_fee_cash_declarations
   FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_fee_cash_declaration_identity();
 
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
+GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 CREATE FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(
   requested_checkout_id uuid,
@@ -470,8 +477,6 @@ BEGIN
 END;
 $function$;
 
-GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.rinovyx_declare_buyer_fee_cash_remainder(uuid,text,text)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
 ALTER FUNCTION public.platform_list_buyer_fee_cash_declarations(integer)
