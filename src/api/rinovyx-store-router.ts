@@ -70,7 +70,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
-const PRODUCT_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
+const PRODUCT_IMAGE_MAX_FILE_BYTES = 10 * 1024 * 1024;\nconst PRODUCT_IMAGE_STORE_QUOTA_BYTES = 100 * 1024 * 1024;
 // Upload is intentionally restricted to a small, strictly decoded PNG subset.
 // JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -118,7 +118,7 @@ function jpegHasSafeDimensions(bytes: Buffer): boolean {
 }
 
 function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONTENT_TYPES[number] | null {
-  if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_BYTES) return null;
+  if (bytes.length < 12 || bytes.length > PRODUCT_IMAGE_MAX_FILE_BYTES) return null;
 
   if (bytes.length >= 12 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff &&
       bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9 &&
@@ -133,7 +133,7 @@ function detectProductImageContentType(bytes: Buffer): typeof PRODUCT_IMAGE_CONT
       const chunkLength = bytes.readUInt32BE(offset);
       const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
       const crcOffset = offset + 8 + chunkLength;
-      if (chunkLength > PRODUCT_IMAGE_MAX_BYTES || crcOffset + 4 > bytes.length) return null;
+      if (chunkLength > PRODUCT_IMAGE_MAX_FILE_BYTES || crcOffset + 4 > bytes.length) return null;
       if (firstChunk) {
         if (chunkType !== "IHDR" || chunkLength !== 13) return null;
         const width = bytes.readUInt32BE(offset + 8);
@@ -210,7 +210,7 @@ function createPngChunk(type: "IHDR" | "IDAT" | "IEND", data: Buffer): Buffer {
 export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
-      bytes.length > PRODUCT_IMAGE_MAX_BYTES || !bytes.subarray(0, 8).equals(signature)) return null;
+      bytes.length > PRODUCT_IMAGE_MAX_FILE_BYTES || !bytes.subarray(0, 8).equals(signature)) return null;
 
   let offset = 8;
   let chunkCount = 0;
@@ -229,7 +229,7 @@ export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
     if (chunkCount > 512) return null;
     const chunkLength = bytes.readUInt32BE(offset);
     const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
-    if (!/^[A-Za-z]{4}$/u.test(chunkType) || chunkLength > PRODUCT_IMAGE_MAX_BYTES) return null;
+    if (!/^[A-Za-z]{4}$/u.test(chunkType) || chunkLength > PRODUCT_IMAGE_MAX_FILE_BYTES) return null;
     const dataStart = offset + 8;
     const crcOffset = dataStart + chunkLength;
     if (crcOffset + 4 > bytes.length ||
@@ -349,7 +349,7 @@ export function normalizeRinovyxProductPng(bytes: Buffer): Buffer | null {
     createPngChunk("IDAT", compressed),
     createPngChunk("IEND", Buffer.alloc(0))
   ]);
-  if (normalized.length > PRODUCT_IMAGE_MAX_BYTES ||
+  if (normalized.length > PRODUCT_IMAGE_MAX_FILE_BYTES ||
       detectProductImageContentType(normalized) !== "image/png") return null;
   return normalized;
 }
@@ -368,7 +368,7 @@ async function readBoundedPrivateImageResponse(
   expectedBytes: number
 ): Promise<Buffer> {
   if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 ||
-      expectedBytes > PRODUCT_IMAGE_MAX_BYTES) {
+      expectedBytes > PRODUCT_IMAGE_MAX_FILE_BYTES) {
     throw new Error("Private product image size is outside the permitted range.");
   }
 
@@ -383,7 +383,7 @@ async function readBoundedPrivateImageResponse(
       if (result.done) break;
       const chunk = Buffer.from(result.value);
       totalBytes += chunk.length;
-      if (totalBytes > expectedBytes || totalBytes > PRODUCT_IMAGE_MAX_BYTES) {
+      if (totalBytes > expectedBytes || totalBytes > PRODUCT_IMAGE_MAX_FILE_BYTES) {
         await reader.cancel().catch(() => undefined);
         throw new Error("Private product image response exceeded its declared size.");
       }
@@ -1384,7 +1384,7 @@ export function createRinovyxStoreRouter(
     "/store/products/:productId/image",
     productImageAuthenticationGuard,
     productImageContentTypeGuard,
-    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "100mb", inflate: false }),
+    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "10mb", inflate: false }),
     productImageBodyErrorHandler,
     (request: Request, response: ExpressResponse): void => {
       response.setHeader("Cache-Control", "no-store");
@@ -1501,7 +1501,7 @@ export function createRinovyxStoreRouter(
               const currentUsage = BigInt(usage[0]?.used_bytes ?? "0");
               const replacedBytes = BigInt(previous[0]?.byte_size ?? "0");
               const nextUsage = currentUsage - replacedBytes + BigInt(normalizedBytes.length);
-              if (nextUsage > BigInt(PRODUCT_IMAGE_MAX_BYTES)) {
+              if (nextUsage > BigInt(PRODUCT_IMAGE_STORE_QUOTA_BYTES)) {
                 await recordSecurityAuditEvent(auditSink, {
                   type: "privileged.action", outcome: "denied", correlationId,
                   actorUserId: principal.userId, tenantId,
@@ -1543,14 +1543,14 @@ export function createRinovyxStoreRouter(
             ).catch(() => false);
             response.status(409).json({
               error: "store_image_quota_exceeded",
-              quotaBytes: PRODUCT_IMAGE_MAX_BYTES,
+              quotaBytes: PRODUCT_IMAGE_STORE_QUOTA_BYTES,
               usedBytes: saved.usedBytes
             });
             return;
           }
           // The database trigger queues a replaced object in the same transaction
           // that commits the new metadata reference.
-          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length, usedBytes: saved.usedBytes, quotaBytes: PRODUCT_IMAGE_MAX_BYTES });
+          response.status(200).json({ status: "ready", contentType: normalizedContentType, byteSize: normalizedBytes.length, usedBytes: saved.usedBytes, quotaBytes: PRODUCT_IMAGE_STORE_QUOTA_BYTES });
         } catch (error) {
           if (uploadVerified) {
             await enqueueProductImageCleanup(
