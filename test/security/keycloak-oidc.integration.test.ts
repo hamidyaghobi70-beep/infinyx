@@ -33,7 +33,7 @@ const environment = {
   runtimeDatabaseUrl: process.env.INFINYX_TEST_DATABASE_URL
 };
 
-const enabled = Object.values(environment).every(value => typeof value === "string" && value.length > 0);
+const enabled = Object.entries(environment).filter(([key]) => key !== "runtimeDatabaseUrl").every(([, value]) => typeof value === "string" && value.length > 0);
 
 function setCookies(response: Response): string[] {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
