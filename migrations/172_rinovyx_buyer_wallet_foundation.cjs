@@ -236,8 +236,6 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_get_buyer_wallet_summary() OWNER TO infinyx_rinovyx_wallet_executor;
   ALTER FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) OWNER TO infinyx_rinovyx_wallet_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
-  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_wallet_summary() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_wallet_summary() TO infinyx_app;
@@ -251,6 +249,8 @@ exports.up = pgm => pgm.sql(`
     'Order-bound operational reservations; only the trusted checkout workflow may create or resolve them.';
   COMMENT ON FUNCTION public.rinovyx_get_buyer_wallet_summary() IS
     'Returns only the authenticated app.user_id wallet summary; available balance excludes active reservations.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
