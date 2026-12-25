@@ -230,14 +230,14 @@ exports.up = pgm => pgm.sql(`
   DO $role_registry$
   DECLARE registry_owner name; permissions_owner name; migration_role name := current_user;
   BEGIN
-    SELECT pg_catalog.pg_get_userbyid(class.relowner)
+    SELECT pg_catalog.pg_get_userbyid(c.relowner)
       INTO registry_owner
-      FROM pg_catalog.pg_class class
-     WHERE class.oid='public.platform_roles'::regclass;
-    SELECT pg_catalog.pg_get_userbyid(class.relowner)
+      FROM pg_catalog.pg_class AS c
+     WHERE c.oid='public.platform_roles'::regclass;
+    SELECT pg_catalog.pg_get_userbyid(c.relowner)
       INTO permissions_owner
-      FROM pg_catalog.pg_class class
-     WHERE class.oid='public.platform_role_permissions'::regclass;
+      FROM pg_catalog.pg_class AS c
+     WHERE c.oid='public.platform_role_permissions'::regclass;
     IF registry_owner IS NULL OR permissions_owner IS NULL
        OR registry_owner IS DISTINCT FROM permissions_owner THEN
       RAISE EXCEPTION 'Platform role registry tables must share a known migration owner';
