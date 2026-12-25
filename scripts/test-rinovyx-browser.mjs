@@ -762,7 +762,8 @@ try {
     assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
       method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
     });
-    assert.match(await page.locator("#seller-receiving-status").textContent(), /چهار رقم آخر: ۸۲۶۵|چهار رقم آخر: 8265/u);
+    assert.match(await page.locator("#seller-receiving-status").textContent(), /چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد\\./u);
+    assert.match(await page.locator("#seller-receiving-current").textContent(), /پایان کارت: ۸۲۶۵|پایان کارت: 8265/u);
     assert.doesNotMatch(await page.locator("#seller-receiving-status").textContent(), /6037999309248265/u);
     assert.equal(await page.locator("#seller-receiving-form [name=cardNumber]").inputValue(), "",
       "full bank identifiers must not be reloaded into the browser after saving");
