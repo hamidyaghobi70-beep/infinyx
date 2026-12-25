@@ -2957,7 +2957,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the 100-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+  it("enforces the 20-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2977,8 +2977,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA]
     );
     const activeBefore = Number(before.rows[0]?.active_count ?? 0);
-    expect(activeBefore).toBeLessThan(100);
-    const activeProductLimit = 100;
+    expect(activeBefore).toBeLessThan(20);
+    const activeProductLimit = 20;
     const availableSlots = activeProductLimit - activeBefore;
 
     const attempts = await Promise.all(
