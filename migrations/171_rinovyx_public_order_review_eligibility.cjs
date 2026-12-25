@@ -88,9 +88,11 @@ exports.up = pgm => pgm.sql(`
 
   -- PostgreSQL requires CREATE on the containing schema when transferring ownership.
   GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_review_executor;
+  GRANT infinyx_rinovyx_review_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_get_public_order_review_eligibility(bytea)
     OWNER TO infinyx_rinovyx_review_executor;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.rinovyx_get_public_order_review_eligibility(bytea) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_get_public_order_review_eligibility(bytea)
     TO infinyx_app;
