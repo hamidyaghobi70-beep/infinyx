@@ -75,3 +75,7 @@ services:
         generateValue: true
       - key: RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY
         generateValue: true
+      - key: RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY
+        generateValue: true
+      - key: RINOVYX_BASE_DOMAIN
+        sync: false
