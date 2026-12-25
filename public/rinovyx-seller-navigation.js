@@ -217,27 +217,60 @@
   receivingLink.href = "#seller-receiving-details";
   receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("چطور پولت رو می‌گیری؟ وجه"));
 
-  const groups = [
-    { title: "خانه", links: ["#overview"] },
-    { title: "فروشگاه من", links: ["#storefront-management", "#product-workflow", "#order-workflow", "#customer-workflow", "#followup-workflow"] },
-    { title: "معرفی و رشد فروشگاه", links: ["#marketing-agent", "#growth-engine"] },
-    { title: "سهم رینوویکس", links: ["#commission-workflow", "#seller-deposit-terms", "#seller-receiving-details"] },
-    { title: "حساب من", links: ["#seller-account-settings"] }
+  const roomDefinitions = [
+    { id: "room-dashboard", title: "میزکار", icon: "⌂", subtitle: "نمای کلی فروشگاه، آمار و کارهای مهم", sections: ["overview", "customers", "acquisition-performance", "orders", "followups"] },
+    { id: "room-store", title: "ویترین و محصولات", icon: "◇", subtitle: "مشخصات ویترین، لینک فروشگاه و مدیریت محصولات", sections: ["workspace-onboarding", "storefront-management", "product-workflow"] },
+    { id: "room-customers", title: "مشتری‌ها و پیگیری", icon: "♙", subtitle: "ثبت مشتریان، سرنخ‌ها و یادآوری‌های پیگیری", sections: ["customer-workflow", "followup-workflow"] },
+    { id: "room-orders", title: "سفارش‌ها", icon: "▤", subtitle: "ثبت سفارش، وضعیت، تحویل و درخواست‌های خریدار", sections: ["order-workflow", "recent-orders"] },
+    { id: "room-growth", title: "رشد و بازاریابی", icon: "✦", subtitle: "رینا، محتوای پیشنهادی و معرفی فروشگاه", sections: ["marketing-agent", "growth-engine", "seller-marketplace-entry"] },
+    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-deposit-terms", "seller-receiving-details"] },
+    { id: "room-account", title: "حساب و تنظیمات", icon: "⚙", subtitle: "اطلاعات حساب و اعضای فروشگاه", sections: ["seller-account-settings"] }
   ];
-  const existing = new Map(Array.from(nav.querySelectorAll("a[href^='#']")).map(link => [link.getAttribute("href"), link]));
-  existing.set("#seller-deposit-terms", depositTermsLink);
-  existing.set("#seller-receiving-details", receivingLink);
-  for (const link of existing.values()) link.remove();
-  for (const group of groups) {
-    const links = group.links.map(href => existing.get(href)).filter(Boolean);
-    if (!links.length) continue;
-    const section = document.createElement("div");
-    section.className = "seller-nav-group";
-    const heading = document.createElement("div");
-    heading.className = "seller-nav-group-title";
-    heading.textContent = group.title;
-    section.append(heading, ...links);
-    nav.append(section);
+
+  const recentOrdersSection = main?.querySelector('section[aria-labelledby="recent-title"]');
+  if (recentOrdersSection && !recentOrdersSection.id) recentOrdersSection.id = "recent-orders";
+
+  const roomLinks = new Map();
+  const sectionRoom = new Map();
+  const roomPanels = new Map();
+  const footer = main?.querySelector(":scope > footer.footer") || null;
+
+  for (const room of roomDefinitions) {
+    const panel = document.createElement("section");
+    panel.className = "seller-room-panel";
+    panel.id = room.id;
+    panel.hidden = true;
+    panel.setAttribute("aria-labelledby", room.id + "-title");
+    const intro = create("div", "seller-room-intro");
+    const title = create("h2", "", room.title);
+    title.id = room.id + "-title";
+    const subtitle = create("p", "", room.subtitle);
+    intro.append(title, subtitle);
+    panel.append(intro);
+
+    for (const sectionId of room.sections) {
+      const section = document.getElementById(sectionId);
+      if (!section) continue;
+      sectionRoom.set(sectionId, room.id);
+      panel.append(section);
+    }
+    if (footer) main.insertBefore(panel, footer);
+    else main.append(panel);
+    roomPanels.set(room.id, panel);
+
+    const link = create("a");
+    link.href = "#" + room.id;
+    link.className = "seller-room-link";
+    link.append(create("span", "nav-icon", room.icon), document.createTextNode(room.title));
+    roomLinks.set(room.id, link);
+  }
+
+  nav.replaceChildren();
+  for (const room of roomDefinitions) {
+    const link = roomLinks.get(room.id);
+    const group = create("div", "seller-nav-group");
+    group.append(link);
+    nav.append(group);
   }
 
   const menu = document.createElement("button");
@@ -249,7 +282,7 @@
     const glyph = document.createElement("span");
     glyph.setAttribute("aria-hidden", "true");
     glyph.textContent = open ? "×" : "☰";
-    menu.replaceChildren(glyph, document.createTextNode(open ? " بستن مسیرها" : " بخش‌های فروشگاه"));
+    menu.replaceChildren(glyph, document.createTextNode(open ? " بستن اتاق‌ها" : " اتاق‌های فروشگاه"));
   };
   setMenuLabel(false);
   brand.insertAdjacentElement("afterend", menu);
@@ -266,46 +299,37 @@
     menu.focus();
   });
 
-  const activate = link => {
-    if (!link) return;
-    nav.querySelectorAll("a").forEach(item => {
-      const active = item === link;
-      item.classList.toggle("active", active);
-      if (active) item.setAttribute("aria-current", "location");
-      else item.removeAttribute("aria-current");
-    });
+  const activateRoom = roomId => {
+    const room = roomDefinitions.find(item => item.id === roomId);
+    if (!room) return;
+    for (const [id, panel] of roomPanels) panel.hidden = id !== roomId;
+    for (const [id, link] of roomLinks) {
+      const active = id === roomId;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
     if (crumb) {
       const parts = Array.from(crumb.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
-      if (parts.length) parts[parts.length - 1].textContent = " " + link.textContent.trim();
+      if (parts.length) parts[parts.length - 1].textContent = " " + room.title;
     }
+    setMenuOpen(false);
   };
 
   nav.addEventListener("click", event => {
-    const link = event.target.closest("a[href^='#']");
+    const link = event.target.closest("a[href^='#room-']");
     if (!link) return;
-    activate(link);
-    setMenuOpen(false);
+    activateRoom(link.getAttribute("href").slice(1));
   });
 
-  const observed = [];
-  for (const link of existing.values()) {
-    const section = document.querySelector(link.getAttribute("href"));
-    if (section) observed.push({ link, section });
-  }
-  if ("IntersectionObserver" in window && observed.length) {
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries.filter(entry => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible) return;
-      const match = observed.find(item => item.section === visible.target);
-      if (match) activate(match.link);
-    }, { rootMargin: "-18% 0px -68% 0px", threshold: [0, .15, .35, .6] });
-    observed.forEach(item => observer.observe(item.section));
-  }
-
-  const initial = existing.get(window.location.hash) || existing.get("#overview");
-  activate(initial);
-  window.addEventListener("hashchange", () => activate(existing.get(window.location.hash)));
+  const roomForHash = hash => {
+    const id = (hash || "").replace(/^#/, "");
+    if (roomPanels.has(id)) return id;
+    return sectionRoom.get(id) || "room-dashboard";
+  };
+  const initialRoom = roomForHash(window.location.hash);
+  activateRoom(initialRoom);
+  window.addEventListener("hashchange", () => activateRoom(roomForHash(window.location.hash)));
 
   const workspaceSelect = document.getElementById("workspace-select");
   const profileForm = document.getElementById("seller-profile-form");
