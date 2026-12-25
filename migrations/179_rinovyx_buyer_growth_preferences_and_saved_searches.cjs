@@ -76,6 +76,9 @@ GRANT INSERT (buyer_user_id,search_query,normalized_query,category_code)
   ON public.rinovyx_buyer_saved_searches TO infinyx_rinovyx_buyer_engagement_executor;
 GRANT DELETE ON public.rinovyx_buyer_saved_searches TO infinyx_rinovyx_buyer_engagement_executor;
 
+GRANT infinyx_rinovyx_buyer_engagement_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_engagement_executor;
+SET LOCAL ROLE infinyx_rinovyx_buyer_engagement_executor;
 CREATE FUNCTION public.rinovyx_get_buyer_growth_preferences()
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -252,6 +255,9 @@ $function$;
 ALTER FUNCTION public.rinovyx_delete_buyer_saved_search(uuid) OWNER TO infinyx_rinovyx_buyer_engagement_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_delete_buyer_saved_search(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_delete_buyer_saved_search(uuid) TO infinyx_app;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_buyer_engagement_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_buyer_engagement_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
