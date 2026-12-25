@@ -37,6 +37,12 @@ exports.up = pgm => pgm.sql(`
        AND orders.cancelled_at IS NULL
        AND orders.buyer_terms_version = 'storefront-deposit-v1'
        AND orders.buyer_terms_accepted_at IS NOT NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM public.rinovyx_deposit_ledger_events rejected
+          WHERE rejected.tenant_id = orders.tenant_id
+            AND rejected.order_id = orders.order_id
+            AND rejected.event_type = 'seller_rejected'
+       )
        AND EXISTS (
          SELECT 1 FROM public.rinovyx_deposit_ledger_events event
           WHERE event.tenant_id = orders.tenant_id
