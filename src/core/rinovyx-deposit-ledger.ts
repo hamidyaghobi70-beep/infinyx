@@ -127,8 +127,10 @@ function requireValidEvent(event: RinovyxDepositLedgerEvent): void {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
   if (event.type === "deposit_verified" && (
+      !["admin", "bank", "system"].includes(event.actorType) ||
       (event.actorType === "admin" && event.bankTransactionId !== null) ||
-      (event.actorType !== "admin" && (typeof event.bankTransactionId !== "string" || !event.bankTransactionId.trim()))
+      ((event.actorType === "bank" || event.actorType === "system") &&
+        (typeof event.bankTransactionId !== "string" || !event.bankTransactionId.trim()))
   )) {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
