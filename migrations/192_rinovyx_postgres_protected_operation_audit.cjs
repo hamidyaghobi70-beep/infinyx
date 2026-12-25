@@ -47,6 +47,23 @@ exports.up = pgm => pgm.sql(`
   GRANT SELECT, INSERT
     ON TABLE public.rinovyx_protected_operation_audit_events
     TO infinyx_app;
+
+  DO $audit_sequence_acl$
+  DECLARE
+    identity_sequence text;
+  BEGIN
+    identity_sequence := pg_catalog.pg_get_serial_sequence(
+      'public.rinovyx_protected_operation_audit_events',
+      'sequence'
+    );
+    IF identity_sequence IS NOT NULL THEN
+      EXECUTE format(
+        'REVOKE ALL PRIVILEGES ON SEQUENCE %s FROM PUBLIC, infinyx_app',
+        identity_sequence::regclass
+      );
+    END IF;
+  END;
+  $audit_sequence_acl$;
 `);
 
 exports.down = () => {
