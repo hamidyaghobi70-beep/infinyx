@@ -11,7 +11,8 @@ export type RinovyxDepositLedgerEvent =
       readonly idempotencyKey: string;
       readonly orderId: string;
       readonly amountMinorUnits: string;
-      readonly bankTransactionId: string;
+      readonly actorType: "admin" | "bank" | "system";
+      readonly bankTransactionId: string | null;
       readonly occurredAt: string;
     }
   | {
@@ -125,7 +126,10 @@ function requireValidEvent(event: RinovyxDepositLedgerEvent): void {
   if ("amountMinorUnits" in event && !isAmount(event.amountMinorUnits)) {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
-  if (event.type === "deposit_verified" && !event.bankTransactionId.trim()) {
+  if (event.type === "deposit_verified" && (
+      (event.actorType === "admin" && event.bankTransactionId !== null) ||
+      (event.actorType !== "admin" && (typeof event.bankTransactionId !== "string" || !event.bankTransactionId.trim()))
+  )) {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
   if ((event.type === "refund_initiated" || event.type === "refund_completed") &&
@@ -169,10 +173,12 @@ export function reduceRinovyxDepositLedger(
         if (snapshot.verifiedDepositMinorUnits !== null) {
           throw new RinovyxDepositLedgerError("deposit_already_verified");
         }
-        if (bankTransactionIds.has(event.bankTransactionId)) {
-          throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
+        if (event.bankTransactionId !== null) {
+          if (bankTransactionIds.has(event.bankTransactionId)) {
+            throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
+          }
+          bankTransactionIds.add(event.bankTransactionId);
         }
-        bankTransactionIds.add(event.bankTransactionId);
         recognizedShare = BigInt(event.amountMinorUnits);
         snapshot = {
           ...snapshot,
