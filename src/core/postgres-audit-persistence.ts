@@ -20,6 +20,20 @@ interface AuditRow extends QueryResultRow {
   readonly payload: Readonly<Record<string, string | number | boolean | null>>;
 }
 
+interface AuditReadinessRow extends QueryResultRow {
+  readonly role_name: string;
+  readonly relrowsecurity: boolean;
+  readonly relforcerowsecurity: boolean;
+  readonly can_use_schema: boolean;
+  readonly can_create_schema: boolean;
+  readonly can_select: boolean;
+  readonly can_insert: boolean;
+  readonly can_update: boolean;
+  readonly can_delete: boolean;
+  readonly can_truncate: boolean;
+  readonly can_use_identity_sequence: boolean;
+}
+
 const TABLE = "public.rinovyx_protected_operation_audit_events";
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_PAYLOAD_FIELDS = 32;
@@ -35,7 +49,42 @@ const SECRET_KEY = /(authorization|cookie|password|passwd|secret|token|credentia
 export class PostgresAuditPersistence implements AuditPersistencePort {
   #closed = false;
 
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly pool: Pick<Pool, "query">) {}
+
+  async assertReady(): Promise<void> {
+    this.#assertOpen();
+    const result = await this.pool.query<AuditReadinessRow>(`
+      SELECT current_user AS role_name,
+        c.relrowsecurity,
+        c.relforcerowsecurity,
+        has_schema_privilege(current_user, 'public', 'USAGE') AS can_use_schema,
+        has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_schema,
+        has_table_privilege(current_user, c.oid, 'SELECT') AS can_select,
+        has_table_privilege(current_user, c.oid, 'INSERT') AS can_insert,
+        has_table_privilege(current_user, c.oid, 'UPDATE') AS can_update,
+        has_table_privilege(current_user, c.oid, 'DELETE') AS can_delete,
+        has_table_privilege(current_user, c.oid, 'TRUNCATE') AS can_truncate,
+        COALESCE(has_sequence_privilege(
+          current_user,
+          pg_catalog.pg_get_serial_sequence(c.oid::regclass::text, 'sequence'),
+          'USAGE'
+        ), false) AS can_use_identity_sequence
+      FROM pg_catalog.pg_class c
+      WHERE c.oid = pg_catalog.to_regclass($1)
+    `, [TABLE]);
+    const state = result.rows[0];
+    if (!state || state.role_name !== "rinovyx_runtime" ||
+        state.relrowsecurity !== true || state.relforcerowsecurity !== true ||
+        state.can_use_schema !== true || state.can_create_schema !== false ||
+        state.can_select !== true || state.can_insert !== true ||
+        state.can_update !== false || state.can_delete !== false ||
+        state.can_truncate !== false || state.can_use_identity_sequence !== false) {
+      throw new AuditPersistenceError(
+        "AUDIT_STORAGE_UNAVAILABLE",
+        "The PostgreSQL Audit table or runtime role does not satisfy the required append-only RLS boundary."
+      );
+    }
+  }
 
   async append(event: AuditEvent): Promise<AuditAppendReceipt> {
     this.#assertOpen();
