@@ -91,7 +91,8 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql).toContain("'rinovyx.seller_identity_verification'");
     expect(sql).toContain("public.security_audit_events");
     expect(sql).toContain("'platform.seller.identity.verify'");
-    expect(sql).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(sql).not.toContain("OWNER TO infinyx_platform_finance_executor");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
