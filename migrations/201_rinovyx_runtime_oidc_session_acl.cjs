@@ -54,6 +54,13 @@ exports.up = pgm => pgm.sql(`
                                          public.identity_session_revocation_outbox
     FROM infinyx_app;
 
+  -- Migration 015 left column-level retry telemetry writes on the outboxes.
+  -- Revoke those separately; table-level REVOKE does not clear column ACLs.
+  REVOKE UPDATE (attempts, last_error_code)
+    ON TABLE public.user_account_session_revocation_outbox,
+              public.identity_session_revocation_outbox
+    FROM infinyx_app;
+
   GRANT SELECT, INSERT, UPDATE
     ON TABLE public.web_sessions TO infinyx_app;
 
@@ -104,6 +111,8 @@ exports.up = pgm => pgm.sql(`
        OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'INSERT') IS TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'UPDATE') IS TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'DELETE') IS TRUE
+       OR has_any_column_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'UPDATE') IS TRUE
+       OR has_any_column_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'UPDATE') IS TRUE
        OR has_function_privilege('rinovyx_runtime', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') IS NOT TRUE
        OR has_function_privilege('rinovyx_runtime', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') IS NOT TRUE THEN
       RAISE EXCEPTION 'rinovyx_runtime does not have the exact required OIDC/session privileges';
