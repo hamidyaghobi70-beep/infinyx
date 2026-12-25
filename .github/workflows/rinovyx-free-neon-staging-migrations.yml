@@ -61,6 +61,10 @@ jobs:
             await pool.query(
               "CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE"
             );
+            await pool.query(
+              "CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION"
+            );
+            await pool.query("GRANT infinyx_app TO rinovyx_runtime");
             const result = await pool.query(
               "SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
             );
@@ -68,7 +72,16 @@ jobs:
             if (!role || role.rolsuper || role.rolbypassrls || role.rolcanlogin) {
               throw new Error('infinyx_app does not satisfy the required least-privilege attributes.');
             }
-            console.log('Verified least-privilege infinyx_app role.');
+            const runtime = await pool.query(
+              "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolcanlogin, rolinherit FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_runtime'"
+            );
+            const runtimeRole = runtime.rows[0];
+            if (!runtimeRole || runtimeRole.rolsuper || runtimeRole.rolcreatedb ||
+                runtimeRole.rolcreaterole || runtimeRole.rolreplication ||
+                runtimeRole.rolbypassrls || !runtimeRole.rolcanlogin || !runtimeRole.rolinherit) {
+              throw new Error('rinovyx_runtime does not satisfy the restricted runtime role contract.');
+            }
+            console.log('Verified restricted runtime login and NOLOGIN application privilege group.');
           } finally {
             await pool.end();
           }
@@ -89,8 +102,8 @@ jobs:
             .map((name) => name.slice(0, -4))
             .sort();
 
-          if (expected.length !== 127 || new Set(expected).size !== expected.length) {
-            throw new Error(`Expected 127 uniquely numbered migration sources; found ${expected.length}.`);
+          if (expected.length !== 128 || new Set(expected).size !== expected.length) {
+            throw new Error(`Expected 128 uniquely numbered migration sources; found ${expected.length}.`);
           }
 
           const readLedger = async () => {
