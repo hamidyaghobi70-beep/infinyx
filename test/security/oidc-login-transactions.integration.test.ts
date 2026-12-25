@@ -31,6 +31,9 @@ integrationDescribe("PostgreSQL OIDC login transactions under the runtime role",
   });
 
   it("creates, atomically consumes once, and purges expired OIDC state using rinovyx_runtime", async () => {
+    const identity = await appPool.query<{ role_name: string }>("SELECT current_user AS role_name");
+    expect(identity.rows[0]?.role_name).toBe("rinovyx_runtime");
+
     const state = randomBytes(32).toString("base64url");
     const binding = randomBytes(32).toString("base64url");
     const verifier = randomBytes(32).toString("base64url");
