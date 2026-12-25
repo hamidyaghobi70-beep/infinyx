@@ -49,7 +49,7 @@ postgresDescribe("RINOVYX platform SECURITY DEFINER ACL boundary", () => {
              FROM pg_catalog.pg_default_acl defaults
              JOIN pg_catalog.pg_namespace ns ON ns.oid = defaults.defaclnamespace
              CROSS JOIN LATERAL aclexplode(defaults.defaclacl) privilege
-            WHERE defaults.defaclrole = 'rinovyx_app'::regrole
+            WHERE defaults.defaclrole = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname='rinovyx_app')
               AND defaults.defaclobjtype = 'f'
               AND ns.nspname = 'public'
               AND privilege.grantee = 0
