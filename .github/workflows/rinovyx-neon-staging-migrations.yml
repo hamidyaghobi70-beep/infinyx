@@ -2,6 +2,11 @@ name: RINOVYX Neon Staging Migrations
 
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type RUN-RINOVYX-NEON-STAGING-MIGRATIONS to authorize the guarded staging migration workflow."
+        required: true
+        type: string
   push:
     branches:
       - integration/rinovyx-v1-staged-finance-20261222
@@ -18,7 +23,13 @@ concurrency:
 jobs:
   migrate-staging:
     name: Apply and verify migrations on the dedicated Neon staging branch
-    if: github.ref == 'refs/heads/integration/rinovyx-v1-staged-finance-20261222' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message || '', '[run-neon-staging-migrations]'))
+    if: >-
+      github.ref == 'refs/heads/integration/rinovyx-v1-staged-finance-20261222'
+      && vars.RINOVYX_ENABLE_NEON_STAGING_MIGRATIONS == 'true'
+      && (
+        (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RUN-RINOVYX-NEON-STAGING-MIGRATIONS')
+        || (github.event_name == 'push' && contains(github.event.head_commit.message || '', '[run-neon-staging-migrations]'))
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -66,7 +77,7 @@ jobs:
           if (database !== 'rinovyx_test' || username !== 'rinovyx_app' || sslmode !== 'require') {
             throw new Error('Refusing to connect: expected rinovyx_test, rinovyx_app, and sslmode=require.');
           }
-          console.log('Verified Neon TLS endpoint, staging database, and dedicated migration role.');
+          console.log('Verified Neon TLS endpoint, staging database, and privileged migration-only identity; this credential is not for application runtime.');
           NODE
 
       - name: Verify the migration role can create objects in the staging schema
@@ -91,7 +102,7 @@ jobs:
                 row?.can_create_public !== true) {
               throw new Error('The dedicated staging migration role lacks the expected database/schema permissions.');
             }
-            console.log('Verified the dedicated migration role and public-schema CREATE permission.');
+            console.log('Verified the privileged migration-only identity and public-schema CREATE permission.');
           } finally {
             await pool.end();
           }
