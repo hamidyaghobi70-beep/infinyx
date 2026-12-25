@@ -180,7 +180,6 @@ CREATE TRIGGER rinovyx_fee_cash_declaration_identity_immutable
   BEFORE UPDATE ON public.rinovyx_buyer_fee_cash_declarations
   FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_fee_cash_declaration_identity();
 
-SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 GRANT infinyx_rinovyx_fee_checkout_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_fee_checkout_executor;
 SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
