@@ -158,3 +158,14 @@ The F-01 statements above record the earlier audit snapshot and are superseded i
 - This follow-up changed no database object, role, grant, data, secret or deployment.
 
 All other findings and release gates remain in force. In particular, do not use `rinovyx_app` as the application runtime login, and do not treat successful `SELECT version()` as proof that the full API authorization boundary is ready.
+
+### Effective table grants observed through `rinovyx_runtime`
+
+A further read-only catalog query on the same staging branch found:
+
+- Public schema: USAGE = true; CREATE = false.
+- 49 public tables with effective SELECT, 26 with INSERT, 6 with UPDATE and 0 with DELETE.
+- The six UPDATE-capable tables are `rinovyx_order_stock_reservations`, `rinovyx_private_product_images`, `rinovyx_rina_conversations`, `rinovyx_rina_leads`, `rinovyx_rina_prospect_preferences` and `rinovyx_seller_receiving_details`. These remain subject to the existing RLS/tenant policy and route-level review; this aggregate is not a security certification.
+- `security_audit_events` is INSERT-only for this role in the observed effective privilege set.
+
+This confirms the runtime identity is not a blanket read/write/delete login, but its six UPDATE grants and complete function-execution set still require a focused least-privilege review before release.
