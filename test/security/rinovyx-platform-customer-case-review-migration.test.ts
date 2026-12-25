@@ -40,14 +40,14 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
     expect(sql).toContain("GRANT infinyx_platform_case_reader TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
     expect(sql).toContain("SET LOCAL ROLE infinyx_platform_case_reader");
     expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER");
-    const setRoleAt = sql.indexOf("\\n    SET LOCAL ROLE infinyx_platform_case_reader;");
-    const listFunctionAt = sql.indexOf("\\n    CREATE FUNCTION public.platform_list_customer_cases(");
-    const getFunctionAt = sql.indexOf("\\n    CREATE FUNCTION public.platform_get_customer_case(");
+    const setRoleAt = sql.indexOf("\n    SET LOCAL ROLE infinyx_platform_case_reader;");
+    const listFunctionAt = sql.indexOf("\n    CREATE FUNCTION public.platform_list_customer_cases(");
+    const getFunctionAt = sql.indexOf("\n    CREATE FUNCTION public.platform_get_customer_case(");
     const listOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) OWNER TO infinyx_platform_case_reader");
     const getOwnerAt = sql.indexOf("ALTER FUNCTION public.platform_get_customer_case(uuid, uuid, uuid) OWNER TO infinyx_platform_case_reader");
     const revokeListAt = sql.indexOf("REVOKE ALL ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) FROM PUBLIC");
     const grantListAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.platform_list_customer_cases(uuid, integer, uuid) TO infinyx_app");
-    const resetRoleAt = sql.lastIndexOf("\\n    RESET ROLE;");
+    const resetRoleAt = sql.lastIndexOf("\n    RESET ROLE;");
     const revokeSetAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_case_reader FROM CURRENT_USER");
     expect(revokeListAt).toBeGreaterThan(getOwnerAt);
     expect(grantListAt).toBeGreaterThan(revokeListAt);
