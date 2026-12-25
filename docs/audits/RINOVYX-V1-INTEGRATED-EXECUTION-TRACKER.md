@@ -479,7 +479,7 @@ This audit is a dependency map, not an integration or merge operation. No branch
 ### Environment and release boundaries
 
 - The PostgreSQL 17 migration rehearsal used disposable CI containers. It did not apply migrations to Neon staging or Production.
-- Neon staging migration ledger remains untouched by this rehearsal. Before a staging migration is authorized, the existing `rinovyx_app` role's elevated attributes and the missing/isolated migration-runner role must be reconciled with the workflow's least-privilege contract. Do not use the current elevated app role as the runtime application identity.
+- Neon staging migration ledger remains untouched by this rehearsal. The guarded Neon workflow uses the existing elevated `rinovyx_app` LOGIN only as a migration credential; it is not the runtime identity. A pre-migration step now provisions/verifies `infinyx_app` as a NOLOGIN privilege-group role. A separate low-privilege runtime LOGIN (proposed `rinovyx_runtime`) is still required before deploying the application. The disposable CI runner `rinovyx_migrator` is not present on Neon and is not the identity used by the current Neon workflow. Do not use `rinovyx_app` as the runtime application identity.
 - A previously exposed Neon database credential must be treated as compromised and rotated if that has not already been completed. Do not place the raw credential in chat, logs or source control.
 - No production migration, merge, deployment, live payment, bank connection or real-money transaction was performed.
 - Automated green checks are not a substitute for the required independent DeepSeek security review, legal/tax sign-off, production secret/key rotation and operational readiness checks.
