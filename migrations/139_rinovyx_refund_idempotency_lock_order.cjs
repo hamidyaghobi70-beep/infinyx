@@ -14,6 +14,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
+  SET LOCAL ROLE infinyx_platform_refund_order_executor;
+
   CREATE OR REPLACE FUNCTION public.platform_complete_manual_refund(
     p_actor_user_id uuid,p_evidence_review_id uuid,p_tenant_id text,p_order_id uuid,
     p_refund_reference text,p_object_key text,p_content_type text,p_size_bytes integer,
@@ -137,10 +141,12 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text)
-    OWNER TO infinyx_platform_refund_order_executor;
   REVOKE ALL ON FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund(uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text) TO infinyx_app;
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
+  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
