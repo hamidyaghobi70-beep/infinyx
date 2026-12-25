@@ -596,7 +596,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(guard.rows[0]?.owner_can_login).toBe(false);
     expect(guard.rows[0]?.owner_bypass_rls).toBe(true);
     expect(guard.rows[0]?.owner_super).toBe(false);
-    expect(guard.rows[0]?.owner_can_create_schema).toBe(false);\n    expect(guard.rows[0]?.owner_can_create_trigger).toBe(false);
+    expect(guard.rows[0]?.owner_can_create_schema).toBe(false);
+    expect(guard.rows[0]?.owner_can_create_trigger).toBe(false);
     expect(guard.rows[0]?.runtime_can_execute).toBe(false);
     expect(guard.rows[0]?.app_can_execute).toBe(false);
     expect(guard.rows[0]?.public_can_execute).toBe(false);
