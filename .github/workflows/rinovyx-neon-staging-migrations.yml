@@ -201,7 +201,8 @@ jobs:
                      has_table_privilege('rinovyx_runtime','public.rinovyx_seller_receiving_details','SELECT') AS seller_receiving_select,
                      has_table_privilege('rinovyx_runtime','public.orders','SELECT') AS orders_select,
                      has_table_privilege('rinovyx_runtime','public.pgmigrations','SELECT') AS migration_ledger_select,
-                     has_function_privilege('rinovyx_runtime','public.platform_check_permission(uuid,text)','EXECUTE') AS permission_checker_execute
+                     has_function_privilege('rinovyx_runtime','public.platform_check_permission(uuid,text)','EXECUTE') AS permission_checker_execute,
+                     has_function_privilege('public','public.platform_check_permission(uuid,text)','EXECUTE') AS permission_checker_public_execute
                 FROM pg_catalog.pg_roles r
                WHERE r.rolname='rinovyx_runtime'
             `);
@@ -212,7 +213,8 @@ jobs:
                 runtime.direct_schema_grant || runtime.migration_default_acl_entries !== 0 ||
                 runtime.migration_default_public_execute || !runtime.schema_usage ||
                 !runtime.seller_receiving_select || runtime.orders_select ||
-                runtime.migration_ledger_select || !runtime.permission_checker_execute) {
+                runtime.migration_ledger_select || !runtime.permission_checker_execute ||
+                runtime.permission_checker_public_execute) {
               throw new Error(`Runtime login ACL boundary failed: ${JSON.stringify(runtime)}`);
             }
             console.log('Verified rinovyx_runtime inherits only reviewed infinyx_app grants; no broad direct table, sequence, schema, or default ACLs remain.');
