@@ -575,6 +575,19 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Provision restricted runtime roles
+        run: |
+          node --input-type=module <<'NODE'
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          try {
+            await pool.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await pool.query("GRANT infinyx_app TO rinovyx_runtime");
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Apply PostgreSQL security migrations
         run: npm run db:migrate:up
       - name: Run disposable Keycloak, BFF, and PostgreSQL session integration
