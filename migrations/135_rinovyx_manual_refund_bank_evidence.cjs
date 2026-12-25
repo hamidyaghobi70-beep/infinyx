@@ -61,9 +61,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  COMMENT ON FUNCTION public.platform_complete_manual_refund(
-    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
-  ) IS 'Records human-reviewed bank evidence and the matching full-deposit refund_completed ledger event atomically. Does not initiate a bank transfer.';
 
   RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
@@ -376,6 +373,9 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund(
     uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
   ) TO infinyx_app;
+  COMMENT ON FUNCTION public.platform_complete_manual_refund(
+    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
+  ) IS 'Records human-reviewed bank evidence and the matching full-deposit refund_completed ledger event atomically. Does not initiate a bank transfer.';
 
   RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
