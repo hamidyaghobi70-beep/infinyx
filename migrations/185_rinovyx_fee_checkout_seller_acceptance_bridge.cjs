@@ -246,8 +246,6 @@ $function$;
 
 ALTER FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   OWNER TO infinyx_rinovyx_fee_checkout_executor;
-REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
-REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
   FROM PUBLIC,infinyx_rinovyx_wallet_executor;
 GRANT EXECUTE ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid)
@@ -347,6 +345,8 @@ $validator$;
 
 COMMENT ON FUNCTION public.rinovyx_record_seller_fee_checkout_acceptance(uuid) IS
   'Records only the seller operational acceptance after an immutable completed buyer fee checkout. It creates no deposit_verified or platform_share_recognized event and performs no seller settlement.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_fee_checkout_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_fee_checkout_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
