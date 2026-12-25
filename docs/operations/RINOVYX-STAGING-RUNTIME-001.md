@@ -64,6 +64,18 @@ Migration 038 establishes the external-identity session-revocation boundary:
 
 No migration is run by this code change. The database migration remains a separately authorized staging operation.
 
+## 4A. PostgreSQL identity separation
+
+The PostgreSQL identities have separate purposes and must not be interchanged:
+
+- `rinovyx_app` is the current Neon LOGIN migration credential used only by the manually guarded Neon migration workflow through `RINOVYX_STAGING_DATABASE_URL`. It has Neon-admin-level privileges (including membership in `neon_superuser`) and is not safe as the application runtime identity.
+- `infinyx_app` is the NOLOGIN, non-privileged application privilege-group role. The guarded Neon migration workflow now provisions it only if absent and verifies its attributes before applying migrations. The disposable PostgreSQL 17 rehearsal uses the same group-role profile.
+- The application runtime must connect through a separate LOGIN role (proposed name `rinovyx_runtime`) that is a member of `infinyx_app` and has no SUPERUSER, CREATEROLE, CREATEDB or BYPASSRLS attributes. This runtime login and its separate secret are not yet provisioned.
+- `rinovyx_migrator` is the isolated login role used by disposable CI rehearsal. It is not currently present on Neon staging and is not the identity used by the current guarded Neon workflow.
+- Never use `RINOVYX_STAGING_DATABASE_URL` or the privileged `rinovyx_app` credential as the Render service's runtime `DATABASE_URL`.
+
+The latest read-only audit found no applied migrations on the current Neon V1 staging branch and found only the privileged `rinovyx_app` role among the expected identities. The Neon migration workflow remains manually gated and has not been run. Provisioning a separate runtime login and storing its credential is a separate staging operation and must be completed before runtime acceptance.
+
 ## 5. Acceptance tests
 
 - STG-01: incomplete staging configuration fails before listener startup.
