@@ -218,8 +218,8 @@
   receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("چطور پولت رو می‌گیری؟ وجه"));
 
   const roomDefinitions = [
-    { id: "room-dashboard", title: "میزکار", icon: "⌂", subtitle: "نمای کلی فروشگاه، آمار و کارهای مهم", sections: ["overview", "customers", "acquisition-performance", "orders", "followups"] },
-    { id: "room-store", title: "ویترین و محصولات", icon: "◇", subtitle: "مشخصات ویترین، لینک فروشگاه و مدیریت محصولات", sections: ["workspace-onboarding", "storefront-management", "product-workflow"] },
+    { id: "room-dashboard", title: "میزکار", icon: "⌂", subtitle: "نمای کلی فروشگاه، آمار و کارهای مهم", sections: ["overview", "workspace-onboarding", "customers", "acquisition-performance", "orders", "followups"] },
+    { id: "room-store", title: "ویترین و محصولات", icon: "◇", subtitle: "مشخصات ویترین، لینک فروشگاه و مدیریت محصولات", sections: ["storefront-management", "product-workflow"] },
     { id: "room-customers", title: "مشتری‌ها و پیگیری", icon: "♙", subtitle: "ثبت مشتریان، سرنخ‌ها و یادآوری‌های پیگیری", sections: ["customer-workflow", "followup-workflow"] },
     { id: "room-orders", title: "سفارش‌ها", icon: "▤", subtitle: "ثبت سفارش، وضعیت، تحویل و درخواست‌های خریدار", sections: ["order-workflow", "recent-orders"] },
     { id: "room-growth", title: "رشد و بازاریابی", icon: "✦", subtitle: "رینا، محتوای پیشنهادی و معرفی فروشگاه", sections: ["marketing-agent", "growth-engine", "seller-marketplace-entry"] },
