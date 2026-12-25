@@ -275,6 +275,7 @@ BEGIN
 END;
 $seller_confirmation_guard$;
 
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
 CREATE FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
@@ -315,10 +316,15 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation()
   FROM PUBLIC,infinyx_app;
+GRANT EXECUTE ON FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation() TO SESSION_USER;
+RESET ROLE;
 CREATE TRIGGER rinovyx_require_fee_checkout_seller_acceptance_before_confirmation
   BEFORE UPDATE OF status ON public.orders
   FOR EACH ROW
   EXECUTE FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation();
+SET LOCAL ROLE infinyx_rinovyx_fee_checkout_executor;
+REVOKE EXECUTE ON FUNCTION public.require_fee_checkout_seller_acceptance_before_confirmation() FROM SESSION_USER;
+RESET ROLE;
 
 DO $validator$
 DECLARE
