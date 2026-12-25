@@ -87,15 +87,6 @@ jobs:
             await pool.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
             await pool.query("GRANT infinyx_app TO rinovyx_runtime");
 
-            const migratorUrl = new URL(process.env.DATABASE_URL);
-            migratorUrl.username = 'rinovyx_migrator';
-            migratorUrl.password = password;
-            const migratorPool = new Pool({ connectionString: migratorUrl.toString(), max: 1 });
-            try {
-            } finally {
-              await migratorPool.end();
-            }
-
             const migrationResult = await pool.query(
               "SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_migrator'"
             );
