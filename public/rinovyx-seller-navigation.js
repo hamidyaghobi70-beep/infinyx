@@ -223,7 +223,7 @@
   const originalReceivingSection = document.querySelector(
     '#storefront-management section[aria-labelledby="seller-receiving-title"]'
   );
-  if (originalReceivingSection) originalReceivingSection.id = "seller-receiving-method";
+  if (originalReceivingSection) originalReceivingSection.id = "seller-receiving-panel";
   depositTermsSection.hidden = true;
   receivingSection.hidden = Boolean(originalReceivingSection);
 
@@ -233,7 +233,7 @@
     { id: "room-customers", title: "مشتری‌ها و پیگیری", icon: "♙", subtitle: "ثبت مشتریان، سرنخ‌ها و یادآوری‌های پیگیری", sections: ["customer-workflow", "followup-workflow"] },
     { id: "room-orders", title: "سفارش‌ها", icon: "▤", subtitle: "ثبت سفارش، وضعیت، تحویل و درخواست‌های خریدار", sections: ["order-workflow", "recent-orders"] },
     { id: "room-growth", title: "رشد و بازاریابی", icon: "✦", subtitle: "رینا، محتوای پیشنهادی و معرفی فروشگاه", sections: ["marketing-agent", "growth-engine", "seller-marketplace-entry"] },
-    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-receiving-method", "seller-receiving-details"] },
+    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-receiving-panel"] },
     { id: "room-account", title: "حساب و تنظیمات", icon: "⚙", subtitle: "اطلاعات حساب و اعضای فروشگاه", sections: ["seller-account-settings"] }
   ];
 
