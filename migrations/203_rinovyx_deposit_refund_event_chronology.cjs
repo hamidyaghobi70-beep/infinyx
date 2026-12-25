@@ -21,6 +21,20 @@ exports.up = pgm => pgm.sql(`
         USING ERRCODE = '42501';
     END IF;
 
+    -- Acquire the order lock before the existing ledger-validation trigger runs.
+    -- The aaa_ trigger name makes PostgreSQL execute this BEFORE INSERT trigger
+    -- ahead of rinovyx_deposit_ledger_event_validate, serializing concurrent
+    -- refund initiations so each validator sees the previous committed event.
+    PERFORM 1
+      FROM public.orders
+     WHERE tenant_id = NEW.tenant_id
+       AND order_id = NEW.order_id
+     FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Refund chronology guard requires an existing order'
+        USING ERRCODE = '23503';
+    END IF;
+
     IF NEW.event_type = 'refund_initiated' THEN
       SELECT occurred_at
         INTO reference_at
@@ -56,7 +70,7 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology() FROM PUBLIC;
 
-  CREATE TRIGGER zzz_rinovyx_deposit_refund_event_chronology
+  CREATE TRIGGER aaa_rinovyx_deposit_refund_event_chronology
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
     FOR EACH ROW
     WHEN (NEW.event_type IN ('refund_initiated', 'refund_completed'))
