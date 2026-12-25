@@ -283,8 +283,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(quotaResponse.body.error).toBe("store_image_quota_exceeded");
 
       await adminPool.query(
-        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id=$2::uuid",
-        [tenantA,quotaProductId]
+        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,[productId,quotaProductId,occupiedProductId]]
       );
       await adminPool.query(
         "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
