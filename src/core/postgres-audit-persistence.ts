@@ -168,9 +168,12 @@ export class PostgresAuditPersistence implements AuditPersistencePort {
         { cause: originalError }
       );
     }
+    // A successful read-back that currently finds no row does not prove that
+    // a disconnected write transaction cannot still commit. Never replay the
+    // protected Handler on this ambiguous outcome.
     throw new AuditPersistenceError(
-      "AUDIT_STORAGE_UNAVAILABLE",
-      "PostgreSQL could not append the Audit event.",
+      "AUDIT_COMMIT_UNKNOWN",
+      "The PostgreSQL write outcome is unknown; reconcile using the same event ID before retrying.",
       event.eventId,
       { cause: originalError }
     );
