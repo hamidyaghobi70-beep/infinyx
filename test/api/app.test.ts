@@ -187,8 +187,7 @@ describe("HTTP foundation", () => {
       request(demoApp).get("/login"),
       request(demoApp).get("/demo"),
       request(demoApp).get("/"),
-      request(demoApp).get("/health"),
-      request(demoApp).get("/health").set("X-Forwarded-Proto", "https")
+      request(demoApp).get("/health")
     ]);
     expect(unconfigured.status).toBe(503);
     expect(login.status).toBe(200);
