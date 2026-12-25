@@ -219,8 +219,6 @@ $function$;
 GRANT infinyx_platform_wallet_credit_approval_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 ALTER FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text)
   OWNER TO infinyx_platform_wallet_credit_approval_executor;
-REVOKE CREATE ON SCHEMA public FROM infinyx_platform_wallet_credit_approval_executor;
-REVOKE SET OPTION FOR infinyx_platform_wallet_credit_approval_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) TO infinyx_app;
 
@@ -382,8 +380,6 @@ BEGIN
 END;
 $function$;
 ALTER FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() OWNER TO infinyx_rinovyx_wallet_executor;
-REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
-REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() FROM PUBLIC;
 CREATE TRIGGER a_rinovyx_wallet_credit_cash_refund_guard
   BEFORE INSERT ON public.rinovyx_deposit_ledger_events
@@ -400,6 +396,10 @@ COMMENT ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) IS
   'Buyer-initiated, idempotent wallet-credit election; atomically posts contra-revenue/liability journal and immutable wallet ledger credit.';
 COMMENT ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() IS
   'Serializes refund event insertion with buyer wallet election and prevents cash refund after wallet credit has been elected.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_wallet_credit_approval_executor;
+  REVOKE SET OPTION FOR infinyx_platform_wallet_credit_approval_executor FROM CURRENT_USER;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
