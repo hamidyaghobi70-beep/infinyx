@@ -44,6 +44,9 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     expect(() => reduceRinovyxDepositLedger("o1", [
       { ...manuallyVerified, bankTransactionId: "buyer-supplied-reference" }
     ])).toThrow(new RinovyxDepositLedgerError("invalid_event"));
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      { ...verified, actorType: "buyer" } as unknown as RinovyxDepositLedgerEvent
+    ])).toThrow(new RinovyxDepositLedgerError("invalid_event"));
   });
 
   it("accepts the immutable platform-share accounting event immediately after deposit verification", () => {
