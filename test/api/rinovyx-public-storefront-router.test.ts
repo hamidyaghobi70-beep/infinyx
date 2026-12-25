@@ -1532,6 +1532,31 @@ describe("RINOVYX public storefront host routing", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it("rejects public product image metadata above the 10 MiB per-file ceiling before storage access", async () => {
+    process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
+    const query = vi.fn().mockResolvedValue({ rows: [{
+      object_key: "product-images/oversized-private-object",
+      content_type: "image/png",
+      byte_size: 10 * 1024 * 1024 + 1,
+      sha256: Buffer.alloc(32, 7)
+    }] });
+    const storage = { createDownloadUrl: vi.fn() };
+    const fetcher = vi.fn();
+    const app = createApiApp({
+      publicRouter: createRinovyxPublicStorefrontRouter(
+        { query } as unknown as Pool,
+        { productImageStorage: storage as never, fetcher: fetcher as unknown as typeof fetch }
+      )
+    });
+    const response = await request(app)
+      .get("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image")
+      .set("Host", "atelier.rinovyx.ir");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "public_product_image_unavailable" });
+    expect(storage.createDownloadUrl).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("does not expose a product image when its storefront or product is not publicly eligible", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const query = vi.fn().mockResolvedValue({ rows: [] });
