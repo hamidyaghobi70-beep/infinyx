@@ -52,6 +52,7 @@ GRANT UPDATE (status,resolved_at)
 GRANT INSERT ON public.rinovyx_buyer_wallet_reservation_events
   TO infinyx_rinovyx_wallet_executor;
 
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 CREATE FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(
   requested_limit integer DEFAULT 100
 ) RETURNS integer
@@ -117,6 +118,7 @@ COMMENT ON COLUMN public.rinovyx_buyer_wallet_reservations.expires_at IS
   'Checkout reservation expiry only; the underlying buyer fee credit never expires.';
 COMMENT ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer) IS
   'Isolated financial-worker operation that releases expired internal wallet reservations with immutable release events; no external payment calls.';
+RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
