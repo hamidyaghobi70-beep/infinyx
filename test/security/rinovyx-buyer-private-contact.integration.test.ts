@@ -376,6 +376,8 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
                  AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
              ) AS attributed_order_wrapper_public_execute,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)', 'EXECUTE') AS attributed_order_wrapper_runtime_execute,
+             (SELECT pg_get_userbyid(p.proowner) FROM pg_proc p WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_owner,
+             (SELECT p.proacl::text FROM pg_proc p WHERE p.oid = 'public.rinovyx_submit_encrypted_direct_settlement_order_intent(text,text,text,text,text,text,text,jsonb,text,text,text,boolean,text)'::regprocedure) AS attributed_order_wrapper_acl,
              has_function_privilege('infinyx_app', 'public.rinovyx_submit_direct_settlement_order_intent(text,text,text,text,text,jsonb,text,text,text,boolean)', 'EXECUTE') AS legacy_direct_runtime_execute,
              pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)'::regprocedure) AS buyer_contact_read_definition,
              EXISTS (
@@ -416,7 +418,11 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.legacy_attributed_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\.rinovyx_attribution_proof_digest/u);
     expect(result.rows[0]!.attributed_order_wrapper_public_execute).toBe(false);
-    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(false);
+    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute,
+      JSON.stringify({
+        owner: result.rows[0]!.attributed_order_wrapper_owner,
+        acl: result.rows[0]!.attributed_order_wrapper_acl
+      })).toBe(false);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
