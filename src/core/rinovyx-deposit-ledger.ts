@@ -159,6 +159,7 @@ export function reduceRinovyxDepositLedger(
   let refundInitiated = 0n;
   let refundCompleted = 0n;
   let recognizedShare = 0n;
+  let platformShareEvidenceRecorded = false;
 
   for (const event of events) {
     requireValidEvent(event);
@@ -246,6 +247,9 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "platform_share_recognized": {
+        if (platformShareEvidenceRecorded) {
+          throw new RinovyxDepositLedgerError("platform_share_already_recognized");
+        }
         if (snapshot.verifiedDepositMinorUnits === null || snapshot.depositVerifiedAt === null ||
             new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
           throw new RinovyxDepositLedgerError("deposit_not_verified");
@@ -257,6 +261,7 @@ export function reduceRinovyxDepositLedger(
         }
         // This event is the append-only accounting evidence for revenue that was
         // recognized at deposit_verified; it does not recognize revenue a second time.
+        platformShareEvidenceRecorded = true;
         break;
       }
     }
