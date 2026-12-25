@@ -24,6 +24,22 @@ describe("RINOVYX durable orphan refund-evidence cleanup contract",()=>{
   expect(migration).toContain("ENABLE ROW LEVEL SECURITY");
   expect(migration).toContain("FORCE ROW LEVEL SECURITY");
  });
+ it("creates cleanup SECURITY DEFINER functions under the finance owner and revokes temporary privileges",()=>{
+  expect(migration).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+  expect(migration).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor");
+  expect(migration).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+  expect(migration).toContain("RESET ROLE");
+  expect(migration).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor");
+  expect(migration).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
+  expect(migration).not.toContain("OWNER TO infinyx_platform_finance_executor");
+  const roleAt=migration.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
+  const firstFunction=migration.indexOf("CREATE FUNCTION public.platform_enqueue_refund_evidence_cleanup");
+  const finalGrant=migration.indexOf("GRANT EXECUTE ON FUNCTION public.rinovyx_finish_refund_evidence_cleanup");
+  const reset=migration.indexOf("RESET ROLE",finalGrant);
+  expect(firstFunction).toBeGreaterThan(roleAt);
+  expect(finalGrant).toBeGreaterThan(firstFunction);
+  expect(reset).toBeGreaterThan(finalGrant);
+ });
  it("reconciles an exact-key database reference before deleting after rejected completion",()=>{
   const rejected=router.indexOf('if (outcome.kind !== "completed" && outcome.kind !== "already_completed")');
   const state=router.indexOf("platform_refund_evidence_reconciliation_state",rejected);
