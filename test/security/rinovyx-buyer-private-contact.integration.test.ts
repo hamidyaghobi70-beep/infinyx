@@ -12,6 +12,17 @@ afterEach(() => {
   else process.env.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY = originalEncryptionKey;
 
 
+  it("uses accepted deposit terms and verified receipt—not the legacy contact timestamp—as the storefront contact gate", async () => {
+    const result = await adminPool.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)'::regprocedure) AS definition"
+    );
+    const normalized = result.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalized).toContain("orders.buyer_terms_version = 'storefront-deposit-v1'");
+    expect(normalized).toContain("orders.buyer_terms_accepted_at is not null");
+    expect(normalized).toContain("event.event_type = 'deposit_verified'");
+    expect(normalized).not.toContain("buyer_contact_shared_at is not null");
+  });
+
 });
 
 const testEncryptionKey = Buffer.alloc(32, 0x5a).toString("base64");
