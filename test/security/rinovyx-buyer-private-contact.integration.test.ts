@@ -416,7 +416,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.legacy_attributed_order_runtime_execute).toBe(false);
     expect(result.rows[0]!.attributed_order_wrapper_definition).toMatch(/app\.rinovyx_attribution_proof_digest/u);
     expect(result.rows[0]!.attributed_order_wrapper_public_execute).toBe(false);
-    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(true);
+    expect(result.rows[0]!.attributed_order_wrapper_runtime_execute).toBe(false);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
