@@ -148,8 +148,12 @@ BEGIN
 END;
 $function$;
 
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid)
   OWNER TO infinyx_rinovyx_wallet_executor;
+REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) TO infinyx_app;
 
