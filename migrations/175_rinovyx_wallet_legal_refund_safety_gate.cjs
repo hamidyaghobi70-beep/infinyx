@@ -29,17 +29,23 @@ $preflight$;
 
 -- No application-facing buyer election is permitted until a legal cash-refund
 -- exception and any required wallet-credit reversal are implemented.
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid)
   FROM PUBLIC, infinyx_app;
+RESET ROLE;
 
--- A voluntary non-cash credit must never make the statutory/original-payment refund path impossible. With elections disabled and preflight proving there
--- are no historical elections, this guard is no longer appropriate.
+-- The migration runner owns the ledger table and removes its trigger.
+-- The dedicated executor owns the trigger function and election entry point.
 DROP TRIGGER IF EXISTS a_rinovyx_wallet_credit_cash_refund_guard
   ON public.rinovyx_deposit_ledger_events;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 DROP FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit();
 
 COMMENT ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) IS
   'Disabled for the application role pending legally compliant cash-refund exception and compensating wallet-credit workflow. Do not grant execution until that workflow is implemented and audited.';
+RESET ROLE;
+REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
