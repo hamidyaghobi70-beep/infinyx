@@ -92,6 +92,7 @@ describe("RINOVYX buyer card-to-card deposit declaration", () => {
   });
 
   it("fails closed when the platform destination reference is not configured", async () => {
+    process.env.RINOVYX_REAL_MONEY_ENABLED = "true";
     const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
