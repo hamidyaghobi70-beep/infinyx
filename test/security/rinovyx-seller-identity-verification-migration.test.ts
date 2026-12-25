@@ -36,6 +36,15 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     expect(sql.indexOf("DO $role_registry$")).toBeLessThan(
       sql.indexOf("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE")
     );
+    const financeRoleAt = sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
+    const sellerRoleGrantAt = sql.indexOf("GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    const resetBeforeSellerGrantAt = sql.lastIndexOf("RESET ROLE", sellerRoleGrantAt);
+    const financeRevokeAt = sql.indexOf("REVOKE ALL ON FUNCTION public.platform_record_authorization_denial");
+    const financeRoleResumeAt = sql.lastIndexOf("SET LOCAL ROLE infinyx_platform_finance_executor", financeRevokeAt);
+    expect(resetBeforeSellerGrantAt).toBeGreaterThan(financeRoleAt);
+    expect(sellerRoleGrantAt).toBeGreaterThan(resetBeforeSellerGrantAt);
+    expect(financeRevokeAt).toBeGreaterThan(financeRoleResumeAt);
+    expect(financeRoleResumeAt).toBeGreaterThan(sellerRoleGrantAt);
   });
 
   it("requires a platform identity-verifier permission and an independent reviewer", () => {
