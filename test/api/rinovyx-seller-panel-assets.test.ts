@@ -290,11 +290,23 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.headers["content-type"]).toContain("application/javascript");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(response.text)).not.toThrow();
-    expect(response.text).toContain("seller-nav-group-title");
-    expect(response.text).toContain("معرفی و رشد فروشگاه");
+    expect(response.text).toContain("roomDefinitions");
+    expect(response.text).toContain("seller-room-panel");
+    expect(response.text).toContain("sectionRoom");
+    for (const room of [
+      "room-dashboard", "room-store", "room-customers", "room-orders",
+      "room-growth", "room-finance", "room-account"
+    ]) expect(response.text).toContain(room);
+    expect(response.text).toContain("میزکار");
+    expect(response.text).toContain("ویترین و محصولات");
+    expect(response.text).toContain("مشتری‌ها و پیگیری");
+    expect(response.text).toContain("سفارش‌ها");
+    expect(response.text).toContain("رشد و بازاریابی");
+    expect(response.text).toContain("مالی و سهم رینوویکس");
+    expect(response.text).toContain("حساب و تنظیمات");
     expect(response.text).toContain("aria-current");
-    expect(response.text).toContain("IntersectionObserver");
     expect(response.text).toContain("detectedTimezone");
+    expect(response.text).not.toContain("IntersectionObserver");
     expect(response.text).toContain("event.key !== \"Escape\"");
     expect(response.text).toContain("Object.hasOwn(roles, member.role)");
     expect(response.text).not.toContain("innerHTML");
