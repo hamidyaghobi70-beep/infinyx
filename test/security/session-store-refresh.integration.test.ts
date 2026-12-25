@@ -34,6 +34,9 @@ integrationDescribe("PostgreSQL durable web-session refresh reservation", () => 
   });
 
   it("persists one rotated token bundle and clears the reservation after successful refresh", async () => {
+    const identity = await appPool.query<{ role_name: string }>("SELECT current_user AS role_name");
+    expect(identity.rows[0]?.role_name).toBe("rinovyx_runtime");
+
     const userId = randomUUID();
     const issuer = `https://refresh-success-${randomUUID()}.example.test`;
     const subject = `subject-${randomUUID()}`;
