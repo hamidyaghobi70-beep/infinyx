@@ -302,7 +302,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("مشتری‌ها و پیگیری");
     expect(response.text).toContain("سفارش‌ها");
     expect(response.text).toContain("رشد و بازاریابی");
-    expect(response.text).toContain("مالی و سهم رینوویکس");
+    expect(response.text).toContain("مالی و کارمزد رینوویکس");
     expect(response.text).toContain("حساب و تنظیمات");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("detectedTimezone");
@@ -351,8 +351,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v5"');
-    expect(navigation.text).toContain("سهم رینوویکس ۷٪ مبلغ کالاست");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v6"');
+    expect(navigation.text).toContain("کارمزد رینوویکس ۷٪ مبلغ کالاست");
     expect(navigation.text).toContain("۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری");
     expect(navigation.text).toContain("اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
