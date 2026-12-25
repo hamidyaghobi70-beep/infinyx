@@ -14,6 +14,11 @@ services:
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /health
+    # Root + wildcard consume the two custom-domain slots included in Render Hobby.
+    # Render automatically adds www.rinovyx.ir as a redirect for the root domain.
+    domains:
+      - rinovyx.ir
+      - "*.rinovyx.ir"
     envVars:
       - key: NODE_ENV
         value: staging
@@ -74,4 +79,4 @@ services:
       - key: RINOVYX_SELLER_BANK_DETAILS_ENCRYPTION_KEY
         generateValue: true
       - key: RINOVYX_BASE_DOMAIN
-        sync: false
+        value: rinovyx.ir
