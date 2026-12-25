@@ -99,6 +99,8 @@ BEGIN
   RETURN actor;
 END;
 $function$;
+GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_buyer_engagement_executor;
+GRANT infinyx_rinovyx_buyer_engagement_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 ALTER FUNCTION public.rinovyx_buyer_engagement_actor() OWNER TO infinyx_rinovyx_buyer_engagement_executor;
 REVOKE ALL ON FUNCTION public.rinovyx_buyer_engagement_actor() FROM PUBLIC;
 
@@ -288,6 +290,7 @@ REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) TO infinyx_app;
 
 REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_buyer_engagement_executor;
+REVOKE SET OPTION FOR infinyx_rinovyx_buyer_engagement_executor FROM CURRENT_USER;
 COMMENT ON TABLE public.rinovyx_buyer_saved_products IS
   'Buyer-owned saved product references across all published RINOVYX marketplace sellers; never stores private seller or buyer data.';
 COMMENT ON TABLE public.rinovyx_buyer_saved_sellers IS
