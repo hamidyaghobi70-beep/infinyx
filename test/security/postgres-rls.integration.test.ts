@@ -181,8 +181,10 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const productId = randomUUID();
     const quotaProductId = randomUUID();
     const occupiedProductId = randomUUID();
+    const concurrentProductIdA = randomUUID();
+    const concurrentProductIdB = randomUUID();
     const quotaFixtureProductIds = [occupiedProductId, ...Array.from({ length: 9 }, () => randomUUID())];
-    const allImageProductIds = [productId, quotaProductId, ...quotaFixtureProductIds];
+    const allImageProductIds = [productId, quotaProductId, concurrentProductIdA, concurrentProductIdB, ...quotaFixtureProductIds];
     const sku = "IMG-" + randomUUID();
     await adminPool.query(
       "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
@@ -259,8 +261,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       // upload to another product must be denied even though every stored
       // image is within the 10 MiB per-file limit.
       await adminPool.query(
-        "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
-        [quotaProductId,tenantA,"Quota attempt product","IMG-"+randomUUID()]
+        `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
+         VALUES ($1::uuid,$2,'Quota attempt product',$3,100),
+                ($4::uuid,$2,'Concurrent quota A',$5,100),
+                ($6::uuid,$2,'Concurrent quota B',$7,100)`,
+        [quotaProductId,tenantA,"IMG-"+randomUUID(),concurrentProductIdA,"IMG-"+randomUUID(),concurrentProductIdB,"IMG-"+randomUUID()]
       );
       await adminPool.query(
         `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
@@ -277,8 +282,30 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
                 'product-images/'||gen_random_uuid()::text,'image/png',
                 CASE WHEN fixture.ordinal=10 THEN $3 ELSE 10485760 END,$4
            FROM unnest($2::uuid[]) WITH ORDINALITY AS fixture(product_id,ordinal)`,
-        [tenantA,quotaFixtureProductIds,10485760-Number(metadata.rows[0]?.byte_size),Buffer.alloc(32,7)]
+        [tenantA,quotaFixtureProductIds,9437184-Number(metadata.rows[0]?.byte_size),Buffer.alloc(32,7)]
       );
+      // Two concurrent 1 MiB writes race for the final 1 MiB. The
+      // tenant advisory transaction lock must serialize them: exactly one
+      // succeeds and the other is rejected by the database quota trigger.
+      const concurrentWrites = await Promise.allSettled([
+        adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',1048576,$5)`,
+          [randomUUID(),tenantA,concurrentProductIdA,`product-images/${randomUUID()}`,Buffer.alloc(32,9)]
+        ),
+        adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',1048576,$5)`,
+          [randomUUID(),tenantA,concurrentProductIdB,`product-images/${randomUUID()}`,Buffer.alloc(32,10)]
+        )
+      ]);
+      expect(concurrentWrites.filter(result => result.status === "fulfilled")).toHaveLength(1);
+      expect(concurrentWrites.filter(result => result.status === "rejected")).toHaveLength(1);
+      const rejectedConcurrentWrite = concurrentWrites.find(result => result.status === "rejected");
+      expect(rejectedConcurrentWrite?.status === "rejected" ? rejectedConcurrentWrite.reason : null).toMatchObject({ code: "23514" });
+
       // The database trigger must reject an over-quota direct metadata write,
       // independently of the HTTP API's friendly quota preflight.
       await expect(adminPool.query(
