@@ -555,4 +555,38 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalizedValidator).toContain("new.actor_type in ('bank', 'system')");
   });
 
+  it("installs a tenant-scoped database chronology guard for refund ledger events", async () => {
+    const trigger = await admin.query<{ tgname: string; table_name: string }>(
+      `SELECT tgname, tgrelid::regclass::text AS table_name
+         FROM pg_trigger
+        WHERE NOT tgisinternal
+          AND tgname = 'zzz_rinovyx_deposit_refund_event_chronology'`
+    );
+    expect(trigger.rows).toEqual([{
+      tgname: "zzz_rinovyx_deposit_refund_event_chronology",
+      table_name: "rinovyx_deposit_ledger_events"
+    }]);
+
+    const guard = await admin.query<{ definition: string; security_definer: boolean; config: string[] | null }>(
+      `SELECT pg_get_functiondef(p.oid) AS definition,
+              p.prosecdef AS security_definer,
+              p.proconfig AS config
+         FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.proname = 'guard_rinovyx_deposit_refund_event_chronology'`
+    );
+    expect(guard.rows).toHaveLength(1);
+    expect(guard.rows[0]?.security_definer).toBe(true);
+    expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
+    const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalized).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
+    expect(normalized).toContain("new.event_type = 'refund_initiated'");
+    expect(normalized).toContain("event_type = 'deposit_verified'");
+    expect(normalized).toContain("new.event_type = 'refund_completed'");
+    expect(normalized).toContain("event_type = 'refund_initiated'");
+    expect(normalized).toContain("refund_reference = new.refund_reference");
+    expect(normalized).toContain("new.occurred_at < reference_at");
+  });
+
 });
