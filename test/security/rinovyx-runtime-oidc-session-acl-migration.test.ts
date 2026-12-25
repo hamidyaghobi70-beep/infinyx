@@ -18,6 +18,8 @@ describe("RINOVYX runtime OIDC/session ACL migration", () => {
       "REVOKE ALL PRIVILEGES ON TABLE public.web_sessions FROM infinyx_app",
       "REVOKE ALL PRIVILEGES ON TABLE public.web_login_transactions FROM infinyx_app",
       "REVOKE UPDATE (attempts, last_error_code)",
+      "has_any_column_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'UPDATE') IS TRUE",
+      "has_any_column_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'UPDATE') IS TRUE",
       "GRANT SELECT, INSERT, UPDATE",
       "ON TABLE public.web_sessions TO infinyx_app",
       "GRANT SELECT, INSERT, UPDATE, DELETE",
