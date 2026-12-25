@@ -2,8 +2,8 @@ exports.shorthands = undefined;
 
 /**
  * Keep buyer credit election disabled until the legally required cash-refund
- * exception and compensating-credit workflow is implemented. The previous
- * guard could block a later legally required cash refund after an election.
+ * exception and compensating-credit workflow is implemented. The statutory/original-payment refund path
+ * must remain available after any voluntary wallet credit; the previous guard could block it.
  *
  * This migration is deliberately fail-closed: it only applies while no wallet
  * credits/elections have been issued. It removes the refund-blocking trigger
