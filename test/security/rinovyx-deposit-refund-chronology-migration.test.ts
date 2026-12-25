@@ -7,7 +7,7 @@ const migration = require("../../migrations/203_rinovyx_deposit_refund_event_chr
 function migrationSql(): string {
   const statements: string[] = [];
   migration.up({ sql: (statement: string) => statements.push(statement) });
-  return statements.join("\\n").replace(/\\s+/gu, " ").toLowerCase();
+  return statements.join("\n").replace(/\s+/gu, " ").toLowerCase();
 }
 
 describe("RINOVYX deposit refund chronology migration 203", () => {
