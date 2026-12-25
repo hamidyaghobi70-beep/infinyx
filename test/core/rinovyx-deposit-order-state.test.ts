@@ -49,7 +49,7 @@ describe("RINOVYX deposit order state machine", () => {
       .toThrow(RinovyxInvalidDepositOrderTransitionError);
   });
 
-  it("releases order-scoped contact immediately after verified deposit confirmation", () => {
+  it("keeps the contact-disclosure predicate aligned with verified-deposit state", () => {
     expect(canRevealRinovyxSellerContact({ orderStatus: "awaiting_deposit_verification", paymentStatus: "deposit_due" })).toBe(false);
     expect(canRevealRinovyxSellerContact({ orderStatus: "confirmed", paymentStatus: "deposit_verified" })).toBe(true);
     expect(canRevealRinovyxSellerContact({ orderStatus: "confirmed", paymentStatus: "payment_reported" })).toBe(false);
