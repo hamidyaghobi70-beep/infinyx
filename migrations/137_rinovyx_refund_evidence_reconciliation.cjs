@@ -124,6 +124,12 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
+  COMMENT ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) IS
+    'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch, unreferenced or absent without exposing object metadata.';
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
   -- Keep row-lock UPDATE rights separate from the general finance executor.
   -- This non-login role inherits finance capabilities but owns only refund entry points.
@@ -200,10 +206,4 @@ exports.up = pgm => pgm.sql(`
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
   REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
 
-  COMMENT ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) IS
-    'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch, unreferenced or absent without exposing object metadata.';
-
-  RESET ROLE;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
-  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 `);
