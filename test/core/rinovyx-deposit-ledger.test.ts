@@ -120,6 +120,19 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     ])).toThrow(RinovyxDepositLedgerError);
   });
 
+  it("rejects refund initiation before verified receipt and refund completion before initiation", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { type: "refund_initiated", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "early", occurredAt: "2026-12-20T09:59:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_before_verified_deposit"));
+
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { type: "refund_initiated", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "late", occurredAt: "2026-12-20T10:10:00.000Z" },
+      { type: "refund_completed", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", refundReference: "late", occurredAt: "2026-12-20T10:09:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_completed_before_initiated"));
+  });
+
   it("allows only a full-deposit reversal after immediate revenue recognition", () => {
     expect(() => reduceRinovyxDepositLedger("o1", [
       verified, recognized,
