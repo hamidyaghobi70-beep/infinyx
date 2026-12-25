@@ -51,10 +51,10 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
     expect(trigger).toContain("ON CONFLICT (source_event_id, recipient_user_id) DO NOTHING");
     expect(trigger).not.toContain("payment_reported");
 
-    const temporaryExecuteGrantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() TO CURRENT_USER");
+    const temporaryExecuteGrantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() TO SESSION_USER");
     const triggerCreateAt = sql.indexOf("CREATE TRIGGER rinovyx_platform_purchase_notification_after_verified_deposit");
     const writerReentryAt = sql.lastIndexOf("SET LOCAL ROLE infinyx_platform_notification_writer");
-    const temporaryExecuteRevokeAt = sql.indexOf("REVOKE EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM CURRENT_USER");
+    const temporaryExecuteRevokeAt = sql.indexOf("REVOKE EXECUTE ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM SESSION_USER");
     const writerSetRevokeAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER");
     expect(temporaryExecuteGrantAt).toBeGreaterThanOrEqual(0);
     expect(triggerCreateAt).toBeGreaterThan(temporaryExecuteGrantAt);
