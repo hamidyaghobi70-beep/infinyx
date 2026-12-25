@@ -239,9 +239,9 @@ exports.up = pgm => {
     END;
     $function$;
 
+    REVOKE ALL ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM PUBLIC, infinyx_app;
     RESET ROLE;
     REVOKE SET OPTION FOR infinyx_platform_notification_writer FROM CURRENT_USER;
-    REVOKE ALL ON FUNCTION public.create_rinovyx_platform_purchase_notifications() FROM PUBLIC, infinyx_app;
 
     CREATE TRIGGER rinovyx_platform_purchase_notification_after_verified_deposit
       AFTER INSERT ON public.rinovyx_deposit_ledger_events
@@ -389,15 +389,15 @@ exports.up = pgm => {
     END;
     $function$;
 
+    REVOKE ALL ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app;
+    GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app;
     RESET ROLE;
     REVOKE SET OPTION FOR infinyx_platform_notification_reader FROM CURRENT_USER;
 
     REVOKE CREATE ON SCHEMA public
       FROM infinyx_platform_notification_writer, infinyx_platform_notification_reader;
-    REVOKE ALL ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION public.platform_list_purchase_notifications(uuid, integer, uuid) TO infinyx_app;
-    GRANT EXECUTE ON FUNCTION public.platform_mark_purchase_notification_read(uuid, uuid, uuid) TO infinyx_app;
   `);
 };
 
