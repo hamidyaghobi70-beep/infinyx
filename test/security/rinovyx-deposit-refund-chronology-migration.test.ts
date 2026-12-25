@@ -13,6 +13,9 @@ function migrationSql(): string {
 describe("RINOVYX deposit refund chronology migration 203", () => {
   it("requires refund initiation to follow verified deposit receipt", () => {
     const sql = migrationSql();
+    expect(sql).toContain("create trigger aaa_rinovyx_deposit_refund_event_chronology");
+    expect(sql).toContain("from public.orders");
+    expect(sql).toContain("for update");
     expect(sql).toContain("new.event_type = 'refund_initiated'");
     expect(sql).toContain("event_type = 'deposit_verified'");
     expect(sql).toContain("new.occurred_at < reference_at");
