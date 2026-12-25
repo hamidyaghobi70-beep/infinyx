@@ -35,6 +35,7 @@ describe("RINOVYX manual refund bank evidence migration 135", () => {
     const beneficiaryAt = sql.indexOf("CREATE FUNCTION public.platform_record_manual_refund_beneficiary");
     const completeAt = sql.indexOf("CREATE FUNCTION public.platform_complete_manual_refund");
     const executeGrantAt = sql.indexOf("GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund");
+    const functionCommentAt = sql.indexOf("COMMENT ON FUNCTION public.platform_complete_manual_refund");
     const resetAt = sql.indexOf("RESET ROLE", completeAt);
     const schemaRevokeAt = sql.indexOf("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor", resetAt);
     const membershipRevokeAt = sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER", schemaRevokeAt);
@@ -43,7 +44,8 @@ describe("RINOVYX manual refund bank evidence migration 135", () => {
     expect(beneficiaryAt).toBeGreaterThan(roleAt);
     expect(completeAt).toBeGreaterThan(beneficiaryAt);
     expect(executeGrantAt).toBeGreaterThan(completeAt);
-    expect(resetAt).toBeGreaterThan(executeGrantAt);
+    expect(functionCommentAt).toBeGreaterThan(executeGrantAt);
+    expect(resetAt).toBeGreaterThan(functionCommentAt);
     expect(schemaRevokeAt).toBeGreaterThan(resetAt);
     expect(membershipRevokeAt).toBeGreaterThan(schemaRevokeAt);
     expect(sql).not.toContain("ALTER FUNCTION public.platform_record_manual_refund_beneficiary");
