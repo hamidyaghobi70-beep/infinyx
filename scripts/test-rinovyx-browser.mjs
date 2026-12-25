@@ -591,6 +591,13 @@ try {
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    const sellerRooms = ["room-dashboard", "room-store", "room-customers", "room-orders", "room-growth", "room-finance", "room-account"];
+    assert.equal(await page.locator(".seller-room-link").count(), sellerRooms.length, "seller navigation must expose exactly seven dedicated rooms");
+    for (const roomId of sellerRooms) {
+      await openSellerRoom(page, roomId);
+      assert.equal(await page.locator(".seller-room-panel:visible").count(), 1, "only " + roomId + " may be visible at a time");
+      assert.equal(await page.locator("#" + roomId).isVisible(), true);
+    }
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -733,7 +740,7 @@ try {
     await page.locator("#seller-receiving-form [name=accountHolderName]").fill("فروشنده آزمایشی");
     await page.locator("#seller-receiving-form [name=cardNumber]").fill("6037999309248265");
     await page.locator("#seller-receiving-save").click();
-    await page.getByText("اطلاعات کارتت امن ذخیره شد").waitFor();
+    await page.getByText("چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد.", { exact: true }).waitFor();
     assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
       method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
     });
