@@ -145,3 +145,16 @@ The current public storefront router calls `rinovyx_submit_storefront_order_inte
 ## Scope limits
 
 This audit did not create or alter roles, grants, RLS policies, functions, data, secrets, storage objects, Render services, deployments or production resources. It did not prove production readiness, provider-backed object-storage behavior, real SMS delivery, legal readiness or real-money operations. PR #365 remains open and Draft; no merge or deployment is authorized by this report.
+
+## Runtime identity follow-up — 2026-12-25 07:19 UTC
+
+The F-01 statements above record the earlier audit snapshot and are superseded in part by a subsequent, read-only verification against the dedicated staging branch `rinovyx-v1-staging-20261225`:
+
+- A connection using `rinovyx_runtime` to `rinovyx_test` succeeded and returned PostgreSQL 17.12.
+- The connected identity was confirmed as LOGIN, INHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS.
+- `pg_has_role(current_user, 'infinyx_app', 'USAGE')` returned true.
+- A follow-up catalog query against `pg_catalog.pg_roles` succeeded. An attempted query of `public.pgmigrations` was denied, which is consistent with the runtime role not receiving access to the migration ledger; no privilege was broadened to make that query succeed.
+- The prior statement that `rinovyx_runtime` did not exist is therefore stale. F-01 is **partially remediated at the identity/connectivity layer**, not closed: the credential has not been installed in an application host, the exact effective table/function grant set still requires a complete audit, and the authenticated application has not passed an end-to-end startup and API test using this identity.
+- This follow-up changed no database object, role, grant, data, secret or deployment.
+
+All other findings and release gates remain in force. In particular, do not use `rinovyx_app` as the application runtime login, and do not treat successful `SELECT version()` as proof that the full API authorization boundary is ready.
