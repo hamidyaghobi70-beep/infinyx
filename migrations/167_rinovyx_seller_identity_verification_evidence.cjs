@@ -227,11 +227,35 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  INSERT INTO public.platform_roles(role_key,description)
-  VALUES ('platform_identity_verifier','May record independently reviewed seller identity evidence');
-
-  INSERT INTO public.platform_role_permissions(role_key,permission_key)
-  VALUES ('platform_identity_verifier','platform.seller.identity.verify');
+  DO $role_registry$
+  DECLARE registry_owner name; permissions_owner name;
+  BEGIN
+    SELECT pg_catalog.pg_get_userbyid(class.relowner)
+      INTO registry_owner
+      FROM pg_catalog.pg_class class
+     WHERE class.oid='public.platform_roles'::regclass;
+    SELECT pg_catalog.pg_get_userbyid(class.relowner)
+      INTO permissions_owner
+      FROM pg_catalog.pg_class class
+     WHERE class.oid='public.platform_role_permissions'::regclass;
+    IF registry_owner IS NULL OR permissions_owner IS NULL
+       OR registry_owner IS DISTINCT FROM permissions_owner THEN
+      RAISE EXCEPTION 'Platform role registry tables must share a known migration owner';
+    END IF;
+    IF registry_owner IS DISTINCT FROM current_user THEN
+      EXECUTE format('GRANT %I TO CURRENT_USER WITH SET TRUE, INHERIT FALSE', registry_owner);
+      EXECUTE format('SET LOCAL ROLE %I', registry_owner);
+    END IF;
+    INSERT INTO public.platform_roles(role_key,description)
+    VALUES ('platform_identity_verifier','May record independently reviewed seller identity evidence');
+    INSERT INTO public.platform_role_permissions(role_key,permission_key)
+    VALUES ('platform_identity_verifier','platform.seller.identity.verify');
+    IF registry_owner IS DISTINCT FROM session_user THEN
+      EXECUTE 'RESET ROLE';
+      EXECUTE format('REVOKE SET OPTION FOR %I FROM CURRENT_USER', registry_owner);
+    END IF;
+  END;
+  $role_registry$;
 
   CREATE FUNCTION public.platform_record_seller_identity_verification(
     p_actor_user_id uuid,
