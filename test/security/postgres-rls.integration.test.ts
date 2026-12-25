@@ -255,17 +255,17 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       expect(Number(metadata.rows[0]?.byte_size)).toBe(uploadedBytes!.length);
       expect(metadata.rows[0]?.sha256.equals(createHash("sha256").update(uploadedBytes!).digest())).toBe(true);
 
-      // Seed almost the full tenant allowance on a second product. A fresh
-      // upload to a third product must be denied even though each object is
-      // individually small; this proves the quota is aggregate per tenant.
+      // Seed the remaining tenant allowance across multiple products. A fresh
+      // upload to another product must be denied even though every stored
+      // image is within the 10 MiB per-file limit.
       await adminPool.query(
         "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
         [quotaProductId,tenantA,"Quota attempt product","IMG-"+randomUUID()]
       );
       await adminPool.query(
         `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
-         SELECT fixture_id,$1,'Quota fixture product','IMG-'||fixture_id::text,100
-           FROM unnest($2::uuid[]) AS fixture_id`,
+         SELECT fixture.product_id,$1,'Quota fixture product','IMG-'||fixture.product_id::text,100
+           FROM unnest($2::uuid[]) AS fixture(product_id)`,
         [tenantA,quotaFixtureProductIds]
       );
       // Fill the tenant quota using ten separate assets, each at or below 10 MiB.
@@ -301,11 +301,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       );
       await adminPool.query(
         "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       );
       await adminPool.query(
         "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       );
     } finally {
       vi.unstubAllGlobals();
@@ -323,15 +323,15 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.query(
         "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       ).catch(() => undefined);
       await adminPool.query(
         "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       ).catch(() => undefined);
       await adminPool.query(
         "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
-        [tenantA,[productId,quotaProductId,occupiedProductId]]
+        [tenantA,allImageProductIds]
       ).catch(() => undefined);
     }
   });
