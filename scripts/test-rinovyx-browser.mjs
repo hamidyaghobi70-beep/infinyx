@@ -1088,15 +1088,24 @@ try {
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
-    assert.equal(await page.locator(".seller-nav-group").count(), 5);
+    assert.equal(await page.locator(".seller-nav-group").count(), 7);
+    assert.equal(await page.locator(".seller-room-panel").count(), 7);
     await page.locator("#seller-account-settings").waitFor();
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
-    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).count());
-    assert.ok(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /حساب من/ }).count());
-    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /محصولات/ }).click();
-    await page.waitForURL("**/#product-workflow");
-    assert.equal(await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
+    assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1,
+      "exactly one seller room must be visible at a time");
+    const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
+    for (const roomName of [/میزکار/u, /ویترین و محصولات/u, /مشتری‌ها و پیگیری/u,
+      /سفارش‌ها/u, /رشد و بازاریابی/u, /مالی و سهم رینوویکس/u, /حساب و تنظیمات/u]) {
+      assert.equal(await navigation.getByRole("link", { name: roomName }).count(), 1,
+        "every focused work area must have one navigation entry");
+    }
+    await navigation.getByRole("link", { name: /ویترین و محصولات/u }).click();
+    await page.waitForURL("**/#room-store");
+    await page.locator("#room-store:not([hidden])").waitFor();
+    await page.locator("#room-dashboard[hidden]").waitFor();
+    assert.equal(await navigation.locator('a[href="#room-store"]').getAttribute("aria-current"), "page");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
     await menu.waitFor({ state: "visible" });
@@ -1108,9 +1117,11 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
       "closing the mobile seller navigation must restore focus to its toggle");
     await menu.click();
-    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /سفارش‌ها/ }).click();
+    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /سفارش‌ها/u }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
-    await page.waitForFunction(() => document.querySelector('#seller-primary-nav a[href="#order-workflow"]')?.getAttribute("aria-current") === "location");
+    await page.waitForURL("**/#room-orders");
+    await page.locator("#room-orders:not([hidden])").waitFor();
+    assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
