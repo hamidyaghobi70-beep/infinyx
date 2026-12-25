@@ -20,6 +20,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE FUNCTION public.platform_read_manual_refund_evidence(
     p_actor_user_id uuid,
     p_order_id uuid,
@@ -64,8 +68,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text)
-    OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_read_manual_refund_evidence(uuid,uuid,text) TO infinyx_app;
 
@@ -109,8 +111,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid)
-    OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) TO infinyx_app;
 
@@ -118,6 +118,10 @@ exports.up = pgm => pgm.sql(`
     'Permission-checked lookup of private refund evidence metadata; never returns bytes, public URLs or storage credentials.';
   COMMENT ON FUNCTION public.platform_record_manual_refund_evidence_viewed(uuid,uuid) IS
     'Append-only audit event for a private refund evidence view, called only after the application has fetched and verified the stored bytes.';
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
