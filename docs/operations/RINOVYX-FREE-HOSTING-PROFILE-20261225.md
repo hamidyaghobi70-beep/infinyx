@@ -50,7 +50,7 @@ The expected hostname is reserved by the service name only; it is not live until
 
 - No Render service was created, no billing/workspace plan was changed, and no deployment was triggered.
 - No Neon Function or Function Trigger was created or deployed.
-- Neon staging migrations through `197_rinovyx_private_product_image_file_limit` are already applied on the dedicated branch. The latest direct read-only ledger check returned 193 migration entries, with migration 197 as the latest named migration. Migration 198 (`rinovyx_restrict_deferred_delivery_deadline_worker`) is not applied; it revokes runtime execution of the cross-tenant two-hour deadline worker and remains separately approval-gated. Do not describe the current staging database as empty or pending its initial migration.
+- Neon staging has **195 unique migration entries**; the latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context`. A fresh read-only ledger query confirmed migrations 198 and 199 are applied. Direct ACL checks confirmed the two-hour cross-tenant deadline worker is not executable by `rinovyx_runtime`, `infinyx_app` or PUBLIC. Migration 200, which removes obsolete deadline fields from the buyer status function, is present in the current code branch but is not yet applied. Do not describe staging as empty or pending its initial migration.
 - No production resource, real-money path, seller balance, or financial ledger was changed.
 - No Cloudflare resource or configuration is part of this design.
 
