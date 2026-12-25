@@ -390,7 +390,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('id="commission-statement-list"');
     expect(page.text).not.toContain("/commission/statements");
     expect(page.text).not.toContain("/commission/receivables");
-    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("کارمزد رینوویکس ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
     expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
     expect(page.text).toContain("حقوق قانونی خریدار");
     expect(page.text).toContain("حقوق قانونی خریدار");
