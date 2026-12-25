@@ -8,6 +8,8 @@ describe("RINOVYX private product image seller UI", () => {
 
     expect(html).toContain('imageMedia.className="seller-product-media"');
     expect(html).toContain('imageInput.accept="image/png"');
+    expect(html).toContain("حجم تصویر از سهمیه کلی ۱۰۰ مگابایتی فروشگاه کسر می‌شود");
+    expect(html).not.toContain("file.size>5*1024*1024");
     expect(html).toContain('imageUpload.disabled=true');
     expect(html).toContain('فقط PNG استانداردِ ۸ بیتی و غیرمتحرک');
     expect(html).toContain('body:file');
