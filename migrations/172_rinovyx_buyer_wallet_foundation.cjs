@@ -236,19 +236,21 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_get_buyer_wallet_summary() OWNER TO infinyx_rinovyx_wallet_executor;
   ALTER FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) OWNER TO infinyx_rinovyx_wallet_executor;
-  REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_wallet_summary() FROM PUBLIC;
-  REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_wallet_summary() TO infinyx_app;
-  GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) TO infinyx_app;
-
   COMMENT ON TABLE public.rinovyx_buyer_wallets IS
     'Buyer-owned, marketplace-wide IRR fee-credit account. Not a bank account or seller balance.';
   COMMENT ON TABLE public.rinovyx_buyer_wallet_ledger_entries IS
     'Append-only buyer wallet financial movements; credits must be linked to approved RINOVYX fee remedies.';
   COMMENT ON TABLE public.rinovyx_buyer_wallet_reservations IS
     'Order-bound operational reservations; only the trusted checkout workflow may create or resolve them.';
+  SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
+  REVOKE ALL ON FUNCTION public.rinovyx_get_buyer_wallet_summary() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_get_buyer_wallet_summary() TO infinyx_app;
+  GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_wallet_entries(integer) TO infinyx_app;
+
   COMMENT ON FUNCTION public.rinovyx_get_buyer_wallet_summary() IS
     'Returns only the authenticated app.user_id wallet summary; available balance excludes active reservations.';
+  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
