@@ -43,8 +43,12 @@ GRANT SELECT (tenant_id,order_id,event_id,event_type,amount_minor_units)
   ON public.rinovyx_deposit_ledger_events
   TO infinyx_rinovyx_wallet_executor;
 
+GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
 COMMENT ON FUNCTION public.rinovyx_get_buyer_fee_checkout_quote(uuid) IS
   'Read-only authenticated buyer fee quote. The wallet executor has column-level access only and cannot read bank transfer identifiers or private payment evidence.';
+RESET ROLE;
+REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
