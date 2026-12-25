@@ -37,10 +37,6 @@ services:
         value: rinovyx-private-assets
       - key: RINOVYX_OBJECT_STORAGE_REGION
         value: eu-central-1
-      - key: RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID
-        sync: false
-      - key: RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY
-        sync: false
       - key: RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
         value: "false"
       - key: DATABASE_SSL
