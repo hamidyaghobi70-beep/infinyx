@@ -85,6 +85,17 @@ jobs:
               throw new Error('Migrator must be a dedicated non-privileged login with only the required public-schema migration access.');
             }
 
+            const migratorMemberships = await pool.query(`
+              SELECT parent.rolname, membership.admin_option
+                FROM pg_catalog.pg_auth_members AS membership
+                JOIN pg_catalog.pg_roles AS member ON member.oid = membership.member
+                JOIN pg_catalog.pg_roles AS parent ON parent.oid = membership.roleid
+               WHERE member.rolname = 'rinovyx_migrator_safe'
+            `);
+            if (migratorMemberships.rowCount > 0) {
+              throw new Error('Migrator must not inherit any additional role memberships.');
+            }
+
             const groupRole = await pool.query(
               "SELECT rolsuper, rolbypassrls, rolcanlogin, rolcreaterole, rolcreatedb FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_app'"
             );
