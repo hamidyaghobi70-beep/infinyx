@@ -55,3 +55,11 @@ The expected hostname is reserved by the service name only; it is not live until
 6. Replace the disabled delivery-deadline worker with a separately authenticated, tested Neon Function Trigger before relying on scheduled delivery-window processing. Other scheduled workers require the same explicit scheduling review.
 
 The free profile is not accepted as production-ready. It is a cost-constrained staging path that preserves the current Express application and moves the non-ephemeral Audit record store into PostgreSQL.
+
+## Private product-image storage
+
+Neon Object Storage is already enabled on both the staging branch and the project's main branch. Both expose the existing `rinovyx-private-assets` bucket with access level `private`; no new bucket was created. The staging endpoint is in the same Frankfurt region as the database.
+
+Neon's current Free plan includes 5 GB of Object Storage per project. Public network transfer is 5 GB per project per month and is shared by Postgres, Object Storage and Functions. This is a useful zero-monthly-cost staging allowance, not unlimited image hosting.
+
+The Render blueprint contains only the non-secret staging endpoint, bucket name and region. `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED` is explicitly `false`, and no storage credential is configured. Product-image upload therefore remains fail-closed. Do not set the confirmation flag to true until a branch-scoped `storage:read` + `storage:write` credential is installed securely and the full provider PUT/HEAD/GET/DELETE flow plus durable orphan-cleanup worker has passed staging verification. The existing private bucket access level was verified read-only; that does not replace the remaining operational tests.
