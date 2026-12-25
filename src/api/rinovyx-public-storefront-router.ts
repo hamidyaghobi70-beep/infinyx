@@ -1774,6 +1774,10 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("Referrer-Policy", "no-referrer");
     response.setHeader("X-Content-Type-Options", "nosniff");
+    if (process.env.RINOVYX_REAL_MONEY_ENABLED !== "true") {
+      response.status(503).json({ error: "platform_deposit_collection_disabled" });
+      return;
+    }
     const body: unknown = request.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
         Object.keys(body).some(key => !["token", "idempotencyKey", "transferReference"].includes(key))) {
