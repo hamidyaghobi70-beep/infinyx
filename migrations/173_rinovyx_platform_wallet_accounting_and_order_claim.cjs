@@ -123,8 +123,6 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_rinovyx_order_claim_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea)
     OWNER TO infinyx_rinovyx_order_claim_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_order_claim_executor;
-  REVOKE SET OPTION FOR infinyx_rinovyx_order_claim_executor FROM CURRENT_USER;
   REVOKE ALL ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) TO infinyx_app;
 
@@ -350,8 +348,6 @@ exports.up = pgm => pgm.sql(`
   $function$;
   ALTER FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text)
     OWNER TO infinyx_rinovyx_wallet_executor;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
-  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 
   REVOKE ALL ON public.rinovyx_platform_wallet_accounts,
     public.rinovyx_platform_wallet_journal_batches,
@@ -374,6 +370,10 @@ exports.up = pgm => pgm.sql(`
     'Platform-global double-entry subledger for buyer fee-credit liabilities; separate from seller tenant accounting.';
   COMMENT ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) IS
     'Internal-only posting primitive. Grants and redemptions remain disabled until a governed remedy election and checkout workflow call it atomically with the buyer wallet ledger.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_order_claim_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_order_claim_executor FROM CURRENT_USER;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
