@@ -22,6 +22,12 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  -- Migration 135 intentionally removed temporary SET ROLE access.
+  -- Re-enable it only for creating and granting these restricted read functions.
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE FUNCTION public.platform_list_manual_refunds(
     p_actor_user_id uuid,
     p_limit integer
@@ -139,11 +145,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_list_manual_refunds(uuid,integer)
-    OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.platform_get_manual_refund(uuid,uuid,text)
-    OWNER TO infinyx_platform_finance_executor;
-
   REVOKE ALL ON FUNCTION public.platform_list_manual_refunds(uuid,integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_get_manual_refund(uuid,uuid,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_list_manual_refunds(uuid,integer) TO infinyx_app;
@@ -153,6 +154,10 @@ exports.up = pgm => pgm.sql(`
     'Permission-checked read of pending full-deposit refunds; exposes no private object keys or raw bank account data.';
   COMMENT ON FUNCTION public.platform_get_manual_refund(uuid,uuid,text) IS
     'Permission-checked refund detail read; exposes only masked beneficiary and bank review metadata.';
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
