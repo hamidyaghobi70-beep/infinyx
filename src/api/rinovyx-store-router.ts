@@ -70,7 +70,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
 
 
-const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGE_MAX_BYTES = 100 * 1024 * 1024;
 // Upload is intentionally restricted to a small, strictly decoded PNG subset.
 // JPEG/WebP remain read-compatible for previously stored assets, but cannot be uploaded.
 const PRODUCT_IMAGE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -1384,7 +1384,7 @@ export function createRinovyxStoreRouter(
     "/store/products/:productId/image",
     productImageAuthenticationGuard,
     productImageContentTypeGuard,
-    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "5mb", inflate: false }),
+    express.raw({ type: [...PRODUCT_IMAGE_UPLOAD_CONTENT_TYPES], limit: "100mb", inflate: false }),
     productImageBodyErrorHandler,
     (request: Request, response: ExpressResponse): void => {
       response.setHeader("Cache-Control", "no-store");
@@ -1480,11 +1480,30 @@ export function createRinovyxStoreRouter(
                 [tenantId, productId]
               );
               if (products.length !== 1) return { outcome: "not_found" as const };
-              const previous = await transaction.query<{ object_key: string }>(
-                `SELECT object_key FROM rinovyx_private_product_images
+              // Serialize all image writes for this tenant. A product-row lock alone
+              // cannot prevent concurrent uploads to two different products from
+              // racing past the aggregate store quota.
+              await transaction.query(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))",
+                [tenantId]
+              );
+              const previous = await transaction.query<{ object_key: string; byte_size: string | number }>(
+                `SELECT object_key, byte_size::text AS byte_size FROM rinovyx_private_product_images
                   WHERE tenant_id = $1 AND product_id = $2::uuid FOR UPDATE`,
                 [tenantId, productId]
               );
+              const usage = await transaction.query<{ used_bytes: string }>(
+                `SELECT COALESCE(SUM(byte_size), 0)::text AS used_bytes
+                   FROM rinovyx_private_product_images
+                  WHERE tenant_id = $1`,
+                [tenantId]
+              );
+              const currentUsage = BigInt(usage[0]?.used_bytes ?? "0");
+              const replacedBytes = BigInt(previous[0]?.byte_size ?? "0");
+              const nextUsage = currentUsage - replacedBytes + BigInt(normalizedBytes.length);
+              if (nextUsage > BigInt(PRODUCT_IMAGE_MAX_BYTES)) {
+                return { outcome: "quota_exceeded" as const, usedBytes: currentUsage.toString() };
+              }
               const rows = await transaction.query<{ asset_id: string }>(
                 `INSERT INTO rinovyx_private_product_images
                    (asset_id, tenant_id, product_id, object_key, content_type, byte_size, sha256)
@@ -1511,6 +1530,17 @@ export function createRinovyxStoreRouter(
               principal, tenantId, productId, objectKey, "upload_commit_uncertain"
             ).catch(() => false);
             response.status(404).json({ error: "product_not_found" });
+            return;
+          }
+          if (saved.outcome === "quota_exceeded") {
+            await enqueueProductImageCleanup(
+              principal, tenantId, productId, objectKey, "store_quota_exceeded"
+            ).catch(() => false);
+            response.status(409).json({
+              error: "store_image_quota_exceeded",
+              quotaBytes: PRODUCT_IMAGE_MAX_BYTES,
+              usedBytes: saved.usedBytes
+            });
             return;
           }
           // The database trigger queues a replaced object in the same transaction
