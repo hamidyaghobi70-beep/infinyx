@@ -52,14 +52,17 @@ try {
       closePromise ??= pool.end();
       return closePromise;
     };
+    const postgresAudit = config.RINOVYX_AUDIT_STORAGE === "postgres"
+      ? new PostgresAuditPersistence(pool)
+      : undefined;
     core = createPrivateAlphaCore(
-      config.RINOVYX_AUDIT_STORAGE === "postgres"
-        ? new PostgresAuditPersistence(pool)
-        : requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH")
+      postgresAudit ?? requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH")
     );
 
-    // Fail startup before accepting HTTP traffic if the private database is unavailable.
+    // Fail startup before accepting HTTP traffic if the database or the exact
+    // least-privilege Audit identity is unavailable.
     await pool.query("SELECT 1");
+    if (postgresAudit) await postgresAudit.assertReady();
     await assertRinovyxSchemaReady(pool);
 
     const sellerStoreCapability = createRinovyxSellerStoreCapability();
