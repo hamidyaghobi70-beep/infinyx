@@ -62,11 +62,14 @@ describe("RINOVYX refund evidence reconciliation", () => {
     const financeRoleAt = migration.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
     const reconciliationAt = migration.indexOf("CREATE FUNCTION public.platform_refund_evidence_reconciliation_state");
     const financeResetAt = migration.indexOf("RESET ROLE", reconciliationAt);
+    const refundRoleCreateAt = migration.indexOf("CREATE ROLE infinyx_platform_refund_order_executor");
     const refundRoleAt = migration.indexOf("SET LOCAL ROLE infinyx_platform_refund_order_executor");
     const lockFunctionAt = migration.indexOf("CREATE FUNCTION public.platform_lock_refund_order");
     const refundResetAt = migration.indexOf("RESET ROLE", lockFunctionAt);
     expect(reconciliationAt).toBeGreaterThan(financeRoleAt);
     expect(financeResetAt).toBeGreaterThan(reconciliationAt);
+    expect(refundRoleCreateAt).toBeGreaterThan(financeResetAt);
+    expect(refundRoleAt).toBeGreaterThan(refundRoleCreateAt);
     expect(lockFunctionAt).toBeGreaterThan(refundRoleAt);
     expect(refundResetAt).toBeGreaterThan(lockFunctionAt);
     expect(migration).toContain("platform_check_permission(p_actor_user_id,'platform.finance.refund.complete') IS DISTINCT FROM 'allowed'");
