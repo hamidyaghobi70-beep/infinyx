@@ -78,6 +78,8 @@ export type RinovyxDepositLedgerErrorCode =
   | "deposit_not_verified"
   | "refund_exceeds_available_deposit"
   | "refund_reference_mismatch"
+  | "refund_before_verified_deposit"
+  | "refund_completed_before_initiated"
   | "refund_not_pending"
   | "refund_in_progress"
   | "refund_after_platform_share_requires_reversal"
@@ -158,6 +160,7 @@ export function reduceRinovyxDepositLedger(
   let snapshot = EMPTY_SNAPSHOT(orderId);
   let pendingRefundReference: string | null = null;
   let pendingRefundAmount = 0n;
+  let pendingRefundInitiatedAt: number | null = null;
   let refundInitiated = 0n;
   let refundCompleted = 0n;
   let recognizedShare = 0n;
@@ -197,6 +200,10 @@ export function reduceRinovyxDepositLedger(
         if (pendingRefundReference !== null) {
           throw new RinovyxDepositLedgerError("refund_not_pending");
         }
+        if (snapshot.depositVerifiedAt === null ||
+            new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
+          throw new RinovyxDepositLedgerError("refund_before_verified_deposit");
+        }
         const available = BigInt(snapshot.verifiedDepositMinorUnits) - refundCompleted - pendingRefundAmount;
         const amount = BigInt(event.amountMinorUnits);
         if (recognizedShare > 0n && amount !== BigInt(snapshot.verifiedDepositMinorUnits)) {
@@ -205,12 +212,17 @@ export function reduceRinovyxDepositLedger(
         if (amount > available) throw new RinovyxDepositLedgerError("refund_exceeds_available_deposit");
         pendingRefundReference = event.refundReference;
         pendingRefundAmount = amount;
+        pendingRefundInitiatedAt = new Date(event.occurredAt).getTime();
         refundInitiated += amount;
         break;
       }
       case "refund_completed": {
         if (pendingRefundReference === null || pendingRefundAmount === 0n) {
           throw new RinovyxDepositLedgerError("refund_not_pending");
+        }
+        if (pendingRefundInitiatedAt === null ||
+            new Date(event.occurredAt).getTime() < pendingRefundInitiatedAt) {
+          throw new RinovyxDepositLedgerError("refund_completed_before_initiated");
         }
         if (event.refundReference !== pendingRefundReference) {
           throw new RinovyxDepositLedgerError("refund_reference_mismatch");
@@ -224,6 +236,7 @@ export function reduceRinovyxDepositLedger(
         }
         pendingRefundReference = null;
         pendingRefundAmount = 0n;
+        pendingRefundInitiatedAt = null;
         break;
       }
       case "order_delivered": {
