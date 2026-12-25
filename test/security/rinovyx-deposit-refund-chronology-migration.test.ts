@@ -43,7 +43,9 @@ describe("RINOVYX deposit refund chronology migration 203", () => {
     expect(sql).toContain("grant create on schema public to infinyx_platform_refund_order_executor");
     expect(sql).toContain("revoke create on schema public from infinyx_platform_refund_order_executor");
     expect(sql).toContain("revoke set option for infinyx_platform_refund_order_executor from current_user");
-    expect(sql).toContain("revoke all on function public.guard_rinovyx_deposit_refund_event_chronology() from public, infinyx_app, rinovyx_runtime");
+    expect(sql).toContain("revoke all on function public.guard_rinovyx_deposit_refund_event_chronology() from public, infinyx_app");
+    expect(sql).toContain("if exists (select 1 from pg_catalog.pg_roles where rolname='rinovyx_runtime')");
+    expect(sql).toContain("revoke all on function public.guard_rinovyx_deposit_refund_event_chronology() from rinovyx_runtime");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
