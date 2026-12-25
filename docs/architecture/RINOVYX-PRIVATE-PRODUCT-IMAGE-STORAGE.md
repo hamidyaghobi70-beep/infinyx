@@ -2,7 +2,7 @@
 
 ## Scope
 
-This implementation adds authenticated seller API support and a seller-panel upload/preview control for one private image per product. Product images are not yet exposed on the public storefront.
+This implementation adds authenticated seller API support and a seller-panel upload/preview control for one private image per product. Public storefront image markup is emitted only when private object storage is configured and attested; the current staging environment has no storage credentials and therefore omits image elements.
 
 ## API
 
