@@ -28,12 +28,20 @@ This is a staging/demo profile only. Render Free services can sleep after inacti
 
 ## Render blueprint candidate
 
-`render.yaml` now describes `rinovyx-free-staging` as a Frankfurt Render Free web service, with auto-deploy disabled, `/health` health checks, no persistent disk, and no paid private service or worker. It is a blueprint definition only; it has **not** been provisioned or deployed.
+`render.yaml` describes `rinovyx-free-staging` as a Frankfurt Render Free web service, with auto-deploy disabled, `/health` health checks, no persistent disk, and no paid private service or worker. It is a blueprint definition only; it has **not** been provisioned or deployed.
 
 Required secret/configuration values must be supplied through the Render environment securely:
+
 - `DATABASE_URL`: Neon staging URL using `rinovyx_runtime`, never `rinovyx_app`.
 - `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME`: verified Neon TLS trust material and hostname.
 - OIDC issuer, client ID/secret, callback URI, public origin, API audience and MFA policy values.
+- `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`: internal accounting alias for the platform's 7% manual bank-transfer deposit; never expose it to the browser.
+- `RINOVYX_DEPOSIT_ACCOUNT_HOLDER_NAME`: exact account-holder display name.
+- At least one of `RINOVYX_DEPOSIT_CARD_NUMBER` or `RINOVYX_DEPOSIT_IBAN`; both are optional individually, but the application fails closed unless one valid destination is configured.
+
+The four RINOVYX deposit settings are declared in `render.yaml` as `sync: false`. Actual account details must be entered only in the runtime secret manager/dashboard, never in Git, documentation, chat, fixtures, logs or database records. Blank optional card/IBAN values are acceptable only when the other valid destination method is configured.
+
+**Payment model clarification:** V1 supports a real buyer-to-RINOVYX 7% bank/card transfer with manual recipient-side verification. It does not currently implement an online payment gateway, PSP API, bank feed or automatic transfer verification. A buyer declaration or transfer reference is not proof of receipt. The authorized finance reviewer must verify actual receipt before recording `deposit_verified`. The remaining 93% is paid directly by the buyer to the seller and never enters RINOVYX custody.
 
 The expected hostname is reserved by the service name only; it is not live until Render creates and deploys the service. OIDC callback registration must match the final assigned hostname before login can be tested.
 
@@ -52,7 +60,8 @@ The expected hostname is reserved by the service name only; it is not live until
 3. Apply the full pending migration chain to the dedicated Neon staging branch only through the guarded migration workflow after review.
 4. Populate Render secrets securely, register the OIDC callback, and verify that the configured database URL authenticates as `rinovyx_runtime`.
 5. Only after explicit deployment authorization, provision and deploy the Render Free staging web service, then test health, OIDC login, seller API, PostgreSQL persistence, restart/cold-start behavior and browser flows.
-6. Replace the disabled delivery-deadline worker with a separately authenticated, tested Neon Function Trigger before relying on scheduled delivery-window processing. Other scheduled workers require the same explicit scheduling review.
+6. Before enabling real-money collection, configure the verified RINOVYX-owned receiving destination, complete legal/accounting and independent security acceptance, validate the manual payment-review and lawful refund/reversal path, and run controlled staging acceptance. No buyer should be instructed to transfer funds until the account instructions are present and independently verified.
+7. Replace the disabled delivery-deadline worker with a separately authenticated, tested Neon Function Trigger before relying on scheduled delivery-window processing. Other scheduled workers require the same explicit scheduling review.
 
 The free profile is not accepted as production-ready. It is a cost-constrained staging path that preserves the current Express application and moves the non-ephemeral Audit record store into PostgreSQL.
 
