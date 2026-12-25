@@ -763,11 +763,11 @@ exports.up = pgm => pgm.sql(`
     public.platform_list_order_reviews(uuid,integer,uuid),
     public.platform_moderate_order_review(uuid,uuid,text,text,uuid) TO infinyx_app;
 
+  RESET ROLE;
   COMMENT ON TABLE public.rinovyx_order_reviews IS
     'One immutable buyer review per storefront order; eligibility requires explicit buyer_confirmed delivery, never auto_confirmed.';
   COMMENT ON TABLE public.rinovyx_order_review_events IS
     'Append-only buyer, seller and platform review evidence, including moderation history.';
-  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
 `);
