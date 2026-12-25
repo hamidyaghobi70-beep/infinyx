@@ -1,0 +1,75 @@
+# RINOVYX V1 — Independent DeepSeek Security Review Packet
+
+**Purpose:** independent adversarial review of the current RINOVYX V1 candidate. This packet is for review only; it does not authorize merge, deployment, Neon migration, or real-money operations.
+
+## Candidate and scope
+
+- Repository: `hamidyaghobi70-beep/infinyx`
+- Branch: `integration/rinovyx-v1-staged-finance-20261222`
+- Review against the current branch head when the reviewer opens it. The last fully validated application-code candidate was `9e59ccabf990ba6a66150dde9fd4046ca7d1de0c`; subsequent commits primarily add workflow safeguards, tests and audit/operations documentation.
+- Active PR: #365 — https://github.com/hamidyaghobi70-beep/infinyx/pull/365
+- PR #365 remains Draft and unmerged.
+
+Review the complete current diff against the PR base, not only the files listed below. Give special attention to:
+
+1. PostgreSQL migration ownership and privilege lifecycle, especially migrations 039, 074, 078, 119, 121, 123 and 167–187.
+2. SECURITY DEFINER functions, fixed search paths, RLS/BYPASSRLS boundaries, role memberships, SET ROLE/RESET ROLE ordering, grants to PUBLIC, and temporary EXECUTE grants to SESSION_USER used for trigger creation.
+3. Buyer wallet accounting, fee checkout capture, idempotency, ledger immutability, seller acceptance, cancellation/non-delivery/dispute/refund boundaries, and the separation between RINOVYX fees and direct buyer-to-seller settlement.
+4. Seller acceptance and fee-checkout trigger path in migration 185, including the column-limited SELECT grants to `infinyx_rinovyx_fee_checkout_executor`.
+5. Fee cash declaration timeout/review path in migration 186.
+6. Product image cleanup queue, worker membership and cleanup executor in migration 187.
+7. Guarded Neon staging workflow: `.github/workflows/rinovyx-neon-staging-migrations.yml`, including the repository-variable gate, exact manual confirmation, NOLOGIN `infinyx_app` role provisioning, and fail-closed behavior.
+8. Tenant isolation, concurrency/race conditions, replay attacks, privilege escalation, audit-event integrity, and operational failure handling.
+
+## Product and security constraints
+
+- RINOVYX is a marketplace platform; seller pricing, discounts, shipping, packaging, delivery costs and the seller's direct collection of the remaining purchase amount are outside platform control.
+- V1 has no online payment gateway or live-money transaction path.
+- The platform fee is 7% across categories.
+- The buyer deposit/fee belongs to RINOVYX under the current model; do not silently reinterpret it as seller funds or escrow.
+- Statutory refund rights and valid dispute handling must remain possible. No wallet credit may extinguish a legal right to a cash refund.
+- `infinyx_app` is intended as a NOLOGIN, non-privileged privilege-group role. A separate low-privilege LOGIN runtime identity must inherit its grants; it must not be the Neon admin migration credential.
+- `rinovyx_app` on Neon is a privileged migration-only credential. It is a member of Neon-managed `neon_superuser` and must never be used by the application runtime.
+- The Neon staging migration workflow has not been run. No Neon or Production migrations have been applied by this work.
+- Cloudflare service `infinyx` is unrelated legacy infrastructure and must not be introduced into RINOVYX.
+
+## Automated evidence already observed
+
+- PostgreSQL 17 full-chain rehearsal on candidate `9e59ccabf990ba6a66150dde9fd4046ca7d1de0c`: run `51712174610`, success; 187 migrations applied, ordered ledger verified, rerun idempotency verified.
+- CI on the same candidate: run `51712174709`, all jobs succeeded, including PostgreSQL RLS integration, historical migration upgrade, Keycloak OIDC/PostgreSQL BFF interoperability and dependency security audit.
+- Browser E2E: run `51712174618`, RTL and WebKit/Safari-engine jobs succeeded.
+- Core Engine v1: run `51712181300`, Ubuntu, Windows and macOS jobs succeeded.
+- Authenticated-principal security tests: run `51712181355`, success.
+- A later change added scoped seller-acceptance ledger/tenant-membership grants after an RLS integration failure; the subsequent RLS integration run passed.
+- A later change hardened the Neon workflow with a second explicit approval gate and pre-migration role provisioning. The exact latest branch head is undergoing a fresh validation run; check GitHub Actions for the latest results before drawing conclusions.
+
+Automated tests are evidence, not proof of security. Independently inspect the SQL and application code.
+
+## Required review questions
+
+For each item, answer **Pass**, **Finding**, or **Not verifiable**:
+
+1. Can any untrusted user, tenant, seller, buyer or worker obtain privileges beyond its intended role?
+2. Can any SECURITY DEFINER function be exploited through search_path manipulation, unsafe dynamic SQL, owner confusion, default PUBLIC EXECUTE or a lingering membership/CREATE/EXECUTE grant?
+3. Are temporary role memberships and SESSION_USER EXECUTE grants always revoked on every successful path, and are failures transactionally rolled back?
+4. Are trigger functions owned by dedicated least-privilege roles rather than the migration login?
+5. Do the buyer wallet and fee journals preserve double-entry/accounting invariants, immutable history, exact idempotency and tenant isolation under concurrency?
+6. Can cancellation, seller non-delivery, buyer complaint or statutory refund paths strand or incorrectly recognize buyer funds?
+7. Does migration 185 grant only the exact columns required by seller acceptance and its confirmation trigger?
+8. Does migration 187 prevent arbitrary users from claiming or completing image-cleanup work, and can it delete only eligible product-image objects?
+9. Can the Neon workflow run without both explicit gates? Can it accidentally use the migration credential as runtime? Does its preflight fail closed on unexpected role attributes?
+10. What is missing from tests, monitoring, backups, key/secret rotation, incident response or legal review before a controlled staging pilot?
+
+## Required output format
+
+Return a concise but evidence-rich report:
+
+- **Overall verdict:** Pass / Conditional pass / Fail.
+- **Critical findings:** each with exact file and line range, severity, concrete attack/failure scenario, impact, and minimum safe correction.
+- **High/medium/low findings:** same evidence format.
+- **False-positive risks:** explain why any suspected issue is not exploitable, with code evidence.
+- **Missing tests:** exact regression tests needed.
+- **Release blockers:** ordered by severity.
+- **What you could not verify:** explicitly list missing runtime, environment, secret, legal or production evidence.
+
+Do not modify the repository, run migrations, change secrets, dispatch workflows or perform external actions during this review. Do not treat a green CI result as a substitute for inspecting the code.
