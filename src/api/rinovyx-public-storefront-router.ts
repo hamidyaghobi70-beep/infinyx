@@ -96,7 +96,7 @@ function detectReceiptContentType(bytes: Buffer): string | null {
   return null;
 }
 async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<ReturnType<typeof fetch>>, expectedBytes: number): Promise<Buffer> {
-  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 5 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes < 1 || expectedBytes > 100 * 1024 * 1024) throw new Error("Private product image size is outside the permitted range.");
   const reader = objectResponse.body?.getReader();
   if (!reader) throw new Error("Private product image response has no body.");
   const chunks: Buffer[] = [];
@@ -107,7 +107,7 @@ async function readBoundedPrivateProductImageResponse(objectResponse: Awaited<Re
       if (result.done) break;
       const chunk = Buffer.from(result.value);
       totalBytes += chunk.length;
-      if (totalBytes > expectedBytes || totalBytes > 5 * 1024 * 1024) {
+      if (totalBytes > expectedBytes || totalBytes > 100 * 1024 * 1024) {
         await reader.cancel().catch(() => undefined);
         throw new Error("Private product image response exceeded its declared size.");
       }
@@ -304,7 +304,7 @@ export function createRinovyxPublicStorefrontRouter(pool: Pool, options: PublicS
       const productId = typeof product.productId === "string" &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(product.productId)
         ? product.productId : null;
-      const image = productId
+      const image = productImageStorage && productId
         ? `<img class="product-image" src="/api/public/storefront/products/${productId}/image" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async">`
         : "";
       const productLink = productId && !selectedProductId ? `<a class="product-open" href="/products/${productId}">دیدن جزئیات محصول</a>` : "";
