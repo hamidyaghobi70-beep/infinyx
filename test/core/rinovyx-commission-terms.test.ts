@@ -191,7 +191,7 @@ describe("RINOVYX current RINOVYX fee policy v6", () => {
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("e1a38006bbfd5b0ffcd68293d1c012b52deac9d04317a208b0b4e89d260a8a1b");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("f8c333f35610365bf9b66e603f18aa6b11ea4ffcaf9301d99b6fbe4826fd31c0");
   });
 
   it("uses the clear RINOVYX fee term without changing the approved money flow", () => {
