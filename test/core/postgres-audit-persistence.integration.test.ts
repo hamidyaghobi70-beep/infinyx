@@ -80,6 +80,33 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
     await expect(store!.readByEventId(event.eventId)).resolves.toBeNull();
   });
 
+  it("starts only with the dedicated least-privilege runtime login", async () => {
+    await expect(store!.assertReady()).rejects.toMatchObject({
+      code: "AUDIT_STORAGE_UNAVAILABLE"
+    });
+
+    const client = await pool!.connect();
+    const runtimeStore = new PostgresAuditPersistence(client);
+    try {
+      await client.query("SET ROLE rinovyx_runtime");
+      await expect(runtimeStore.assertReady()).resolves.toBeUndefined();
+      const event = makeEvent();
+      const receipt = await runtimeStore.append(event);
+      expect(receipt).toMatchObject({
+        status: "committed",
+        eventId: event.eventId
+      });
+      await expect(runtimeStore.readByEventId(event.eventId)).resolves.toMatchObject({
+        eventId: event.eventId,
+        sequence: receipt.sequence
+      });
+    } finally {
+      await runtimeStore.close();
+      await client.query("RESET ROLE");
+      client.release();
+    }
+  });
+
   it("enforces RLS and append-only application privileges", async () => {
     const result = await pool!.query(`
       SELECT c.relrowsecurity, c.relforcerowsecurity,
