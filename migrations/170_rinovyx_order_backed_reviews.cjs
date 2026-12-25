@@ -731,6 +731,7 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  GRANT infinyx_rinovyx_review_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_list_public_store_reviews(text,integer) OWNER TO infinyx_rinovyx_review_executor;
   ALTER FUNCTION public.rinovyx_list_seller_order_reviews(text,integer) OWNER TO infinyx_rinovyx_review_executor;
@@ -743,6 +744,7 @@ exports.up = pgm => pgm.sql(`
   -- CREATE is needed only while ownership is transferred; the definer role
   -- must not retain schema object-creation capability at runtime.
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_review_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text) FROM PUBLIC;
