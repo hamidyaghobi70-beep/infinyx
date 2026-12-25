@@ -108,3 +108,19 @@ No production configuration change, no automatic migration, no external payment 
 - [ ] Validate deadline-worker and financial-worker startup, isolation, restart and duplicate-run behavior.
 - [ ] Review backup/restore and incident response procedures.
 - [ ] Obtain separate Founder authorization before provisioning/deployment.
+
+ 
+## وضعیت اصلاح‌شده محیط — 2026-12-25
+
+این بخش بر تمام یادداشت‌های قدیمی‌تر این سند که می‌گویند Neon staging خالی است یا migration اجرا نشده، مقدم است.
+
+- Neon staging branch فعلی: `rinovyx-v1-staging-20261225` / `br-winter-queen-bglz74wu`، PostgreSQL 17، دیتابیس `rinovyx_test`.
+- اجرای واقعی زنجیره migration روی همین Neon branch با GitHub Actions run `51714955686` موفق شده است؛ 183 migration یکتا در `public.pgmigrations` ثبت شده و اجرای مجدد بدون تغییر ledger تأیید شده است.
+- بررسی مستقیم read-only پس از اجرا: 146 جدول عمومی؛ 119 جدول با RLS و FORCE RLS؛ 27 جدول فاقد RLS که نقش runtime گروهی `infinyx_app` هیچ مجوز مستقیم CRUD روی آن‌ها ندارد.
+- `infinyx_app` یک گروه‌نقش NOLOGIN و بدون SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS است. `rinovyx_app` credential ورود مهاجرت و دارای اختیارات گسترده Neon است؛ فقط برای workflow مهاجرت و هرگز برای runtime مجاز است.
+- هنوز login جداگانه `rinovyx_runtime` و secret مستقل runtime provision نشده‌اند؛ بنابراین برنامه backend هنوز نباید به این دیتابیس وصل شود.
+- Neon Object Storage فعال و bucket `rinovyx-private-assets` خصوصی است، اما bucket خالی است و آزمون provider-backed PUT/HEAD/GET/DELETE و cleanup هنوز انجام نشده.
+- Render اکنون یک سرویس `rinovyx-preview` از نوع static site دارد؛ آخرین deploy آن live و build/deploy موفق بوده است. این سرویس backend یا worker نیست. Blueprint خصوصی backend همچنان provision نشده و نیازمند بررسی هزینه/صورتحساب و مجوز جداگانه است.
+- روی PR #365 و SHA `a3a83c83ac107bf5147f0d8d4101acfcf4fef327`، Neon migration، PostgreSQL 17 migration rehearsal، push CI، Browser E2E، Core Engine v1 و Authenticated Principal Security موفق‌اند. CI مربوط به pull_request نیز پس از بررسی نهایی موفق شد.
+- این وضعیت به معنی production readiness نیست. Merge، production migration، real-money operations و provisioning هزینه‌دار همچنان جداگانه ممنوع/نیازمند مجوز صریح‌اند.
+
