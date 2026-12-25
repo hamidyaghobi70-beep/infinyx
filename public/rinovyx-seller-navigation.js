@@ -410,6 +410,7 @@
   if (reviewsRoom) {
     reviewsRoom.append(sellerReviewsSection);
     sectionRoom.set("seller-reviews", "room-orders");
+    if (window.location.hash === "#seller-reviews") activateRoom("room-orders");
   }
 
   async function loadSellerReviews(tenantId, generation) {
