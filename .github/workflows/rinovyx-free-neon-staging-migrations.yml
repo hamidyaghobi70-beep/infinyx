@@ -197,6 +197,17 @@ jobs:
                      (SELECT count(*)::int FROM pg_catalog.pg_default_acl
                        WHERE defaclrole=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user)
                          AND defaclacl::text ILIKE '%rinovyx_runtime%') AS migration_default_acl_entries,
+                     EXISTS (
+                       SELECT 1
+                         FROM pg_catalog.pg_default_acl defaults
+                         JOIN pg_catalog.pg_namespace ns ON ns.oid=defaults.defaclnamespace
+                         CROSS JOIN LATERAL aclexplode(defaults.defaclacl) privilege
+                        WHERE defaults.defaclrole=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=session_user)
+                          AND defaults.defaclobjtype='f'
+                          AND ns.nspname='public'
+                          AND privilege.grantee=0
+                          AND privilege.privilege_type='EXECUTE'
+                     ) AS migration_default_public_execute,
                      has_schema_privilege('rinovyx_runtime','public','USAGE') AS schema_usage,
                      has_table_privilege('rinovyx_runtime','public.rinovyx_seller_receiving_details','SELECT') AS seller_receiving_select,
                      has_table_privilege('rinovyx_runtime','public.pgmigrations','SELECT') AS migration_ledger_select,
@@ -208,8 +219,8 @@ jobs:
             if (!runtime || !runtime.runtime_login || runtime.runtime_privileged ||
                 !runtime.runtime_inherits_app || runtime.direct_table_grants !== 0 ||
                 runtime.direct_sequence_grants !== 0 || runtime.direct_schema_grant ||
-                runtime.migration_default_acl_entries !== 0 || !runtime.schema_usage ||
-                !runtime.seller_receiving_select || runtime.migration_ledger_select ||
+                runtime.migration_default_acl_entries !== 0 || runtime.migration_default_public_execute ||
+                !runtime.schema_usage || !runtime.seller_receiving_select || runtime.migration_ledger_select ||
                 !runtime.permission_checker_execute) {
               throw new Error(`Runtime login ACL hardening failed: ${JSON.stringify(runtime)}`);
             }
