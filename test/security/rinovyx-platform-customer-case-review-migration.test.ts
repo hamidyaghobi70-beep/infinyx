@@ -55,7 +55,18 @@ describe("RINOVYX platform customer-case read capability migration 119", () => {
   it("extends authorization-denial auditing for the new permission and is forward-only", () => {
     const sql = sqlText();
     expect(sql).toContain("'platform.customer.case.read'");
+    expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(sql).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
     expect(sql).toContain("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial");
+    expect(sql).toContain("RESET ROLE");
+    expect(sql).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER");
+    expect(sql.indexOf("GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor"));
+    expect(sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial"));
+    expect(sql.indexOf("CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial")).toBeLessThan(sql.indexOf("RESET ROLE"));
+    expect(sql.indexOf("RESET ROLE")).toBeLessThan(sql.indexOf("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor"));
+    expect(sql.indexOf("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor")).toBeLessThan(sql.indexOf("REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER"));
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
