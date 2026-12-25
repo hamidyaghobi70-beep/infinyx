@@ -79,6 +79,7 @@ exports.up = pgm => pgm.sql(`
        OR has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'INSERT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'UPDATE') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'DELETE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'TRUNCATE') IS TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'SELECT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'INSERT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'UPDATE') IS NOT TRUE
@@ -88,6 +89,21 @@ exports.up = pgm => pgm.sql(`
        OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'SELECT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'SELECT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'SELECT') IS NOT TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'INSERT') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'UPDATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'DELETE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identities', 'INSERT') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identities', 'UPDATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identities', 'DELETE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identity_lifecycle', 'INSERT') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identity_lifecycle', 'UPDATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identity_lifecycle', 'DELETE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'INSERT') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'UPDATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'DELETE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'INSERT') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'UPDATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'DELETE') IS TRUE
        OR has_function_privilege('rinovyx_runtime', 'public.user_session_security_generation_matches(uuid, integer)', 'EXECUTE') IS NOT TRUE
        OR has_function_privilege('rinovyx_runtime', 'public.lock_active_external_identity_lifecycle(uuid, text, text)', 'EXECUTE') IS NOT TRUE THEN
       RAISE EXCEPTION 'rinovyx_runtime does not have the exact required OIDC/session privileges';
