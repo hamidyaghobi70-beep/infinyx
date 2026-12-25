@@ -45,7 +45,7 @@ Live ACL for `public.platform_check_permission(uuid,text)` includes PUBLIC EXECU
 
 The live ACL does not match that source expectation. The function checks that `app.user_id` matches the supplied actor and checks active staff/permission assignments, so this is not by itself proof of a privilege-escalation path. It does expose a permission-decision function to every database role with database/schema access and is a concrete source/live ACL drift finding. The exact cause of the drift has not yet been established; the migration ledger alone does not prove that the current source text was the exact SQL applied historically.
 
-**Required correction:** reconcile the staging ACL with the migration ledger and exact applied SQL. A forward-only, reviewed ACL correction should revoke PUBLIC and preserve only the intended app-group grant. Do not edit the live database manually or weaken actor checks.
+**Correction prepared in the PR, not yet applied to staging:** forward-only migration 189 revokes PUBLIC EXECUTE, explicitly grants EXECUTE to `infinyx_app`, and revokes PUBLIC EXECUTE by default for future functions created by `rinovyx_app`. A PostgreSQL integration test verifies the checker stays app-callable but not publicly callable. Do not edit the live database manually or weaken actor checks.
 
 ### F-03 — Three trigger-only functions have default PUBLIC EXECUTE ACL
 **Severity: Low / hardening**
@@ -57,7 +57,7 @@ These SECURITY DEFINER functions have NULL `proacl`, so PostgreSQL default funct
 
 Catalog inspection confirms all three are attached to their intended table triggers. PostgreSQL does not permit trigger-returning functions to be invoked as ordinary SQL functions, so these ACLs do not make the trigger functions directly callable through a normal SELECT. The remaining concern is least-privilege hygiene and ownership: all three are SECURITY DEFINER and owned by the privileged migration login.
 
-**Required correction:** transfer ownership to narrowly scoped, NOLOGIN trigger-owner roles with only the exact table privileges needed, and revoke PUBLIC EXECUTE as a hardening measure. Prove trigger behavior and role requirements in a temporary rehearsal before staging application.
+**Correction prepared in the PR, not yet applied to staging:** migration 189 revokes PUBLIC EXECUTE on all three trigger functions and changes `rinovyx_app` default function privileges so future functions do not inherit PUBLIC EXECUTE. Ownership transfer to narrowly scoped, NOLOGIN trigger-owner roles remains a separate hardening task. Prove trigger behavior and role requirements in a temporary rehearsal before staging application.
 
 ### F-04 — Migration-owned SECURITY DEFINER functions are a broad trust boundary
 **Severity: High architectural blocker**
@@ -133,7 +133,7 @@ The current public storefront router calls `rinovyx_submit_storefront_order_inte
 ## Release blockers, in order
 
 1. Provision and verify a separate low-privilege runtime login; prove the migration credential is never used by the backend.
-2. Resolve the live/source ACL discrepancy for `platform_check_permission` through a reviewed forward-only migration and exact-staging verification.
+2. Pass exact-head CI, then apply and verify migration 189 in staging to correct PUBLIC function ACLs and future function defaults.
 3. Isolate `rinovyx_auto_confirm_expired_delivery_windows` behind a dedicated worker identity.
 4. Review the two session-revocation completion helper grants and move them to the intended worker boundary if they are worker-only.
 5. Replace migration-login ownership on SECURITY DEFINER trigger functions and other high-impact routines with narrowly scoped executor roles.
