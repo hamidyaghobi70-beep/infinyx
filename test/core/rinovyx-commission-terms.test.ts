@@ -21,7 +21,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V9_VERSION,
   RINOVYX_COMMISSION_POLICY_V10_TERMS,
   RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V10_VERSION
+  RINOVYX_COMMISSION_POLICY_V10_VERSION,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V11_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -178,5 +181,25 @@ describe("RINOVYX current seller autonomy policy v5", () => {
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).not.toContain("۷۲ ساعت");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("خریدار دو ساعت برای تأیید دریافت یا ثبت اعتراض فرصت دارد");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+  });
+});
+
+
+describe("RINOVYX current RINOVYX fee policy v6", () => {
+  it("binds the exact seller-facing fee wording to its SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v6");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("e1a38006bbfd5b0ffcd68293d1c012b52deac9d04317a208b0b4e89d260a8a1b");
+  });
+
+  it("uses the clear RINOVYX fee term without changing the approved money flow", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کارمزد رینوویکس");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده برای همان سفارش ۷٪ دوم نمی‌پردازد");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("حقوق قانونی خریدار");
   });
 });
