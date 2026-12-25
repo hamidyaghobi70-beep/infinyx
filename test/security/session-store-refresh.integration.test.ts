@@ -52,7 +52,7 @@ integrationDescribe("PostgreSQL durable web-session refresh reservation", () => 
         "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
         [userId, issuer, subject]
       );
-      await new PostgresWebSessionStore(adminPool, encryptionKey).create({
+      await new PostgresWebSessionStore(appPool, encryptionKey).create({
         sessionId, csrfToken, userId, issuer, subject,
         tokenBundle: {
           accessToken: "expired-access-token",
@@ -130,7 +130,7 @@ integrationDescribe("PostgreSQL durable web-session refresh reservation", () => 
         "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
         [userId, issuer, subject]
       );
-      await new PostgresWebSessionStore(adminPool, encryptionKey).create({
+      await new PostgresWebSessionStore(appPool, encryptionKey).create({
         sessionId, csrfToken, userId, issuer, subject,
         tokenBundle: {
           accessToken: "expired-access-token",
