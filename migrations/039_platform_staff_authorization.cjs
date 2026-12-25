@@ -587,8 +587,6 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.platform_list_payment_submissions(uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
-    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
-
     REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
@@ -765,6 +763,9 @@ exports.up = (pgm) => {
 
     ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
+
+    -- Drop the executor's temporary schema CREATE grant only after all ownership transfers.
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
 
     REVOKE ALL ON public.platform_staff_accounts,
       public.platform_roles, public.platform_role_permissions,
