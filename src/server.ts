@@ -1,6 +1,7 @@
 import { app as defaultApp } from "./api/app.js";
 import { createRinovyxAuthenticatedApiApp } from "./api/rinovyx-app.js";
 import { createPrivateAlphaCore } from "./core/private-alpha-core.js";
+import { PostgresAuditPersistence } from "./core/postgres-audit-persistence.js";
 import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-capability.js";
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
@@ -18,6 +19,7 @@ import { createRinovyxRinaConversationCapability } from "./core/rinovyx-rina-con
 import { createRinovyxOpenAiCompatibleRinaProvider } from "./core/rinovyx-rina-conversation-runtime.js";
 import { RINOVYX_OPENAI_COMPATIBLE_MARKETING_PROVIDER } from "./core/rinovyx-marketing-language-model.js";
 import type { CoreModule } from "./core/contracts.js";
+import type { CoreEngine } from "./core/core-engine.js";
 import { createRinovyxBusinessReadinessModules } from "./core/rinovyx-business-readiness-modules.js";
 import { loadConfig } from "./core/config.js";
 import { logger } from "./core/logger.js";
@@ -35,7 +37,7 @@ function requiredRuntimeValue(value: string | undefined, name: string): string {
 }
 
 const config = loadConfig();
-const core = createPrivateAlphaCore(config.AUDIT_DB_PATH);
+let core: CoreEngine;
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
 let closeFinancialWorkerPool: (() => Promise<void>) | undefined;
@@ -50,6 +52,11 @@ try {
       closePromise ??= pool.end();
       return closePromise;
     };
+    core = createPrivateAlphaCore(
+      config.RINOVYX_AUDIT_STORAGE === "postgres"
+        ? new PostgresAuditPersistence(pool)
+        : requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH")
+    );
 
     // Fail startup before accepting HTTP traffic if the private database is unavailable.
     await pool.query("SELECT 1");
@@ -237,7 +244,9 @@ try {
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
       ...(rinaProspectWorkerModule ? [rinaProspectWorkerModule] : []),
-      createRinovyxDeliveryDeadlineWorkerModule(pool, logger),
+      ...(config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED
+        ? [createRinovyxDeliveryDeadlineWorkerModule(pool, logger)]
+        : []),
       ...(financialWorkerPool
         ? [
             createRinovyxWalletReservationExpiryWorkerModule(financialWorkerPool, logger),
@@ -253,6 +262,8 @@ try {
     for (const module of rinovyxCoreModules) {
       core.register(module);
     }
+  } else {
+    core = createPrivateAlphaCore(requiredRuntimeValue(config.AUDIT_DB_PATH, "AUDIT_DB_PATH"));
   }
 
   await startServerRuntime({
@@ -263,8 +274,8 @@ try {
     logger,
     host: config.HOST,
     port: config.PORT,
-    environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging"
-      ? "private-staging"
+    environment: config.RINOVYX_DEPLOYMENT_ENV === "private-staging" || config.RINOVYX_DEPLOYMENT_ENV === "free-staging"
+      ? config.RINOVYX_DEPLOYMENT_ENV
       : config.NODE_ENV,
     shutdownBudgetMs: 30_000,
     ...(config.RINOVYX_AUTHENTICATED_API_ENABLED ? {
