@@ -46,6 +46,18 @@ function privateStagingEnvironment() {
   };
 }
 
+function freeStagingEnvironment() {
+  return {
+    ...privateStagingEnvironment(),
+    RINOVYX_DEPLOYMENT_ENV: "free-staging",
+    AUDIT_DB_PATH: undefined,
+    RINOVYX_AUDIT_STORAGE: "postgres",
+    RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: "false",
+    PUBLIC_ORIGIN: "https://rinovyx-free-staging.onrender.com",
+    OIDC_REDIRECT_URI: "https://rinovyx-free-staging.onrender.com/auth/callback"
+  };
+}
+
 describe("Private Alpha runtime configuration", () => {
   it("requires an explicitly configured absolute Audit database path", () => {
     expect(() => loadConfig({})).toThrow();
@@ -99,6 +111,28 @@ describe("Private Alpha runtime configuration", () => {
       HOST: "0.0.0.0",
       AUDIT_DB_PATH: "/data/audit.sqlite"
     });
+  });
+
+  it("accepts a free staging host only with durable PostgreSQL Audit and no in-process deadline worker", () => {
+    expect(loadConfig(freeStagingEnvironment())).toMatchObject({
+      NODE_ENV: "staging",
+      RINOVYX_DEPLOYMENT_ENV: "free-staging",
+      RINOVYX_AUTHENTICATED_API_ENABLED: true,
+      RINOVYX_AUDIT_STORAGE: "postgres",
+      RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: false,
+      HOST: "0.0.0.0"
+    });
+  });
+
+  it("rejects free staging without PostgreSQL Audit or with an in-process deadline worker", () => {
+    expect(() => loadConfig({
+      ...freeStagingEnvironment(),
+      RINOVYX_AUDIT_STORAGE: "sqlite"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...freeStagingEnvironment(),
+      RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: "true"
+    })).toThrow();
   });
 
   it("rejects staging unless authenticated API is explicitly enabled", () => {
