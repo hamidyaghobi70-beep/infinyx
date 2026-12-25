@@ -114,11 +114,11 @@ GRANT USAGE ON SCHEMA public TO rinovyx_financial_worker;
 GRANT EXECUTE ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer)
   TO rinovyx_financial_worker;
 
-COMMENT ON COLUMN public.rinovyx_buyer_wallet_reservations.expires_at IS
-  'Checkout reservation expiry only; the underlying buyer fee credit never expires.';
 COMMENT ON FUNCTION public.rinovyx_release_expired_buyer_wallet_reservations(integer) IS
   'Isolated financial-worker operation that releases expired internal wallet reservations with immutable release events; no external payment calls.';
 RESET ROLE;
+COMMENT ON COLUMN public.rinovyx_buyer_wallet_reservations.expires_at IS
+  'Checkout reservation expiry only; the underlying buyer fee credit never expires.';
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_wallet_executor FROM CURRENT_USER;
 `);
