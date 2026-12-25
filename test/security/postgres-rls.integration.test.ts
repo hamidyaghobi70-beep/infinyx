@@ -266,6 +266,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
          VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',104857599,$5)`,
         [randomUUID(),tenantA,occupiedProductId,`product-images/${randomUUID()}`,Buffer.alloc(32,7)]
       );
+      // The database trigger must reject an over-quota direct metadata write,
+      // independently of the HTTP API's friendly quota preflight.
+      await expect(adminPool.query(
+        `INSERT INTO public.rinovyx_private_product_images
+          (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',2,$5)`,
+        [randomUUID(),tenantA,quotaProductId,`product-images/${randomUUID()}`,Buffer.alloc(32,8)]
+      )).rejects.toMatchObject({ code: "23514" });
       const quotaResponse = await request(app)
         .post(`/store/products/${quotaProductId}/image`)
         .query({ tenantId: tenantA })
