@@ -1,5 +1,9 @@
 # RINOVYX Neon Staging — Role and SECURITY DEFINER Audit
 
+> **Superseding live read-only update — 2026-12-25:** The older audit snapshot below predates the dedicated runtime login and applied migrations 198–199. Do not use its earlier statements that `rinovyx_runtime` does not exist, that migration 198 is pending, or that PUBLIC can execute the platform permission checker. Current verified state: 195 unique migration entries (latest `199_rinovyx_bind_seller_referral_to_authenticated_context`); `rinovyx_runtime` exists, is LOGIN/INHERIT, non-superuser, non-createdb/non-createrole/non-replication/non-bypassrls, and inherits only `infinyx_app`; 194 SECURITY DEFINER functions all have pinned search_path; 99 are executable by runtime, 50 of those are owned by privileged migration identity `rinovyx_app`; zero have PUBLIC EXECUTE; 147 public tables, 120 with RLS and FORCE RLS, 27 without RLS. Migrations 198 and 199 are applied; runtime, app group and PUBLIC all lack EXECUTE on the deferred cross-tenant delivery-deadline worker. Migration 199's seller-referral function checks both `app.user_id` and `app.tenant_id`. Migration 200 is present on the feature branch but not applied. Provider-backed object-storage tests and the complete function-by-function security review remain open.
+>
+> This update was obtained through read-only Neon catalog queries. No database changes, migration execution, grant changes, role changes or secret changes were performed for this update.
+
 **Date:** 2026-12-25  
 **Environment:** Neon project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`  
 **Method:** read-only PostgreSQL catalog queries, function-definition review and repository source inspection on `integration/rinovyx-v1-staged-finance-20261222`. No grants, roles, functions, data, secrets or migrations were changed.
