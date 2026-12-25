@@ -12,7 +12,7 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 **Engineer contribution rules:** [CONTRIBUTING.md](CONTRIBUTING.md). Read this after the handoff and before opening a change.
 
-**Active integration candidate:** [PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) on branch `integration/rinovyx-v1-staged-finance-20261222` (open, Draft, not merged as of 2026-12-23). This is a working candidate, not an approved production baseline.
+**Active integration candidate:** [PR #365](https://github.com/hamidyaghobi70-beep/infinyx/pull/365) on branch `integration/rinovyx-v1-staged-finance-20261222` (open, Draft, not merged as of 2026-12-25). This is a working candidate, not an approved production baseline.
 
 Read these references first for product, finance, category, assistant and fulfilment decisions:
 
@@ -35,12 +35,12 @@ Open implementation and release gates remain tracked in Issues #338–#340 and t
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
 - Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
 - Exactly eight top-level product categories are enabled; all use the same 7% rate.
-- Buyer pays the fixed 7% platform commission on eligible merchandise value to RINOVYX as the order deposit by manual transfer. A transfer declaration or receipt image is not proof of receipt: the order is confirmed only after an authorized RINOVYX admin verifies actual receipt and commits the immutable `deposit_verified` event. At that point, the full 7% is recognized immediately as RINOVYX platform revenue; it is not seller money and is not held pending delivery or the two-hour response window. The seller receives the remaining 93% directly from the buyer; that amount is outside RINOVYX custody, revenue, expenses and refund operations. Any valid refund obligation from the platform's 7% is a separate, authorized and auditable revenue reversal linked to the original journal. Delivery and the two-hour buyer confirmation/objection window govern operational order status and case handling only. Silence does not waive later statutory rights.
+- Buyer pays the fixed 7% platform commission on eligible merchandise value to RINOVYX by manual transfer; the buyer-facing term is «کارمزد», not «بیعانه». A transfer declaration or receipt image is not proof of receipt: the order is confirmed only after an authorized RINOVYX admin verifies actual receipt and commits the immutable `deposit_verified` event. At that point, the full 7% is recognized immediately as RINOVYX platform revenue; it is not seller money and is not held pending delivery or the two-hour response window. The seller receives the remaining 93% directly from the buyer; that amount is outside RINOVYX custody, revenue, expenses and refund operations. Any valid refund obligation from the platform's 7% is a separate, authorized and auditable revenue reversal linked to the original journal. Delivery and the two-hour buyer confirmation/objection window govern operational order status and case handling only. Silence does not waive later statutory rights.
 - Delivery time, method, place and cost are determined only by the seller and buyer through their direct agreement. RINOVYX does not impose a delivery deadline, approve extensions, set shipping charges or penalize seller delivery timing.
 - After a valid seller delivery notice, the buyer has a separate **2-hour confirmation/objection window** for operational order and case handling. This does not determine or defer recognition of the platform's 7% revenue. A seller notice alone is not proof of successful delivery. Statutory consumer rights remain separate.
 - Only the product-marketing assistant (Rina) is in V1. Buyer and seller assistants are deferred to V2.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
-- No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
+- No live commission collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
 
 ## Engineering baseline
 
