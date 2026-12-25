@@ -286,6 +286,15 @@ jobs:
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = 'rinovyx_runtime';
             appUrl.password = password;
+            const runtime = new Pool({ connectionString: appUrl.toString(), max: 1 });
+            try {
+              const identity = await runtime.query('SELECT current_user AS role_name');
+              if (identity.rows[0]?.role_name !== 'rinovyx_runtime') {
+                throw new Error('Runtime test URL did not authenticate as rinovyx_runtime.');
+              }
+            } finally {
+              await runtime.end();
+            }
             appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
           } finally {
             await admin.end();
@@ -641,6 +650,15 @@ jobs:
             const appUrl = new URL(process.env.DATABASE_URL);
             appUrl.username = 'rinovyx_runtime';
             appUrl.password = password;
+            const runtime = new Pool({ connectionString: appUrl.toString(), max: 1 });
+            try {
+              const identity = await runtime.query('SELECT current_user AS role_name');
+              if (identity.rows[0]?.role_name !== 'rinovyx_runtime') {
+                throw new Error('Runtime test URL did not authenticate as rinovyx_runtime.');
+              }
+            } finally {
+              await runtime.end();
+            }
             appendFileSync(process.env.GITHUB_ENV, `INFINYX_TEST_DATABASE_URL=${appUrl.toString()}\n`);
           } finally {
             await pool.end();
