@@ -29,6 +29,10 @@ exports.up = pgm => pgm.sql(`
   INSERT INTO public.platform_role_permissions(role_key, permission_key)
   VALUES ('platform_finance_refund_operator', 'platform.finance.refund.complete');
 
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
     p_actor_user_id uuid, p_permission text, p_reason_code text
   ) RETURNS void
@@ -56,6 +60,10 @@ exports.up = pgm => pgm.sql(`
        p_actor_user_id,NULL,'platform.authorization',p_permission,p_reason_code,clock_timestamp());
   END;
   $function$;
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
   CREATE TABLE public.rinovyx_refund_beneficiary_confirmations (
     confirmation_id uuid PRIMARY KEY,
@@ -151,6 +159,13 @@ exports.up = pgm => pgm.sql(`
   CREATE TRIGGER rinovyx_refund_completion_requires_bank_evidence
     BEFORE INSERT ON public.rinovyx_deposit_ledger_events
     FOR EACH ROW EXECUTE FUNCTION public.require_rinovyx_refund_bank_evidence_review();
+
+  REVOKE ALL ON FUNCTION public.reject_rinovyx_refund_review_mutation() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.require_rinovyx_refund_bank_evidence_review() FROM PUBLIC;
+
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
 
   CREATE FUNCTION public.platform_record_manual_refund_beneficiary(
     p_actor_user_id uuid,p_confirmation_id uuid,p_tenant_id text,p_order_id uuid,
@@ -348,14 +363,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_record_manual_refund_beneficiary(uuid,uuid,text,uuid,text,text,text,text,text,text)
-    OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.platform_complete_manual_refund(
-    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
-  ) OWNER TO infinyx_platform_finance_executor;
-
-  REVOKE ALL ON FUNCTION public.reject_rinovyx_refund_review_mutation() FROM PUBLIC;
-  REVOKE ALL ON FUNCTION public.require_rinovyx_refund_bank_evidence_review() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_record_manual_refund_beneficiary(uuid,uuid,text,uuid,text,text,text,text,text,text) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_complete_manual_refund(
     uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
@@ -365,6 +372,10 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund(
     uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
   ) TO infinyx_app;
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
   COMMENT ON TABLE public.rinovyx_refund_beneficiary_confirmations IS
     'Append-only buyer refund destination confirmation captured from a verified customer channel.';
