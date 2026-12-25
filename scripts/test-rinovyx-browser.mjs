@@ -1143,6 +1143,7 @@ try {
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
     await page.waitForURL("**/#room-orders");
     await page.locator("#room-orders:not([hidden])").waitFor();
+    await page.locator("#seller-reviews").waitFor({ state: "visible" });
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
