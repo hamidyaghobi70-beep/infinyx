@@ -290,13 +290,13 @@ ALTER FUNCTION public.rinovyx_list_buyer_saved_items(integer) OWNER TO infinyx_r
 REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) TO infinyx_app;
 
+COMMENT ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) IS
+  'Returns bounded public projections of the authenticated buyer saved products and storefronts only.';
 RESET ROLE;
 COMMENT ON TABLE public.rinovyx_buyer_saved_products IS
   'Buyer-owned saved product references across all published RINOVYX marketplace sellers; never stores private seller or buyer data.';
 COMMENT ON TABLE public.rinovyx_buyer_saved_sellers IS
   'Buyer-owned saved storefront references across the public RINOVYX marketplace.';
-COMMENT ON FUNCTION public.rinovyx_list_buyer_saved_items(integer) IS
-  'Returns bounded public projections of the authenticated buyer saved products and storefronts only.';
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_buyer_engagement_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_buyer_engagement_executor FROM CURRENT_USER;
 `);
