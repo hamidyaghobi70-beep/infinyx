@@ -223,7 +223,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
+    expect(response.text).toContain("ثبت سفارش و کارمزد رینوویکس");
     expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).not.toContain("بیعانه");
     expect(response.text).toContain("هزینه ارسال جدا از مبلغ کالا و کارمزد است");
@@ -308,7 +308,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
     expect(response.text).toContain("اطلاعات تماس و نشانی من فقط برای هماهنگی همین سفارش استفاده شود");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
+    expect(response.text).toContain("ثبت سفارش و کارمزد رینوویکس");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
@@ -324,7 +324,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('credentials:"same-origin"');
     expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
-    expect(response.text).toContain("ثبت سفارش و کارمزد خدمات رینوویکس");
+    expect(response.text).toContain("ثبت سفارش و کارمزد رینوویکس");
     expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
 
 
