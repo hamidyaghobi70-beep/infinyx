@@ -553,7 +553,11 @@ async function newPage(workspaceResponse, contextOptions = {}) {
 
 async function openSellerRoom(page, roomId) {
   const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
-  await navigation.locator('a[href="#' + roomId + '"]').click();
+  const link = navigation.locator('a[href="#' + roomId + '"]');
+  if (!(await link.isVisible())) {
+    await page.locator(".seller-mobile-menu").click();
+  }
+  await link.click();
   await page.locator("#" + roomId).waitFor({ state: "visible" });
 }
 
