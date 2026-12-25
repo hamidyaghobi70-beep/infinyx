@@ -84,6 +84,13 @@ describe("Private Alpha runtime configuration", () => {
       .toMatchObject({ RINOVYX_AUTHENTICATED_API_ENABLED: true, HOST: "127.0.0.1" });
   });
 
+  it("rejects the privileged Neon migration-only login for authenticated application runtime", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      DATABASE_URL: "postgres://rinovyx_app:migration-only-test@127.0.0.1:5432/rinovyx_test"
+    })).toThrow(/migration-only/u);
+  });
+
   it("accepts only the explicit, fully configured private staging deployment mode", () => {
     expect(loadConfig(privateStagingEnvironment())).toMatchObject({
       NODE_ENV: "staging",
