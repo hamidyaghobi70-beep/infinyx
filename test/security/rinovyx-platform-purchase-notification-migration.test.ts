@@ -30,7 +30,7 @@ describe("RINOVYX platform purchase notifications migration 123", () => {
   it("binds notification contents to the immutable order snapshot and verified ledger event", () => {
     const sql = sqlText();
     const triggerStart = sql.indexOf("CREATE FUNCTION public.create_rinovyx_platform_purchase_notifications()");
-    const triggerEnd = sql.indexOf("ALTER FUNCTION public.create_rinovyx_platform_purchase_notifications()", triggerStart);
+    const triggerEnd = sql.indexOf("RESET ROLE;", triggerStart);
     expect(triggerStart).toBeGreaterThanOrEqual(0);
     expect(triggerEnd).toBeGreaterThan(triggerStart);
     const trigger = sql.slice(triggerStart, triggerEnd);
