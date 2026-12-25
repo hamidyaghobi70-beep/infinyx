@@ -82,3 +82,41 @@ The integration branch `integration/rinovyx-v1-staged-assembly-20261220` contain
 **Correction to interpretation:** migration `130` is the highest numbered migration, not the total number of migration files. The verified source count is 126; the existing CI expectation of 126 is correct and should not be changed merely because the highest prefix is 130.
 
 No Neon branch was modified and no application migration was applied during this verification.
+
+
+## 4. Current finance integration candidate verification (2026-12-25)
+
+The current candidate is branch `integration/rinovyx-v1-staged-finance-20261222`, exact head `ad1eb10192c0f056d745a790969c437daac639f7` at the time of this inspection. The older 126-file / 130-prefix inventory above describes the earlier staged-assembly branch and is not the current candidate inventory.
+
+### Current migration source inventory
+
+- The current candidate contains **183 migration files** with numeric prefixes spanning `001` through `187`.
+- Prefixes `017`, `018`, `019`, and `090` are absent. The repository checker requires valid filenames, unique prefixes, strictly increasing order, and valid JavaScript syntax; it does not require contiguous numbering.
+- The current candidate's PostgreSQL 17 Migration Rehearsal passed on the exact head. It validated migration sources, provisioned the least-privilege application role, applied the complete chain, compared the ordered `public.pgmigrations` ledger with the source inventory, and verified that a second migration run was a no-op.
+- Exact-head PR CI passed all nine jobs after the initially cancelled macOS Node 24 job was rerun. The PR Browser E2E, Core Engine v1, authenticated-principal security tests, and PostgreSQL 17 Migration Rehearsal also passed. These are repository CI results, not proof of a Neon migration.
+
+### Current read-only Neon state
+
+Project: `still-star-62000138` (`rinovyx-test`), PostgreSQL 17.
+
+- Default `main` branch: `br-royal-math-bg3qxfxf`, currently reported `ready`. Database `rinovyx_test` has an empty `public` schema; no application tables or `pgmigrations` ledger were found.
+- Dedicated staging branch: `rinovyx-staging-free-20261216` (`br-morning-tree-bgukr5ys`), currently reported `ready`. Its `neon_auth` schema contains nine Auth tables; its `public` schema has no application tables or migration ledger.
+- `rinovyx-migration-validation-20261212` remains present and ready. The older `rinovyx-migration-validation` and `rinovyx-migration-audit-20261210` branches are archived.
+- These branch and schema details were obtained through read-only inspection. No application migration was applied to Neon, and no Neon schema, branch, credential, or compute setting was changed.
+
+### Workflow distinction and staging gate
+
+- `.github/workflows/rinovyx-free-neon-staging-migrations.yml` is the disposable **PostgreSQL 17 Migration Rehearsal**. It does not connect to Neon.
+- `.github/workflows/rinovyx-neon-staging-migrations.yml` is the separate guarded workflow for the dedicated Neon staging branch. It validates the exact Neon endpoint, database, dedicated `rinovyx_migrator` role, TLS, and schema-create permission before applying migrations and checking the ledger/idempotent rerun.
+- The Neon staging workflow has not been run for this candidate. A successful PostgreSQL 17 rehearsal does not replace that staging run. Do not trigger it until the staging secret and role are independently confirmed and the operator explicitly authorizes applying the candidate migration chain to that persistent staging database.
+
+### Financial and delivery policy reconciliation
+
+The current candidate includes forward-only migrations that supersede older behavior; do not infer current policy from historical migrations in isolation:
+
+- Migration 148 enforces the universal 700-basis-point (7%) rate for existing and newly added categories through a default and insert guard.
+- Migration 156 recognizes the platform's 7% commission after an authorized manual `deposit_verified` event. Delivery and buyer-response workflows do not gate revenue recognition; the buyer's payment declaration alone is not proof of receipt.
+- Migration 157 publishes the current V1 immediate-revenue policy version.
+- Migration 159 retires platform-imposed seller delivery deadlines. Delivery terms remain an agreement between buyer and seller.
+
+This section supersedes only the older candidate's inventory and workflow-status statements above; it does not authorize a production migration, merge, release, or deployment.
