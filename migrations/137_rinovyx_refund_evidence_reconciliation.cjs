@@ -47,6 +47,10 @@ exports.up = pgm => pgm.sql(`
     BEFORE INSERT ON public.rinovyx_refund_bank_evidence_reviews
     FOR EACH ROW EXECUTE FUNCTION public.lock_rinovyx_refund_evidence_review_insert();
 
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE FUNCTION public.platform_refund_evidence_reconciliation_state(
     p_actor_user_id uuid,
     p_evidence_review_id uuid,
@@ -118,8 +122,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text)
-    OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) TO infinyx_app;
 
@@ -151,6 +153,10 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_identity_mutation() FROM PUBLIC;
 
+  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
+  SET LOCAL ROLE infinyx_platform_refund_order_executor;
+
   CREATE FUNCTION public.platform_lock_refund_order(
     p_actor_user_id uuid,
     p_tenant_id text,
@@ -181,8 +187,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_lock_refund_order(uuid,text,uuid)
-    OWNER TO infinyx_platform_refund_order_executor;
   ALTER FUNCTION public.platform_record_manual_refund_beneficiary(
     uuid,uuid,text,uuid,text,text,text,text,text,text
   ) OWNER TO infinyx_platform_refund_order_executor;
@@ -192,6 +196,14 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_lock_refund_order(uuid,text,uuid) TO infinyx_app;
 
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
+  REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
+
   COMMENT ON FUNCTION public.platform_refund_evidence_reconciliation_state(uuid,uuid,text,text,integer,text) IS
     'Permission-checked reconciliation of a deterministic private refund evidence object after uncertain commit; returns matched, mismatch, unreferenced or absent without exposing object metadata.';
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 `);
