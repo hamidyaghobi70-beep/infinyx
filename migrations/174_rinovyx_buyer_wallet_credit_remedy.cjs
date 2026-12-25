@@ -219,8 +219,10 @@ $function$;
 GRANT infinyx_platform_wallet_credit_approval_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 ALTER FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text)
   OWNER TO infinyx_platform_wallet_credit_approval_executor;
+SET LOCAL ROLE infinyx_platform_wallet_credit_approval_executor;
 REVOKE ALL ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) TO infinyx_app;
+RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_list_buyer_wallet_credit_offers()
 RETURNS jsonb
@@ -263,8 +265,6 @@ $function$;
 GRANT infinyx_rinovyx_wallet_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
 GRANT CREATE ON SCHEMA public TO infinyx_rinovyx_wallet_executor;
 ALTER FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() OWNER TO infinyx_rinovyx_wallet_executor;
-REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() TO infinyx_app;
 
 CREATE FUNCTION public.rinovyx_elect_buyer_wallet_credit(requested_order_id uuid)
 RETURNS jsonb
@@ -353,8 +353,6 @@ BEGIN
 END;
 $function$;
 ALTER FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) OWNER TO infinyx_rinovyx_wallet_executor;
-REVOKE ALL ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) TO infinyx_app;
 
 CREATE FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit()
 RETURNS trigger
@@ -380,22 +378,28 @@ BEGIN
 END;
 $function$;
 ALTER FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() OWNER TO infinyx_rinovyx_wallet_executor;
-REVOKE ALL ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() FROM PUBLIC;
 CREATE TRIGGER a_rinovyx_wallet_credit_cash_refund_guard
   BEFORE INSERT ON public.rinovyx_deposit_ledger_events
   FOR EACH ROW EXECUTE FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit();
 
 REVOKE ALL ON FUNCTION public.reject_rinovyx_wallet_credit_remedy_mutation() FROM PUBLIC;
+SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
+REVOKE ALL ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rinovyx_list_buyer_wallet_credit_offers() TO infinyx_app;
+REVOKE ALL ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) TO infinyx_app;
+REVOKE ALL ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() FROM PUBLIC;
+COMMENT ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) IS
+  'Buyer-initiated, idempotent wallet-credit election; atomically posts contra-revenue/liability journal and immutable wallet ledger credit.';
+COMMENT ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() IS
+  'Serializes refund event insertion with buyer wallet election and prevents cash refund after wallet credit has been elected.';
+RESET ROLE;
 COMMENT ON TABLE public.rinovyx_buyer_wallet_credit_approvals IS
   'Append-only platform-finance approvals for a full, already-recognized RINOVYX fee remedy. Approval alone does not grant credit.';
 COMMENT ON TABLE public.rinovyx_buyer_wallet_remedy_elections IS
   'Append-only buyer consent to receive an approved eligible RINOVYX fee remedy as non-cash wallet credit; blocks a duplicate cash refund.';
 COMMENT ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) IS
   'MFA-gated platform-finance approval for a full verified and immediately recognized fee refund while an eligible buyer case remains open/responded.';
-COMMENT ON FUNCTION public.rinovyx_elect_buyer_wallet_credit(uuid) IS
-  'Buyer-initiated, idempotent wallet-credit election; atomically posts contra-revenue/liability journal and immutable wallet ledger credit.';
-COMMENT ON FUNCTION public.guard_rinovyx_cash_refund_after_wallet_credit() IS
-  'Serializes refund event insertion with buyer wallet election and prevents cash refund after wallet credit has been elected.';
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_wallet_credit_approval_executor;
   REVOKE SET OPTION FOR infinyx_platform_wallet_credit_approval_executor FROM CURRENT_USER;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
