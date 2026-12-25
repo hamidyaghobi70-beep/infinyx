@@ -87,7 +87,11 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
         has_table_privilege('infinyx_app', c.oid, 'INSERT') AS can_insert,
         has_table_privilege('infinyx_app', c.oid, 'UPDATE') AS can_update,
         has_table_privilege('infinyx_app', c.oid, 'DELETE') AS can_delete,
-        has_table_privilege('infinyx_app', c.oid, 'TRUNCATE') AS can_truncate
+        has_table_privilege('infinyx_app', c.oid, 'TRUNCATE') AS can_truncate,
+        has_table_privilege('rinovyx_runtime', c.oid, 'SELECT') AS runtime_can_select,
+        has_table_privilege('rinovyx_runtime', c.oid, 'INSERT') AS runtime_can_insert,
+        has_table_privilege('rinovyx_runtime', c.oid, 'UPDATE') AS runtime_can_update,
+        has_table_privilege('rinovyx_runtime', c.oid, 'DELETE') AS runtime_can_delete
       FROM pg_catalog.pg_class c
       WHERE c.oid = 'public.rinovyx_protected_operation_audit_events'::regclass
     `);
@@ -98,7 +102,11 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
       can_insert: true,
       can_update: false,
       can_delete: false,
-      can_truncate: false
+      can_truncate: false,
+      runtime_can_select: true,
+      runtime_can_insert: true,
+      runtime_can_update: false,
+      runtime_can_delete: false
     });
   });
 });
