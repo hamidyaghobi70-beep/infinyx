@@ -64,6 +64,8 @@ services:
         sync: false
       - key: API_AUDIENCE
         sync: false
+      - key: RINOVYX_REAL_MONEY_ENABLED
+        sync: false
       - key: OIDC_MFA_REQUIRED_ACR
         sync: false
       - key: OIDC_MFA_REQUIRED_AMR
