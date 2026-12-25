@@ -91,6 +91,12 @@ exports.up = pgm => pgm.sql(`
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'INSERT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'UPDATE') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'DELETE') IS NOT TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'TRUNCATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'TRUNCATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identities', 'TRUNCATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_external_identity_lifecycle', 'TRUNCATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.user_account_session_revocation_outbox', 'TRUNCATE') IS TRUE
+       OR has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'TRUNCATE') IS TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.user_external_identities', 'SELECT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.user_external_identity_lifecycle', 'SELECT') IS NOT TRUE
        OR has_table_privilege('rinovyx_runtime', 'public.user_account_security', 'SELECT') IS NOT TRUE
