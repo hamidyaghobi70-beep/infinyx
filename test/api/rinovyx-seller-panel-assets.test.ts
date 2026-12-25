@@ -77,7 +77,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
     expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
-    expect(page.text).not.toContain("پس از تحویل موفق، بابت کمیسیون فروشنده منظور می‌شود");
+    expect(page.text).not.toContain("پس از تحویل موفق، بابت کارمزد رینوویکس منظور می‌شود");
     expect(page.text).not.toContain("مهلت تحویل فروشنده");
   });
 
