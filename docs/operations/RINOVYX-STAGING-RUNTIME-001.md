@@ -1,3 +1,20 @@
+> **SUPERSEDED OPERATIONAL SNAPSHOT — 2026-12-25**
+>
+> This document records an earlier Private Staging proposal. For the current RINOVYX V1 Free Staging design, use `docs/operations/RINOVYX-FREE-HOSTING-PROFILE-20261225.md` and the current evidence in PR #365. Do not follow older statements below that say the Neon branch has no migrations or that the current target is a private Render service with a persistent disk.
+>
+> **Current verified state (read-only checks):**
+> - Neon project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`, PostgreSQL 17.12. Migration ledger is at migration 197 (228 ledger rows; latest recorded migration name is `197_rinovyx_private_product_image_file_limit`).
+> - A direct connection as `rinovyx_runtime` succeeded. The role is a separate login from privileged migration identity `rinovyx_app`; never use the migration credential as runtime.
+> - Neon private bucket `rinovyx-private-assets` exists and is empty. Provider-backed object PUT/HEAD/GET/DELETE, isolated cleanup-worker credentials, and durable physical cleanup remain unverified; product-image upload remains fail-closed.
+> - Current public schema inventory: 147 tables, 120 with RLS enabled and forced. A read-only catalog inventory found 194 SECURITY DEFINER functions, 100 executable by `rinovyx_runtime`; these require function-by-function authorization/tenant-scope review before pilot acceptance.
+> - Render workspace contains only the existing `rinovyx-preview` static site. Blueprint `exs-dcn1oncs728c73ctc810` has a reviewed Free web-service plan for Frankfurt, with root and wildcard domains, but has zero provisioned resources. The plan requires 11 manual environment values and generates 5 secrets. No approval, service creation, deployment, or billing change has occurred.
+> - The Render Free web service has no persistent disk and may sleep when idle. The delivery-deadline worker remains disabled. OIDC/MFA provider claims and callback values are not yet established.
+> - The registrar nameserver update and Cloudflare activation have not been independently verified by this document. Do not infer DNS readiness from a Cloudflare zone export alone.
+>
+> **Release boundary:** this status does not authorize Blueprint approval, service provisioning, deployment, merge, production migration, paid upgrades, real-money transactions, or enabling automated delivery deadlines. Keep all of those gated by the existing explicit approval rules.
+>
+> This banner supersedes conflicting historical operational statements below; the older proposal is retained only as an audit trail.
+
 # RINOVYX Private Staging Runtime — R0.1
 
 - ID: RINOVYX-STAGING-RUNTIME-001
