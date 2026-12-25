@@ -7,6 +7,10 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    -- This migration runs after 039 has removed the temporary SET membership.
+    -- Re-enable SET ROLE only for this ownership transfer; do not inherit finance privileges.
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
     GRANT SELECT (job_id, tenant_id, receipt_id, due_at, state, last_error_code, created_at)
       ON public.rinovyx_commission_suspension_outbox TO infinyx_platform_finance_executor;
     GRANT SELECT (receipt_id, tenant_id, order_id, amount_minor_units, currency_code, received_at)
@@ -75,6 +79,7 @@ exports.up = pgm => {
 
     ALTER FUNCTION public.platform_list_due_commission_reviews(uuid)
       OWNER TO infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
     REVOKE ALL ON FUNCTION public.platform_list_due_commission_reviews(uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_due_commission_reviews(uuid) TO infinyx_app;
   `);
