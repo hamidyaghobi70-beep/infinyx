@@ -328,6 +328,7 @@ exports.up = pgm => pgm.sql(`
   $function$;
 
   GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_identity_executor;
+  RESET ROLE;
   GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
     OWNER TO infinyx_seller_identity_executor;
@@ -365,6 +366,7 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  SET LOCAL ROLE infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
   RESET ROLE;
