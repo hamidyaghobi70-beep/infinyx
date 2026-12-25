@@ -45,6 +45,15 @@ exports.up = pgm => pgm.sql(`
 
   GRANT USAGE ON SCHEMA public TO infinyx_app;
 
+  REVOKE ALL PRIVILEGES ON TABLE public.web_sessions FROM infinyx_app;
+  REVOKE ALL PRIVILEGES ON TABLE public.web_login_transactions FROM infinyx_app;
+  REVOKE ALL PRIVILEGES ON TABLE public.user_account_security,
+                                         public.user_external_identities,
+                                         public.user_external_identity_lifecycle,
+                                         public.user_account_session_revocation_outbox,
+                                         public.identity_session_revocation_outbox
+    FROM infinyx_app;
+
   GRANT SELECT, INSERT, UPDATE
     ON TABLE public.web_sessions TO infinyx_app;
 
