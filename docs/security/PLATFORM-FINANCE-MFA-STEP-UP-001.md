@@ -17,6 +17,12 @@ Status: Implemented in PR #143 draft; provider-specific configuration and indepe
 
 ## Provider configuration
 
+## Provider selection evidence (2026-12-25)
+
+- **Keycloak is the current preferred candidate for staging**, not yet an approved live provider. Its official 26.6.4 administration guide documents ACR-to-LoA mapping, step-up authentication using the OIDC `claims` / `acr_values` request, OTP as a second factor, and server-side minimum-ACR enforcement. The staging realm must explicitly bind the MFA flow, enable the `acr` client scope/protocol mapper, configure a non-weak minimum ACR, and emit the exact configured `acr`, `amr`, and fresh `auth_time` in a signed ID token. References: https://www.keycloak.org/docs/26.6.4/server_admin/index.html and https://www.keycloak.org/docs/26.6.4/server_admin/
+- **ZITADEL is not approved for this contract yet.** Its current public claims reference lists `acr` in the ID token but leaves its value and description as “TBA”; it documents `amr` and `auth_time`, but does not establish a verifiable ACR/LoA mapping suitable for this exact step-up gate. Do not select it based on MFA support alone. Reference: https://zitadel.com/docs/apis/openidoauth/claims
+- The repository's existing Keycloak CI harness is not evidence of live MFA: it tests ordinary OIDC login and session lifecycle, not an actual OTP challenge and resulting signed MFA claims. A real staging realm must pass an end-to-end claim capture and negative test before its values are entered into Render.
+
 ## Verification boundary
 
 The automated Keycloak interoperability harness currently proves ordinary Authorization Code + PKCE login and the PostgreSQL-backed BFF session lifecycle. It does **not** prove that the configured Keycloak realm presents an actual OTP challenge or emits the required ACR/AMR values after successful second-factor completion. Until a realm with an enforced MFA flow is exercised and its signed ID-token claims are captured and verified, provider-specific MFA assurance remains an external acceptance gate; do not infer OTP enforcement from `acr_values`, `prompt=login`, or `max_age=0` alone.
