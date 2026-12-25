@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, QueryResultRow } from "pg";
 import {
   AUDIT_EVENT_TYPES,
   AuditPersistenceError,
@@ -8,7 +8,7 @@ import {
   type AuditRecord
 } from "./audit-persistence.js";
 
-interface AuditRow {
+interface AuditRow extends QueryResultRow {
   readonly sequence: string | number;
   readonly event_id: string;
   readonly schema_version: number;
@@ -266,7 +266,7 @@ function toRecord(row: AuditRow): AuditRecord {
   if (!Number.isSafeInteger(sequence) || sequence < 1) {
     throw new AuditPersistenceError("AUDIT_STORAGE_UNAVAILABLE", "PostgreSQL Audit sequence is outside the supported numeric range.", row.event_id);
   }
-  const recordedAt = new Date(row.recorded_at);
+  const recordedAt = row.recorded_at instanceof Date ? row.recorded_at : new Date(row.recorded_at);
   if (!Number.isFinite(recordedAt.getTime())) {
     throw new AuditPersistenceError("AUDIT_STORAGE_UNAVAILABLE", "PostgreSQL returned an invalid Audit recording timestamp.", row.event_id);
   }
