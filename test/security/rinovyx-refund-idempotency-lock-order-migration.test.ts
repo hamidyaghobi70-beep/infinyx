@@ -22,9 +22,22 @@ describe("RINOVYX refund idempotency lock-order migration 139", () => {
   });
 
   it("preserves the privileged owner and execute-only application grant", () => {
-    expect(migration).toContain("OWNER TO infinyx_platform_refund_order_executor");
+    expect(migration).toContain("GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    expect(migration).toContain("GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor");
+    expect(migration).toContain("SET LOCAL ROLE infinyx_platform_refund_order_executor");
+    expect(migration).toContain("RESET ROLE");
+    expect(migration).toContain("REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor");
+    expect(migration).toContain("REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER");
+    expect(migration).not.toContain("OWNER TO infinyx_platform_refund_order_executor");
     expect(migration).toContain("REVOKE ALL ON FUNCTION public.platform_complete_manual_refund");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund");
+    const roleAt = migration.indexOf("SET LOCAL ROLE infinyx_platform_refund_order_executor");
+    const replaceAt = migration.indexOf("CREATE OR REPLACE FUNCTION public.platform_complete_manual_refund");
+    const grantAt = migration.indexOf("GRANT EXECUTE ON FUNCTION public.platform_complete_manual_refund");
+    const resetAt = migration.indexOf("RESET ROLE", grantAt);
+    expect(replaceAt).toBeGreaterThan(roleAt);
+    expect(grantAt).toBeGreaterThan(replaceAt);
+    expect(resetAt).toBeGreaterThan(grantAt);
     expect(migration).toContain("forward-only");
   });
 });
