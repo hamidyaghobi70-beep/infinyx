@@ -1534,7 +1534,7 @@ export function createRinovyxStoreRouter(
           }
           if (saved.outcome === "quota_exceeded") {
             await enqueueProductImageCleanup(
-              principal, tenantId, productId, objectKey, "store_quota_exceeded"
+              principal, tenantId, productId, objectKey, "upload_verification_failed"
             ).catch(() => false);
             response.status(409).json({
               error: "store_image_quota_exceeded",
