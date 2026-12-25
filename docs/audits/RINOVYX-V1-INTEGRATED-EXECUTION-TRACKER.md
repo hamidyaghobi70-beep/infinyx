@@ -512,3 +512,9 @@ A separate read-only query was run after the isolated PostgreSQL rehearsal; no N
 - Before applying any migration, the workflow provisions `infinyx_app` only if absent, verifies that it is NOLOGIN, non-superuser, non-CREATEROLE, non-CREATEDB, non-BYPASSRLS and has no inherited role memberships, and fails closed rather than altering an existing role.
 - A static security test now covers the manual gate, repository-variable gate, migration-only credential boundary, role provisioning order and fail-closed checks.
 - These are workflow/code/documentation changes only. The Neon workflow was not dispatched, the enable variable was not changed, no Neon role or secret was modified, and no Neon migration was applied.
+
+
+### Independent review preparation — 2026-12-25
+
+- Prepared `docs/audits/RINOVYX-DEEPSEEK-SECURITY-REVIEW-PACKET.md` for the required independent DeepSeek review. It includes the current candidate scope, security-sensitive migrations, role/RLS questions, financial invariants, automated evidence and a required findings format.
+- DeepSeek review has **not** been performed or received yet. No claim of independent approval is made.
