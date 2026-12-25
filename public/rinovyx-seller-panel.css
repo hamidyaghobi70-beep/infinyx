@@ -831,3 +831,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   background:linear-gradient(180deg,#8b5cf6,#c026d3,#fb365f,#3b82f6);
   pointer-events:none;
 }
+
+
+/* Final cascade guard: override the legacy light-theme body:has(.layout) rule. */
+:root{color-scheme:dark!important}
+body:has(.layout){
+  color-scheme:dark!important;
+  color:#fbf9ff!important;
+  background:
+    radial-gradient(ellipse at 82% -12%,rgba(59,130,246,.19),transparent 36%),
+    radial-gradient(ellipse at 7% 15%,rgba(139,92,246,.18),transparent 38%),
+    radial-gradient(ellipse at 92% 78%,rgba(192,38,211,.10),transparent 34%),
+    radial-gradient(ellipse at 15% 92%,rgba(251,54,95,.09),transparent 32%),
+    #050407!important;
+}
