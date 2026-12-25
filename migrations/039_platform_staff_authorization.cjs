@@ -766,11 +766,6 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
 
-    -- Remove the explicit SET-enabled membership after the ownership transfers.
-    -- PostgreSQL retains the creator's ADMIN-only membership; the migration login
-    -- is therefore privileged and must never be reused as an application runtime role.
-    REVOKE infinyx_platform_finance_executor FROM CURRENT_USER;
-
     REVOKE ALL ON public.platform_staff_accounts,
       public.platform_roles, public.platform_role_permissions,
       public.platform_staff_role_assignments FROM PUBLIC;
@@ -783,6 +778,11 @@ exports.up = (pgm) => {
     ALTER TABLE public.platform_role_permissions FORCE ROW LEVEL SECURITY;
     ALTER TABLE public.platform_staff_role_assignments ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.platform_staff_role_assignments FORCE ROW LEVEL SECURITY;
+
+    -- Remove the explicit SET-enabled membership only after every schema/table
+    -- operation is complete. PostgreSQL retains the creator's ADMIN-only membership;
+    -- this privileged migration login must never be reused as an application role.
+    REVOKE infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
 
