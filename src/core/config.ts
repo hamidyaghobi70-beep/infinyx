@@ -206,6 +206,23 @@ const environmentSchema = z.object({
 
   if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) return;
 
+  // Neon migration credentials are intentionally privileged and must never be
+  // accepted as the authenticated application's runtime database identity.
+  if (config.DATABASE_URL) {
+    try {
+      const databaseUsername = decodeURIComponent(new URL(config.DATABASE_URL).username).toLowerCase();
+      if (databaseUsername === "rinovyx_app") {
+        context.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "The rinovyx_app identity is migration-only and cannot be used by the authenticated application runtime."
+        });
+      }
+    } catch {
+      // Connection-string syntax is validated by the PostgreSQL pool boundary.
+    }
+  }
+
   if (config.NODE_ENV === "production") {
     context.addIssue({
       code: "custom",
