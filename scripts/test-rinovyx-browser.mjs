@@ -1112,7 +1112,7 @@ try {
     await page.locator(".seller-nav-group").first().waitFor();
     assert.equal(await page.locator(".seller-nav-group").count(), 7);
     assert.equal(await page.locator(".seller-room-panel").count(), 7);
-    await page.locator("#seller-account-settings").waitFor();
+    await page.locator("#seller-account-settings").waitFor({ state: "attached" });
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1,
@@ -1148,6 +1148,7 @@ try {
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
     assert.match(await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(), /عضو · نامشخص/u,
       "unrecognized member role/status values must use safe fallback labels");
