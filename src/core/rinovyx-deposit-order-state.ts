@@ -135,7 +135,7 @@ export function transitionRinovyxDepositOrder(
   throw new RinovyxInvalidDepositOrderTransitionError(event, state);
 }
 
-/** Seller contact is disclosed only after seller acceptance, for this order. */
+/** Seller contact is disclosed for this order immediately after verified deposit confirmation. */
 export function canRevealRinovyxSellerContact(orderStatus: RinovyxDepositOrderStatus): boolean {
-  return new Set<RinovyxDepositOrderStatus>(["seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"]).has(orderStatus);
+  return new Set<RinovyxDepositOrderStatus>(["confirmed", "seller_accepted", "preparing", "ready_for_delivery", "dispatched", "delivered"]).has(orderStatus);
 }
