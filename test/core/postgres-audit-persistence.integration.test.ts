@@ -83,6 +83,7 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
   it("enforces RLS and append-only application privileges", async () => {
     const result = await pool!.query(`
       SELECT c.relrowsecurity, c.relforcerowsecurity,
+        has_schema_privilege('rinovyx_runtime', 'public', 'USAGE') AS runtime_can_use_schema,
         has_table_privilege('infinyx_app', c.oid, 'SELECT') AS can_select,
         has_table_privilege('infinyx_app', c.oid, 'INSERT') AS can_insert,
         has_table_privilege('infinyx_app', c.oid, 'UPDATE') AS can_update,
@@ -108,6 +109,7 @@ describe.skipIf(!databaseUrl)("PostgresAuditPersistence", () => {
     expect(result.rows[0]).toMatchObject({
       relrowsecurity: true,
       relforcerowsecurity: true,
+      runtime_can_use_schema: true,
       can_select: true,
       can_insert: true,
       can_update: false,
