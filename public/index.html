@@ -1082,7 +1082,11 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             imageInput.value="";
             imagePreview.src="/api/store/products/"+encodeURIComponent(item.productId)+"/image?tenantId="+encodeURIComponent(selectedTenantId)+"&v="+Date.now();
             imagePreview.hidden=false;
-            imageGateNote.textContent="تصویر پس از بازگشایی و حذف فراداده، به‌صورت خصوصی ذخیره شد.";
+            const usedMiB=Number(result.usedBytes)/1048576;
+            const quotaMiB=Number(result.quotaBytes)/1048576;
+            imageGateNote.textContent=Number.isFinite(usedMiB)&&Number.isFinite(quotaMiB)
+              ?"تصویر امن ذخیره شد؛ مصرف فروشگاه: "+usedMiB.toFixed(2)+" از "+quotaMiB.toFixed(0)+" مگابایت."
+              :"تصویر پس از بازگشایی و حذف فراداده، به‌صورت خصوصی ذخیره شد.";
           }catch(error){
             const code=error instanceof Error?error.message:"";
             imageGateNote.textContent=code==="private_object_storage_unavailable"||code==="private_product_image_upload_unavailable"
