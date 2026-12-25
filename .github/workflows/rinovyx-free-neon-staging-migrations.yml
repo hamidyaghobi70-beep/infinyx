@@ -33,7 +33,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rinovyx_migration_rehearsal
       DATABASE_SSL: disable
       NODE_ENV: test
     steps:
@@ -53,6 +52,8 @@ jobs:
         run: npm run db:migrate:check
 
       - name: Provision least-privilege app role and isolated migration runner
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rinovyx_migration_rehearsal
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync } from 'node:fs';
