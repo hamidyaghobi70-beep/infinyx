@@ -15,7 +15,7 @@ This implementation adds authenticated seller API support and a seller-panel upl
   - The normalizer is implemented in application code and cannot be bypassed by an environment flag. The API still fails closed when private object storage is not configured and attested.
   - The browser never receives an upload URL. The server performs the short-lived signed PUT, then verifies object size and content type using a signed HEAD request.
   - Only after storage verification does the server commit tenant-bound metadata and a SHA-256 digest under forced PostgreSQL RLS.
-  - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference before attempting best-effort deletion of the previous private object.
+  - Uploaded objects are written with private no-store cache metadata. Replacing an image commits the new object reference and transactionally queues the previous unreferenced object for the isolated cleanup worker; it is not assumed to be deleted immediately.
 - `GET /api/store/products/:productId/image?tenantId=...`
   - Requires `product.read` and active tenant authorization.
   - The server uses an internal 120-second signed GET, verifies the downloaded size, MIME signature, and SHA-256 digest against database metadata, then streams the bytes through the authenticated API with `Cache-Control: no-store`, `nosniff`, and same-origin resource policy. The signed storage URL is never returned to the browser.
