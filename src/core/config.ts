@@ -267,6 +267,21 @@ const environmentSchema = z.object({
     }
   }
 
+  if (config.RINOVYX_AUDIT_STORAGE === "postgres" && config.DATABASE_URL) {
+    try {
+      const databaseUsername = decodeURIComponent(new URL(config.DATABASE_URL).username).toLowerCase();
+      if (databaseUsername !== "rinovyx_runtime") {
+        context.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "PostgreSQL Audit storage requires the dedicated rinovyx_runtime login."
+        });
+      }
+    } catch {
+      // Connection-string syntax is validated by the PostgreSQL pool boundary.
+    }
+  }
+
   if (config.NODE_ENV === "production") {
     context.addIssue({
       code: "custom",
