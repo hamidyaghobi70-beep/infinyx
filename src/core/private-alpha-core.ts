@@ -1,6 +1,7 @@
 import { CoreEngine } from "./core-engine.js";
 import type { CoreEngineOptions } from "./core-engine.js";
 import { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
+import type { AuditPersistencePort } from "./audit-persistence.js";
 
 /**
  * Private Alpha composition root. The SQLite writer remains host-owned and is
@@ -8,10 +9,12 @@ import { SQLiteAuditPersistence } from "./sqlite-audit-persistence.js";
  * Construction fails closed when the configured durable store cannot be opened.
  */
 export function createPrivateAlphaCore(
-  auditDatabasePath: string,
+  auditStorage: string | AuditPersistencePort,
   options: Omit<CoreEngineOptions, "auditPersistence"> = {}
 ): CoreEngine {
-  const auditPersistence = new SQLiteAuditPersistence(auditDatabasePath);
+  const auditPersistence = typeof auditStorage === "string"
+    ? new SQLiteAuditPersistence(auditStorage)
+    : auditStorage;
   try {
     const core = new CoreEngine({ ...options, auditPersistence });
     core.register({
