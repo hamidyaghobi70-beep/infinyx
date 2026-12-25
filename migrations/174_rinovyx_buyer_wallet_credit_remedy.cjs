@@ -222,6 +222,8 @@ ALTER FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,t
 SET LOCAL ROLE infinyx_platform_wallet_credit_approval_executor;
 REVOKE ALL ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) TO infinyx_app;
+COMMENT ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) IS
+  'MFA-gated platform-finance approval for a full verified and immediately recognized fee refund while an eligible buyer case remains open/responded.';
 RESET ROLE;
 
 CREATE FUNCTION public.rinovyx_list_buyer_wallet_credit_offers()
@@ -398,8 +400,6 @@ COMMENT ON TABLE public.rinovyx_buyer_wallet_credit_approvals IS
   'Append-only platform-finance approvals for a full, already-recognized RINOVYX fee remedy. Approval alone does not grant credit.';
 COMMENT ON TABLE public.rinovyx_buyer_wallet_remedy_elections IS
   'Append-only buyer consent to receive an approved eligible RINOVYX fee remedy as non-cash wallet credit; blocks a duplicate cash refund.';
-COMMENT ON FUNCTION public.platform_approve_buyer_wallet_credit(uuid,text,uuid,uuid,text,text) IS
-  'MFA-gated platform-finance approval for a full verified and immediately recognized fee refund while an eligible buyer case remains open/responded.';
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_wallet_credit_approval_executor;
   REVOKE SET OPTION FOR infinyx_platform_wallet_credit_approval_executor FROM CURRENT_USER;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
