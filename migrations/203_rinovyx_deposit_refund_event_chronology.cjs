@@ -87,11 +87,8 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
-  ALTER FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
-    OWNER TO infinyx_platform_refund_order_executor;
-  SET LOCAL ROLE infinyx_platform_refund_order_executor;
+  -- Revoke default PUBLIC/app/runtime execution while the migration owner
+  -- still owns the function, then transfer it to the dedicated executor.
   REVOKE ALL ON FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
     FROM PUBLIC, infinyx_app;
   DO $runtime_revoke$
@@ -101,7 +98,11 @@ exports.up = pgm => pgm.sql(`
     END IF;
   END;
   $runtime_revoke$;
-  RESET ROLE;
+
+  GRANT infinyx_platform_refund_order_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_refund_order_executor;
+  ALTER FUNCTION public.guard_rinovyx_deposit_refund_event_chronology()
+    OWNER TO infinyx_platform_refund_order_executor;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_refund_order_executor;
   REVOKE SET OPTION FOR infinyx_platform_refund_order_executor FROM CURRENT_USER;
   RESET ROLE;
