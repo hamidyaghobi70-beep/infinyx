@@ -187,16 +187,24 @@ describe("HTTP foundation", () => {
       request(demoApp).get("/login"),
       request(demoApp).get("/demo"),
       request(demoApp).get("/"),
-      request(demoApp).get("/health")
+      request(demoApp).get("/health"),
+      request(demoApp).get("/health").set("X-Forwarded-Proto", "https")
     ]);
     expect(unconfigured.status).toBe(503);
     expect(login.status).toBe(200);
     expect(login.headers["cache-control"]).toBe("no-store");
+    expect(login.headers["referrer-policy"]).toBe("no-referrer");
+    expect(login.headers["x-content-type-options"]).toBe("nosniff");
+    expect(login.headers["x-frame-options"]).toBe("DENY");
+    expect(login.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(login.text).toContain('action="/auth/login"');
     expect(unauthorizedPage.status).toBe(302);
     expect(unauthorizedPage.headers.location).toBe("/login");
     expect(unauthorizedRoot.status).toBe(302);
     expect(health.status).toBe(200);
+    expect(health.headers["strict-transport-security"]).toBeUndefined();
+    const secureHealth = await request(demoApp).get("/health").set("X-Forwarded-Proto", "https");
+    expect(secureHealth.headers["strict-transport-security"]).toBe("max-age=31536000");
   });
 
   it("authenticates with a secure session cookie and protects all demo routes", async () => {
@@ -301,6 +309,11 @@ describe("HTTP foundation", () => {
       demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
       demoOnly: true
     });
+    const financeLoginPage = await request(financeApp).get("/finance/login");
+    expect(financeLoginPage.status).toBe(200);
+    expect(financeLoginPage.headers["x-frame-options"]).toBe("DENY");
+    expect(financeLoginPage.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+
     const unauthorized = await request(financeApp).get("/platform/finance");
     expect(unauthorized.status).toBe(302);
     expect(unauthorized.headers.location).toBe("/finance/login");
