@@ -9,7 +9,8 @@ describe("RINOVYX manual refund operator read migration", () => {
     expect(sql).toContain("CREATE FUNCTION public.platform_list_manual_refunds");
     expect(sql).toContain("CREATE FUNCTION public.platform_get_manual_refund");
     expect(sql).toContain("LANGUAGE plpgsql SECURITY DEFINER");
-    expect(sql).toContain("OWNER TO infinyx_platform_finance_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_platform_finance_executor");
+    expect(sql).not.toContain("OWNER TO infinyx_platform_finance_executor");
     expect(sql).toContain("REVOKE ALL ON FUNCTION public.platform_list_manual_refunds");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.platform_list_manual_refunds");
     expect(sql).toContain("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
