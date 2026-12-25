@@ -217,13 +217,23 @@
   receivingLink.href = "#seller-receiving-details";
   receivingLink.append(create("span", "nav-icon", "٪"), document.createTextNode("چطور پولت رو می‌گیری؟ وجه"));
 
+  // Keep the existing authenticated receiving-method form as the single source of truth.
+  // The earlier navigation enhancement created a second copy of this form and a duplicate
+  // commission-terms panel, making the seller experience feel scattered.
+  const originalReceivingSection = document.querySelector(
+    '#storefront-management section[aria-labelledby="seller-receiving-title"]'
+  );
+  if (originalReceivingSection) originalReceivingSection.id = "seller-receiving-method";
+  depositTermsSection.hidden = true;
+  receivingSection.hidden = true;
+
   const roomDefinitions = [
     { id: "room-dashboard", title: "میزکار", icon: "⌂", subtitle: "نمای کلی فروشگاه، آمار و کارهای مهم", sections: ["overview", "workspace-onboarding", "customers", "acquisition-performance", "orders", "followups"] },
     { id: "room-store", title: "ویترین و محصولات", icon: "◇", subtitle: "مشخصات ویترین، لینک فروشگاه و مدیریت محصولات", sections: ["storefront-management", "product-workflow"] },
     { id: "room-customers", title: "مشتری‌ها و پیگیری", icon: "♙", subtitle: "ثبت مشتریان، سرنخ‌ها و یادآوری‌های پیگیری", sections: ["customer-workflow", "followup-workflow"] },
     { id: "room-orders", title: "سفارش‌ها", icon: "▤", subtitle: "ثبت سفارش، وضعیت، تحویل و درخواست‌های خریدار", sections: ["order-workflow", "recent-orders"] },
     { id: "room-growth", title: "رشد و بازاریابی", icon: "✦", subtitle: "رینا، محتوای پیشنهادی و معرفی فروشگاه", sections: ["marketing-agent", "growth-engine", "seller-marketplace-entry"] },
-    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-deposit-terms", "seller-receiving-details"] },
+    { id: "room-finance", title: "مالی و سهم رینوویکس", icon: "٪", subtitle: "شرایط سهم ۷٪ و روش دریافت مستقیم ۹۳٪", sections: ["commission-workflow", "seller-receiving-method"] },
     { id: "room-account", title: "حساب و تنظیمات", icon: "⚙", subtitle: "اطلاعات حساب و اعضای فروشگاه", sections: ["seller-account-settings"] }
   ];
 
