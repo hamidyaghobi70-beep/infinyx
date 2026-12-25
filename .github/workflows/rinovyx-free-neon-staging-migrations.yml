@@ -76,7 +76,7 @@ jobs:
             // running the migration chain as PostgreSQL superuser.
             const password = randomBytes(32).toString('hex');
             const ddl = await pool.query(
-              "SELECT format('CREATE ROLE rinovyx_migrator LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD %L', $1) AS statement",
+              "SELECT format('CREATE ROLE rinovyx_migrator LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD %L', $1::text) AS statement",
               [password]
             );
             await pool.query(ddl.rows[0].statement);
@@ -94,7 +94,7 @@ jobs:
 
             appendFileSync(
               process.env.GITHUB_ENV,
-              `DATABASE_URL=postgresql://rinovyx_migrator:${password}@localhost:5432/rinovyx_migration_rehearsal\\n`
+              `DATABASE_URL=postgresql://rinovyx_migrator:${password}@localhost:5432/rinovyx_migration_rehearsal\n`
             );
             console.log('Verified least-privilege app role and non-superuser migration runner; ephemeral credential was not printed.');
           } finally {
