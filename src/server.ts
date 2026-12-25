@@ -31,7 +31,7 @@ import { assertRinovyxSchemaReady } from "./persistence/rinovyx-schema-readiness
 
 function requiredRuntimeValue(value: string | undefined, name: string): string {
   if (typeof value !== "string" || value.length === 0) {
-    throw new Error(`Missing required private runtime configuration: ${name}`);
+    throw new Error(`Missing required runtime configuration: ${name}`);
   }
   return value;
 }
