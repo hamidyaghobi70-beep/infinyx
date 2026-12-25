@@ -109,7 +109,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       [role]
     );
     expect(fn.rows).toEqual([
-      { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: true },
+      { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: false },
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
       { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
