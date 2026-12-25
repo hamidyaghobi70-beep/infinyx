@@ -596,7 +596,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(guard.rows[0]?.owner_can_create_trigger).toBe(false);
     expect(guard.rows[0]?.runtime_can_execute).toBe(false);
     expect(guard.rows[0]?.app_can_execute).toBe(false);
-    expect(guard.rows[0]?.acl_text).not.toBeNull();\n    expect(guard.rows[0]?.acl_text?.split(',').some(entry => entry.startsWith('=X/'))).toBe(false);
+    expect(guard.rows[0]?.acl_text).not.toBeNull();
+    expect(guard.rows[0]?.acl_text?.split(',').some(entry => entry.startsWith('=X/'))).toBe(false);
     expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
     const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalized).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
