@@ -35,6 +35,8 @@ describe("RINOVYX runtime OIDC/session ACL migration", () => {
       "public.user_session_security_generation_matches(uuid, integer)",
       "public.lock_active_external_identity_lifecycle(uuid, text, text)",
       "has_table_privilege('rinovyx_runtime', 'public.web_sessions', 'DELETE') IS TRUE",
+      "has_table_privilege('rinovyx_runtime', 'public.web_login_transactions', 'TRUNCATE') IS TRUE",
+      "has_table_privilege('rinovyx_runtime', 'public.identity_session_revocation_outbox', 'TRUNCATE') IS TRUE",
       "has_function_privilege('rinovyx_runtime'"
     ]) {
       expect(sql).toContain(fragment);
