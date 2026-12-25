@@ -251,7 +251,7 @@ exports.up = pgm => pgm.sql(`
     INSERT INTO public.platform_role_permissions(role_key,permission_key)
     VALUES ('platform_identity_verifier','platform.seller.identity.verify');
     IF registry_owner IS DISTINCT FROM migration_role THEN
-      EXECUTE 'RESET ROLE';
+      EXECUTE format('SET LOCAL ROLE %I', migration_role);
       EXECUTE format('REVOKE SET OPTION FOR %I FROM CURRENT_USER', registry_owner);
     END IF;
   END;
