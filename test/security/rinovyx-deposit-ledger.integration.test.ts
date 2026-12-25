@@ -560,10 +560,10 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       `SELECT tgname, tgrelid::regclass::text AS table_name
          FROM pg_trigger
         WHERE NOT tgisinternal
-          AND tgname = 'zzz_rinovyx_deposit_refund_event_chronology'`
+          AND tgname = 'aaa_rinovyx_deposit_refund_event_chronology'`
     );
     expect(trigger.rows).toEqual([{
-      tgname: "zzz_rinovyx_deposit_refund_event_chronology",
+      tgname: "aaa_rinovyx_deposit_refund_event_chronology",
       table_name: "rinovyx_deposit_ledger_events"
     }]);
 
@@ -581,6 +581,9 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(guard.rows[0]?.config ?? []).toContain("row_security=off");
     const normalized = guard.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
     expect(normalized).toContain("current_setting('app.tenant_id', true) is distinct from new.tenant_id");
+    expect(normalized).toContain("from public.orders");
+    expect(normalized).toContain("for update");
+    expect(normalized.indexOf("for update")).toBeLessThan(normalized.indexOf("from public.rinovyx_deposit_ledger_events"));
     expect(normalized).toContain("new.event_type = 'refund_initiated'");
     expect(normalized).toContain("event_type = 'deposit_verified'");
     expect(normalized).toContain("new.event_type = 'refund_completed'");
