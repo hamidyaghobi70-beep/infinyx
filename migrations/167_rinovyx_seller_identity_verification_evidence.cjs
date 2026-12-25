@@ -257,7 +257,15 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_identity_executor;
+  GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  SET LOCAL ROLE infinyx_seller_identity_executor;
 
   CREATE FUNCTION public.platform_record_seller_identity_verification(
     p_actor_user_id uuid,
@@ -327,56 +335,16 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_identity_executor;
-  RESET ROLE;
-  GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-  ALTER FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text)
-    OWNER TO infinyx_seller_identity_executor;
-  CREATE OR REPLACE FUNCTION public.platform_record_authorization_denial(
-    p_actor_user_id uuid,
-    p_permission text,
-    p_reason_code text
-  ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog, public
-  AS $function$
-  BEGIN
-    IF p_actor_user_id IS NULL
-       OR NULLIF(current_setting('app.user_id', true), '')::uuid IS DISTINCT FROM p_actor_user_id
-       OR p_permission NOT IN (
-         'platform.finance.settlement.read',
-         'platform.finance.payment.read',
-         'platform.finance.payment.verify',
-         'platform.finance.payment.reject',
-         'platform.finance.refund.complete',
-         'platform.seller.identity.verify',
-         'platform.access.manage',
-         'platform.security.audit.read',
-         'platform.customer.case.read',
-         'platform.purchase.notification.read'
-       )
-       OR p_reason_code NOT IN ('account_inactive', 'permission_missing', 'policy_rejected') THEN
-      RAISE EXCEPTION 'Invalid platform authorization denial audit record' USING ERRCODE = '22023';
-    END IF;
-    INSERT INTO public.security_audit_events
-      (event_id,event_type,outcome,correlation_id,actor_user_id,tenant_id,
-       resource_type,resource_id,reason_code,occurred_at)
-    VALUES
-      (gen_random_uuid(),'authorization.denied','denied',gen_random_uuid(),
-       p_actor_user_id,NULL,'platform.authorization',p_permission,p_reason_code,clock_timestamp());
-  END;
-  $function$;
-
-  SET LOCAL ROLE infinyx_platform_finance_executor;
-  REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) FROM PUBLIC;
-  GRANT EXECUTE ON FUNCTION public.platform_record_authorization_denial(uuid,text,text) TO infinyx_app;
-  RESET ROLE;
-  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
-  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
-
   REVOKE ALL ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.platform_record_seller_identity_verification(uuid,text,uuid,text,text,text) TO infinyx_app;
+  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_seller_identity_executor;
   REVOKE SET OPTION FOR infinyx_seller_identity_executor FROM CURRENT_USER;
+
+  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_terms_executor;
+  GRANT infinyx_seller_terms_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  SET LOCAL ROLE infinyx_seller_terms_executor;
+
   CREATE FUNCTION public.rinovyx_accept_store_deposit_terms(
     p_actor_user_id uuid,
     p_tenant_id text,
@@ -450,12 +418,9 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  GRANT USAGE, CREATE ON SCHEMA public TO infinyx_seller_terms_executor;
-  GRANT infinyx_seller_terms_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
-  ALTER FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz)
-    OWNER TO infinyx_seller_terms_executor;
   REVOKE ALL ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms(uuid,text,uuid,text,text,text,text,text,text,text,text,timestamptz,timestamptz) TO infinyx_app;
+  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_seller_terms_executor;
   REVOKE SET OPTION FOR infinyx_seller_terms_executor FROM CURRENT_USER;
 `);
