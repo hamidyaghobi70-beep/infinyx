@@ -37,14 +37,14 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
       sql.indexOf("GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE")
     );
     const financeRoleAt = sql.indexOf("SET LOCAL ROLE infinyx_platform_finance_executor");
-    const sellerRoleGrantAt = sql.indexOf("GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
-    const resetBeforeSellerGrantAt = sql.lastIndexOf("RESET ROLE", sellerRoleGrantAt);
     const financeRevokeAt = sql.indexOf("REVOKE ALL ON FUNCTION public.platform_record_authorization_denial");
-    const financeRoleResumeAt = sql.lastIndexOf("SET LOCAL ROLE infinyx_platform_finance_executor", financeRevokeAt);
-    expect(resetBeforeSellerGrantAt).toBeGreaterThan(financeRoleAt);
-    expect(sellerRoleGrantAt).toBeGreaterThan(resetBeforeSellerGrantAt);
-    expect(financeRevokeAt).toBeGreaterThan(financeRoleResumeAt);
-    expect(financeRoleResumeAt).toBeGreaterThan(sellerRoleGrantAt);
+    const financeResetAt = sql.indexOf("RESET ROLE", financeRevokeAt);
+    const sellerRoleGrantAt = sql.indexOf("GRANT infinyx_seller_identity_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE");
+    const sellerRoleSetAt = sql.indexOf("SET LOCAL ROLE infinyx_seller_identity_executor", sellerRoleGrantAt);
+    expect(financeRevokeAt).toBeGreaterThan(financeRoleAt);
+    expect(financeResetAt).toBeGreaterThan(financeRevokeAt);
+    expect(sellerRoleGrantAt).toBeGreaterThan(financeResetAt);
+    expect(sellerRoleSetAt).toBeGreaterThan(sellerRoleGrantAt);
   });
 
   it("requires a platform identity-verifier permission and an independent reviewer", () => {
@@ -74,9 +74,10 @@ describe("RINOVYX seller identity verification evidence migration 167", () => {
     const sql = sqlText();
     expect(sql).toContain("CREATE FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("NULLIF(current_setting('app.tenant_id',true),'') IS DISTINCT FROM p_tenant_id");
-    expect(sql).toContain("ALTER FUNCTION public.rinovyx_accept_store_deposit_terms");
-    expect(sql).toContain("OWNER TO infinyx_seller_terms_executor");
-    expect(sql).toContain("OWNER TO infinyx_seller_identity_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_seller_terms_executor");
+    expect(sql).toContain("SET LOCAL ROLE infinyx_seller_identity_executor");
+    expect(sql).not.toContain("OWNER TO infinyx_seller_terms_executor");
+    expect(sql).not.toContain("OWNER TO infinyx_seller_identity_executor");
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.rinovyx_accept_store_deposit_terms");
     expect(sql).toContain("GRANT INSERT (acceptance_id,tenant_id,accepted_by_user_id,contract_version");
     expect(sql).toContain("challenge.consumed_at=challenge.verified_at");
