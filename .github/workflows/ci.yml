@@ -191,7 +191,7 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Provision least-privilege app and deliberately over-granted runtime fixture
+      - name: Provision restricted application and runtime roles
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
