@@ -1,0 +1,57 @@
+# RINOVYX Free Hosting Profile — 2026-12-25
+
+## Decision
+
+Use the existing Neon Free PostgreSQL project as the staging data plane and a Render Free **public web service** as the Node.js/Express application host. Keep the existing Render Static Site as the current preview until the web-service candidate passes its gates.
+
+This is a staging/demo profile only. Render Free services can sleep after inactivity and have no persistent disk. They are not a production substitute for an always-on API or durable worker host.
+
+## Verified connected resources
+
+- Render workspace: `My Workspace`.
+- Existing Render service: `rinovyx-preview`, type `static_site`, current deploy status `live`; auto-deploy is disabled.
+- The existing static site is not the RINOVYX API server. No Render backend service was present during this inspection.
+- Neon organization plan: `free`.
+- Neon project: `rinovyx-test`, AWS Frankfurt (`aws-eu-central-1`).
+- Staging branch: `rinovyx-v1-staging-20261225`, state `ready`.
+- A read-only connection test using `rinovyx_runtime` to database `rinovyx_test` succeeded. The role was verified as LOGIN, INHERIT, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS, with membership in `infinyx_app`.
+- The runtime identity is distinct from the privileged migration identity `rinovyx_app`; never put the migration credential in the application host.
+
+## Code prepared in this branch
+
+1. Added `PostgresAuditPersistence`, implementing the existing host-only append-only Audit port on PostgreSQL. It preserves event validation, unique event IDs, idempotent retry reconciliation, durable read-back confirmation, and fail-closed error classification.
+2. Added forward-only migration 192 for `rinovyx_protected_operation_audit_events`. The table has forced RLS and the application privilege group receives SELECT/INSERT only; UPDATE, DELETE and TRUNCATE are not granted.
+3. The Core composition root now accepts a host-owned Audit adapter. The authenticated server can use PostgreSQL Audit; local and persistent-disk Private Staging retain SQLite.
+4. Added a guarded `free-staging` configuration mode. It requires authenticated API, TLS with explicit CA/server name, PostgreSQL Audit and disabled in-process delivery-deadline worker.
+5. The deadline worker is omitted only when its explicit configuration flag is false. It is false in the free-host blueprint because a sleep-capable web process cannot guarantee scheduled execution.
+6. Added PostgreSQL integration tests for append/read, idempotent retry, conflicting event IDs, payload rejection, forced RLS and append-only application privileges.
+
+## Render blueprint candidate
+
+`render.yaml` now describes `rinovyx-free-staging` as a Frankfurt Render Free web service, with auto-deploy disabled, `/health` health checks, no persistent disk, and no paid private service or worker. It is a blueprint definition only; it has **not** been provisioned or deployed.
+
+Required secret/configuration values must be supplied through the Render environment securely:
+- `DATABASE_URL`: Neon staging URL using `rinovyx_runtime`, never `rinovyx_app`.
+- `DATABASE_SSL_CA` and `DATABASE_SSL_SERVERNAME`: verified Neon TLS trust material and hostname.
+- OIDC issuer, client ID/secret, callback URI, public origin, API audience and MFA policy values.
+
+The expected hostname is reserved by the service name only; it is not live until Render creates and deploys the service. OIDC callback registration must match the final assigned hostname before login can be tested.
+
+## Explicitly not done
+
+- No Render service was created, no billing/workspace plan was changed, and no deployment was triggered.
+- No Neon Function or Function Trigger was created or deployed.
+- No migration was applied to Neon by this work. Migration 192 and the pending preceding forward-only migrations must pass exact-head rehearsal and security review before a guarded staging migration run.
+- No production resource, real-money path, seller balance, or financial ledger was changed.
+- No Cloudflare resource or configuration is part of this design.
+
+## Remaining acceptance gates
+
+1. Exact-head CI, TypeScript build, migration rehearsal on disposable PostgreSQL 17 and PostgreSQL Audit integration tests must pass.
+2. Review migration 192 and the PostgreSQL Audit implementation, including failure/reconciliation behavior and effective runtime privileges.
+3. Apply the full pending migration chain to the dedicated Neon staging branch only through the guarded migration workflow after review.
+4. Populate Render secrets securely, register the OIDC callback, and verify that the configured database URL authenticates as `rinovyx_runtime`.
+5. Only after explicit deployment authorization, provision and deploy the Render Free staging web service, then test health, OIDC login, seller API, PostgreSQL persistence, restart/cold-start behavior and browser flows.
+6. Replace the disabled delivery-deadline worker with a separately authenticated, tested Neon Function Trigger before relying on scheduled delivery-window processing. Other scheduled workers require the same explicit scheduling review.
+
+The free profile is not accepted as production-ready. It is a cost-constrained staging path that preserves the current Express application and moves the non-ephemeral Audit record store into PostgreSQL.
