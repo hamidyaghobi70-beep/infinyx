@@ -743,8 +743,6 @@ exports.up = pgm => pgm.sql(`
 
   -- CREATE is needed only while ownership is transferred; the definer role
   -- must not retain schema object-creation capability at runtime.
-  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
-  REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
 
   REVOKE ALL ON FUNCTION public.reject_rinovyx_order_review_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_submit_order_review(bytea,integer,integer,integer,integer,text,text) FROM PUBLIC;
@@ -768,6 +766,8 @@ exports.up = pgm => pgm.sql(`
     'One immutable buyer review per storefront order; eligibility requires explicit buyer_confirmed delivery, never auto_confirmed.';
   COMMENT ON TABLE public.rinovyx_order_review_events IS
     'Append-only buyer, seller and platform review evidence, including moderation history.';
+  REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_review_executor;
+  REVOKE SET OPTION FOR infinyx_rinovyx_review_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {
