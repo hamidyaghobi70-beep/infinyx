@@ -61,6 +61,10 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
+  COMMENT ON FUNCTION public.platform_complete_manual_refund(
+    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
+  ) IS 'Records human-reviewed bank evidence and the matching full-deposit refund_completed ledger event atomically. Does not initiate a bank transfer.';
+
   RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
   REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
@@ -381,9 +385,6 @@ exports.up = pgm => pgm.sql(`
     'Append-only buyer refund destination confirmation captured from a verified customer channel.';
   COMMENT ON TABLE public.rinovyx_refund_bank_evidence_reviews IS
     'Append-only recipient-side bank evidence review metadata; object bytes remain in private object storage.';
-  COMMENT ON FUNCTION public.platform_complete_manual_refund(
-    uuid,uuid,text,uuid,text,text,text,integer,text,text,timestamptz,text,text,bigint,text,text,text
-  ) IS 'Records human-reviewed bank evidence and the matching full-deposit refund_completed ledger event atomically. Does not initiate a bank transfer.';
 `);
 
 exports.down = () => {
