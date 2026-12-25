@@ -6,10 +6,10 @@ This procedure uses the dedicated Neon branch `rinovyx-staging-free-20261216` in
 
 Configure two separate GitHub Actions repository secrets:
 
-- `RINOVYX_STAGING_MIGRATOR_DATABASE_URL`: connection URL for the dedicated staging branch `rinovyx-staging-free-20261216`, database `rinovyx_test`, authenticated specifically as `rinovyx_migrator`.
+- `RINOVYX_STAGING_MIGRATOR_DATABASE_URL`: connection URL for the dedicated staging branch `rinovyx-staging-free-20261216`, database `rinovyx_test`, authenticated specifically as `rinovyx_migrator_safe`.
 - `RINOVYX_STAGING_RUNTIME_DATABASE_URL`: connection URL for the same branch and database, authenticated specifically as `rinovyx_app_limited`.
 
-Both URLs must enforce TLS (`sslmode=require` or `sslmode=verify-full`) and point to Neon. Never reuse the migrator credential as the application runtime credential. Do not use the Neon main branch URL or any production URL. Do not put credentials in source code, issues, pull requests, or chat messages.\n\nBefore running the workflow, a database owner must separately provision `infinyx_app` as a non-login, non-superuser, non-`BYPASSRLS`, non-`CREATEDB`, non-`CREATEROLE` grant role; grant it to `rinovyx_app_limited` without `ADMIN OPTION`; and give `rinovyx_migrator` only the database connection and required `public` schema `USAGE`/`CREATE` privileges. The migrator must not have superuser-equivalent attributes or membership in `neon_superuser`. The workflow only verifies these prerequisites; it does not create roles, grant memberships, or elevate privileges.
+Both URLs must enforce TLS (`sslmode=require` or `sslmode=verify-full`) and point to Neon. Never reuse the migrator credential as the application runtime credential. Do not use the Neon main branch URL or any production URL. Do not put credentials in source code, issues, pull requests, or chat messages.\n\nBefore running the workflow, a database owner must separately provision `infinyx_app` as a non-login, non-superuser, non-`BYPASSRLS`, non-`CREATEDB`, non-`CREATEROLE` grant role; grant it to `rinovyx_app_limited` without `ADMIN OPTION`; and give `rinovyx_migrator_safe` only the database connection and required `public` schema `USAGE`/`CREATE` privileges. The migrator must not have superuser-equivalent attributes or membership in `neon_superuser`. The workflow only verifies these prerequisites; it does not create roles, grant memberships, or elevate privileges.
 
 GitHub path: Settings → Secrets and variables → Actions → New repository secret.
 
