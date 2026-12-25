@@ -123,8 +123,10 @@ exports.up = pgm => pgm.sql(`
   GRANT infinyx_rinovyx_order_claim_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
   ALTER FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea)
     OWNER TO infinyx_rinovyx_order_claim_executor;
+  SET LOCAL ROLE infinyx_rinovyx_order_claim_executor;
   REVOKE ALL ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.rinovyx_claim_public_order_for_buyer(uuid, bytea) TO infinyx_app;
+  RESET ROLE;
 
   CREATE TABLE public.rinovyx_platform_wallet_accounts (
     account_code varchar(40) PRIMARY KEY,
@@ -356,9 +358,11 @@ exports.up = pgm => pgm.sql(`
   GRANT SELECT, INSERT ON public.rinovyx_platform_wallet_journal_lines TO infinyx_rinovyx_wallet_executor;
   GRANT SELECT ON public.rinovyx_platform_wallet_accounts TO infinyx_rinovyx_wallet_executor;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_buyer_order_account_link_mutation() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation() FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_balance() FROM PUBLIC;
+  SET LOCAL ROLE infinyx_rinovyx_wallet_executor;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_buyer_wallet_journal_link() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_ledger_link() FROM PUBLIC;
-  REVOKE ALL ON FUNCTION public.reject_rinovyx_platform_wallet_journal_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.validate_rinovyx_platform_wallet_journal_balance() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) FROM PUBLIC, infinyx_app;
 
@@ -370,6 +374,7 @@ exports.up = pgm => pgm.sql(`
     'Platform-global double-entry subledger for buyer fee-credit liabilities; separate from seller tenant accounting.';
   COMMENT ON FUNCTION public.rinovyx_post_platform_wallet_journal(uuid,text,text,text,bigint,text) IS
     'Internal-only posting primitive. Grants and redemptions remain disabled until a governed remedy election and checkout workflow call it atomically with the buyer wallet ledger.';
+  RESET ROLE;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_order_claim_executor;
   REVOKE SET OPTION FOR infinyx_rinovyx_order_claim_executor FROM CURRENT_USER;
   REVOKE CREATE ON SCHEMA public FROM infinyx_rinovyx_wallet_executor;
