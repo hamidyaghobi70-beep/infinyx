@@ -178,3 +178,49 @@
  .buyer-saved-page .items{grid-template-columns:minmax(0,1fr)!important}
  .buyer-saved-page .panel{padding:15px!important;border-radius:17px!important}
 }
+
+
+/* Order support and case history — accessible, light lilac presentation. */
+.order-support-page{
+ color-scheme:light!important;background:
+ radial-gradient(ellipse at 86% 0%,#F5E9FF 0,transparent 28%),
+ radial-gradient(ellipse at 8% 85%,#E8D5F7 0,transparent 32%),
+ linear-gradient(145deg,#CDB9EE,#DCCCF4 58%,#C7AFE9)!important;
+ color:#43206F!important;padding:clamp(12px,3vw,24px)!important;
+}
+.order-support-page main{width:min(100%,760px);margin:4vh auto!important}
+.order-support-page .brand{color:#512080!important;font-weight:900;letter-spacing:2px}
+.order-support-page h1,.order-support-page h2{color:#321052!important}
+.order-support-page .intro{color:#684B8C!important;line-height:2.1}
+.order-support-page .panel{
+ background:linear-gradient(145deg,#F5EEFC,#E9DDF8)!important;
+ border:1px solid #B99DDC!important;border-radius:20px!important;
+ box-shadow:0 10px 26px #48206e12,inset 0 1px 0 #fff9!important;
+ color:#43206F!important;
+}
+.order-support-page label{color:#512080!important;font-size:13px;font-weight:800}
+.order-support-page :is(input,select){
+ background:#FBF8FE!important;color:#43206F!important;border:1px solid #B99DDC!important;
+ border-radius:12px!important;min-height:46px;padding:11px 13px!important;
+}
+.order-support-page :is(input,select):focus{outline:3px solid #D9B8F4!important;outline-offset:1px;border-color:#7136B5!important}
+.order-support-page button{
+ background:linear-gradient(105deg,#7136B5,#512080)!important;color:#fff!important;
+ border:1px solid #8E5DC1!important;border-radius:12px!important;min-height:44px;
+ box-shadow:0 6px 15px #51208024;
+}
+.order-support-page button:disabled{opacity:.48;box-shadow:none}
+.order-support-page .notice{
+ border-right:3px solid #F044A5!important;background:#F7E5F2!important;
+ color:#68406F!important;border-radius:12px!important;line-height:2;
+}
+.order-support-page .status{color:#684B8C!important}
+.order-support-page .case{
+ background:linear-gradient(145deg,#F8F3FD,#E9DDF8)!important;
+ border:1px solid #CBB2E4!important;border-radius:15px!important;color:#43206F!important;
+}
+.order-support-page .case h3{color:#512080!important}
+.order-support-page .case p{color:#684B8C!important}
+.order-support-page .empty{color:#765B94!important;background:#F4ECFB!important;border:1px dashed #B99DDC!important;border-radius:14px}
+.order-support-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:540px){.order-support-page main{margin:12px auto!important}.order-support-page .panel{padding:15px!important;border-radius:17px!important}}
