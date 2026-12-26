@@ -1224,6 +1224,7 @@ body.marketplace-page{
   radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.05),transparent 36%),
   linear-gradient(180deg,#F7F1FF 0%,#FCF9FF 58%,#F2E9FC 100%)!important;
 }
+body:has(.rooms){background-color:#F7F1FF!important}
 body.seller-panel-page{
  background-color:#F7F1FF!important;
  background-image:
@@ -1267,3 +1268,4 @@ body.marketplace-page .products .product .tag{
  color:#54218B!important;background:#F3EAFE!important;border:1px solid #DED4F0!important;
 }
 body.marketplace-page .products .product .photo{background-color:#F3EAFE!important}
+body.marketplace-page .products .product .photo .photo-fallback{display:none!important}
