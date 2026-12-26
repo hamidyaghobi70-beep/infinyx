@@ -21,50 +21,64 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
  .save-product{align-self:flex-start;border:1px solid #e8cce0;background:#fff8fc;color:#8d3c7b;border-radius:12px;padding:10px 14px;font-size:11px;font-weight:700;cursor:pointer;margin-top:10px}.save-product:disabled{opacity:.6;cursor:wait}.save-product.saved{background:#f5edff;border-color:#e9d5ff;color:#7028d8} .shop-link{display:flex;align-items:center;gap:13px;flex:1;min-width:0}.save-seller{border:1px solid #e8cce0;background:#fff8fc;color:#8d3c7b;border-radius:10px;padding:8px 10px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap}.save-seller:disabled{opacity:.6;cursor:wait}.save-seller.saved{background:#f5edff;border-color:#e9d5ff;color:#7028d8} .saved-nav{font-size:11px;font-weight:700;color:#7438d5;white-space:nowrap;padding:9px 5px}.links{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px}.links .back{color:#7438d5}
 
-/* RINOVYX marketplace: joyful electric warm palette, with readable dark copy */
-:root{--ink:#30213b;--muted:#66536b;--red:#ff1744;--yellow:#ffd400;--orange:#ff6a00;--paper:#fffaf0;--purple:#7438d5;--pink:#e600a9;--line:#f0d7b4;--shadow:0 12px 30px #8a421b20}
-body{background:radial-gradient(circle at 8% 12%,#ffe28a 0,transparent 25%),radial-gradient(circle at 95% 18%,#ffc4d2 0,transparent 25%),linear-gradient(180deg,#fff8df,#fffdf8 48%,#fff0df);color:#30213b}
-.top{background:#fff9e9ed;border-bottom-color:#ffd34e}
-.search input{border-color:#ffd36b;background:#fff}
-.search input:focus{border-color:#ff6a00;box-shadow:0 0 0 3px #ff6a0026}
-.search span{color:#ff6a00}
-.seller,.primary{background:linear-gradient(110deg,#ff6a00,#ff1744);box-shadow:0 7px 18px #ff6a0040}
-.seller:hover,.primary:hover{filter:saturate(1.15) brightness(1.03)}
-.hero{border-color:#ffbf35;background:linear-gradient(115deg,#ffe36b 0%,#ffc17b 42%,#ffb8cb 100%)}
-.hero:after{background:#ffb00066}
-.eyebrow{color:#a52c21;background:#fff8df;border-color:#ffb83d}
-.hero h1 em{color:#e92343;text-shadow:2px 3px 0 #ffd40088}
-.primary{color:#fff}
-.secondary{border-color:#ff6a00;color:#b34400;background:#fff9e9}
-.stall:nth-child(1){background:#ffd400}.stall:nth-child(2){background:#ff9eae}.stall:nth-child(3){background:#ffc078}.stall:nth-child(4){background:#ffb0d7}.stall:nth-child(5){background:#e9d5ff}.stall:nth-child(6){background:#ffcf72}
-.section h2{color:#512b35}
-.category-chip{border-color:#ffd27a;background:#fffdf6;color:#60434a}
-.category-chip.selected{background:linear-gradient(110deg,#ff6a00,#ff1744);border-color:#ff6a00;color:#fff}
-.more{color:#c24a00}
-.strip{border-color:#fff;background:linear-gradient(110deg,#ffe04d,#ffad66,#ff9cb2)}
-.strip:nth-child(2){background:linear-gradient(110deg,#ffd36b,#ffc0a2,#ffb9cf)}
-.product{border-color:#ffdca0;background:#fff}
-.product:nth-child(6n+1) .photo{background:linear-gradient(135deg,#ffd400,#ff9a45)}
-.product:nth-child(6n+2) .photo{background:linear-gradient(135deg,#ff9eae,#ffc66d)}
-.product:nth-child(6n+3) .photo{background:linear-gradient(135deg,#ffb0d7,#ffd66e)}
-.product:nth-child(6n+4) .photo{background:linear-gradient(135deg,#ffd36b,#ff8c70)}
-.product:nth-child(6n+5) .photo{background:linear-gradient(135deg,#ffcf72,#fff07a)}
-.product:nth-child(6n) .photo{background:linear-gradient(135deg,#ffc0a2,#ffd400)}
-.price b{color:#e92343}
-.tag{border-color:#ffe0a6;color:#633b32}
-.shop{border-color:#ffe0a6;background:linear-gradient(110deg,#fff0bd,#fff)}
-.shop:nth-child(3n+2){background:linear-gradient(110deg,#ffdce7,#fff)}
-.shop:nth-child(3n){background:linear-gradient(110deg,#ffe2c3,#fff)}
-.shop .avatar{background:linear-gradient(140deg,#ffd400,#ff6a00)}
-.rina{border-color:#ffc66d;background:linear-gradient(110deg,#ffe36b,#ffc5a2,#ffb9d5)}
-.rina h2{color:#8f2e43}
-.rina p{color:#5d4654}
-.footer{border-top-color:#ffdca0}
-.footer b{color:#a33b1d}
-.category-chip:focus-visible,.page-button:focus-visible{outline-color:#ff6a00}
-.save-product,.save-seller{border-color:#ffc4d2;background:#fff4f6;color:#b21f48}
-.save-product.saved,.save-seller.saved{background:#f5edff;border-color:#e9d5ff;color:#7028d8}
-.links .back,.saved-nav{color:#a53d18}
+/* RINOVYX marketplace — final lilac/violet visual system */
+:root{
+ --ink:#2D1748;--muted:#76628B;--red:#A020C8;--yellow:#D8BD83;--orange:#7028D8;
+ --paper:#FCF9FF;--purple:#7028D8;--pink:#C026D3;--line:#E5D8F5;
+ --shadow:0 12px 30px rgba(79,35,120,.08);
+}
+body{
+ background:radial-gradient(circle at 8% 12%,rgba(220,197,255,.55) 0,transparent 26%),
+ radial-gradient(circle at 95% 18%,rgba(192,38,211,.08) 0,transparent 24%),
+ linear-gradient(180deg,#FCF9FF 0%,#F7F1FF 55%,#FFFFFF 100%);
+ color:var(--ink);
+}
+.top{background:rgba(252,249,255,.94);border-bottom-color:#E5D8F5}
+.search input{border-color:#DCCBEF;background:#FFFFFF;color:#2D1748}
+.search input:focus{border-color:#7028D8;box-shadow:0 0 0 3px rgba(112,40,216,.13)}
+.search span{color:#8B35D6}
+.nav{color:#54218B}.nav a:hover{color:#A020C8}
+.seller,.primary{background:linear-gradient(110deg,#7028D8,#C026D3);box-shadow:0 7px 18px rgba(112,40,216,.18)}
+.seller:hover,.primary:hover{filter:brightness(1.06)}
+.hero{border-color:#DCC5F4;background:linear-gradient(115deg,#F5EDFF 0%,#EAD9FF 52%,#FCF9FF 100%)}
+.hero:after{background:rgba(192,38,211,.10)}
+.eyebrow{color:#7028D8;background:#FFFFFF;border-color:#E5D8F5}
+.hero h1 em{color:#A020C8;text-shadow:none}
+.primary{color:#FFFFFF}
+.secondary{border-color:#A879D8;color:#7028D8;background:rgba(255,255,255,.86)}
+.stall:nth-child(1){background:#EAD9FF}.stall:nth-child(2){background:#F8E7FF}
+.stall:nth-child(3){background:#F5EDFF}.stall:nth-child(4){background:#DCC5FF}
+.stall:nth-child(5){background:#E9D5FF}.stall:nth-child(6){background:#F1E7FF}
+.stall{border-color:#FFFFFF;box-shadow:0 8px 22px rgba(79,35,120,.08)}
+.stall b{color:#45215F}.stall small{color:#76628B}
+.section h2{color:#45215F}.section-head p{color:#76628B}
+.category-chip,.page-button{border-color:#E5D8F5;background:#FFFFFF;color:#54218B;box-shadow:0 3px 9px rgba(79,35,120,.05)}
+.category-chip.selected{background:linear-gradient(110deg,#7028D8,#A020C8);color:#FFFFFF;border-color:#7028D8}
+.category-chip:focus-visible,.page-button:focus-visible{outline:2px solid #7028D8;outline-offset:3px}
+.more{color:#7028D8}
+.strip{border-color:#FFFFFF;background:linear-gradient(110deg,#EAD9FF,#F8E7FF,#F5EDFF)}
+.strip:nth-child(2){background:linear-gradient(110deg,#F5EDFF,#EAD9FF)}
+.strip h3{color:#45215F}.strip p{color:#76628B}
+.product{border-color:#E5D8F5;background:#FFFFFF}
+.product:hover{box-shadow:0 15px 32px rgba(79,35,120,.12)}
+.photo{background:linear-gradient(135deg,#F5EDFF,#EAD9FF)}
+.product:nth-child(6n+1) .photo,.product:nth-child(6n+2) .photo{background:linear-gradient(135deg,#F5EDFF,#EAD9FF)}
+.product:nth-child(6n+3) .photo,.product:nth-child(6n+4) .photo{background:linear-gradient(135deg,#F8E7FF,#E9D5FF)}
+.product:nth-child(6n+5) .photo,.product:nth-child(6n) .photo{background:linear-gradient(135deg,#FCF9FF,#DCC5FF)}
+.pbody h3{color:#2D1748}.product-description{color:#76628B}.pbody .store{color:#8B35D6}
+.price{border-top-color:#E5D8F5}.price b{color:#7028D8}.price small{color:#76628B}
+.tag{border-color:#E5D8F5;color:#54218B;background:rgba(255,255,255,.96)}
+.shop{border-color:#E5D8F5;background:linear-gradient(110deg,#F5EDFF,#FFFFFF)}
+.shop:nth-child(3n+2){background:linear-gradient(110deg,#F8E7FF,#FFFFFF)}
+.shop:nth-child(3n){background:linear-gradient(110deg,#EAD9FF,#FFFFFF)}
+.shop .avatar{background:linear-gradient(140deg,#DCC5FF,#C026D3);color:#FFFFFF}
+.shop small{color:#76628B}
+.rina{border-color:#E5D8F5;background:linear-gradient(110deg,#F5EDFF,#F8E7FF,#FCF9FF)}
+.rina h2{color:#7028D8}.rina p{color:#66527C}
+.footer{border-top-color:#E5D8F5;color:#76628B}.footer b{color:#7028D8}
+.save-product,.save-seller{border-color:#E5D8F5;background:#FCF9FF;color:#7028D8}
+.save-product.saved,.save-seller.saved{background:#F1E7FF;border-color:#DCC5F4;color:#7028D8}
+.links .back,.saved-nav{color:#7028D8}
 
 </style>
   <link rel="stylesheet" href="/rinovyx-unified-visual-system.css?v=20261226">
