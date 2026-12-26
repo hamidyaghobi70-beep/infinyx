@@ -668,7 +668,3 @@ body.seller-panel-page .sidebar a.active{
  color:#321052!important;
  background:rgba(240,68,165,.16)!important;
 }
-@media(max-width:720px){
- body.seller-panel-page .layout{grid-template-columns:minmax(0,1fr)}
- body.seller-panel-page .sidebar{position:relative;top:auto;height:auto}
-}
