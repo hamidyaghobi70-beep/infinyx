@@ -619,6 +619,11 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(33, 27, 53)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 244, 214)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
+    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
