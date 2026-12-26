@@ -621,3 +621,54 @@ body :is(button,a,input,select,textarea):focus-visible{
  outline:3px solid #D92891!important;outline-offset:3px;
 }
 @media(prefers-reduced-motion:reduce){body *{scroll-behavior:auto!important}}
+
+
+/* Final component-safe lilac refinement.
+   Keep the medium-lilac canvas while avoiding blanket span/link rules that can recolor icons,
+   inline status glyphs, or labels inside gradient action controls. */
+body :where(p,li,label,small,.muted,.subtitle,.description,.hint,.helper-text,.meta,.footnote){
+ color:#684B8C;
+}
+body :where(h1,h2,h3,h4,h5,h6,.title,.heading,.section-title){
+ color:#321052;
+}
+body :where(a):not(.button):not(.btn):not(.seller):not(.primary):not(.cta){
+ color:#43206F;
+}
+body :where(button,.button,.btn,.seller,.primary,.primary-button,.cta,.action-button,.room-action,.login){
+ color:#FFFFFF!important;
+}
+body :where(button,.button,.btn,.seller,.primary,.primary-button,.cta,.action-button,.room-action,.login) :where(span,strong,b,small){
+ color:inherit!important;
+}
+body :where(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.product,.shop,.stall,.strip,.rina,.seller-quickstart){
+ background:linear-gradient(150deg,#EEDFFB 0%,#E5D7F5 100%);
+ color:#43206F;
+ border-color:#B49AD9;
+}
+body :where(input,select,textarea,.field,.form-control){
+ color:#43206F!important;
+ background:#F1E9FB!important;
+ border-color:#B49AD9!important;
+}
+body :where(.sidebar,.side-nav,.app-sidebar,.seller-nav,.nav-panel){
+ background:linear-gradient(180deg,#DCCCF4 0%,#CDB9EE 100%)!important;
+ color:#43206F!important;
+}
+body.marketplace-page :where(.top,.hero,.section,.footer){
+ color:#43206F;
+}
+body.marketplace-page .seller{
+ color:#FFFFFF!important;
+}
+body.seller-panel-page .sidebar :where(a,small,strong,.nav-icon,.nav-label){
+ color:#43206F!important;
+}
+body.seller-panel-page .sidebar a.active{
+ color:#321052!important;
+ background:rgba(240,68,165,.16)!important;
+}
+@media(max-width:720px){
+ body.seller-panel-page .layout{grid-template-columns:minmax(0,1fr)}
+ body.seller-panel-page .sidebar{position:relative;top:auto;height:auto}
+}
