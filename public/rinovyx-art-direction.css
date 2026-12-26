@@ -466,3 +466,60 @@ body.seller-panel-page .seller-quickstart{background:linear-gradient(110deg,rgba
 body.seller-panel-page .seller-quickstart :where(h2,h3,p,small,b,strong){color:#352052!important}
 body.seller-panel-page td{color:#352052!important;border-color:#E7DCF1!important}
 body.seller-panel-page th{background:#EDE2FA!important;color:#352052!important}
+
+
+/* Electric pink accents: keep every major surface light; use pink only for emphasis. */
+:root{
+ --rvx-pink:#F044A5;
+ --rvx-pink-bright:#FF4FB8;
+ --rvx-pink-soft:#FFE3F2;
+ --rvx-pink-line:#F5A9D0;
+ --rvx-electric-glow:rgba(240,68,165,.22);
+}
+html,body{background-color:#F2E8FF!important}
+body{
+ background:
+  radial-gradient(ellipse at 92% 5%,rgba(255,79,184,.12),transparent 27%),
+  radial-gradient(ellipse at 8% 38%,rgba(160,93,255,.10),transparent 32%),
+  linear-gradient(180deg,#F2E8FF 0%,#FBF8FF 56%,#EEE2FC 100%)!important;
+}
+body :is(button,.button,.btn,.primary,.primary-button,.cta,.action-button,.room-action,.login){
+ background:linear-gradient(112deg,#7028D8 0%,#A83CC4 55%,#F044A5 100%)!important;
+ color:#FFFFFF!important;
+ border:1px solid rgba(255,255,255,.72)!important;
+ box-shadow:0 7px 20px rgba(173,54,173,.20),0 0 16px rgba(240,68,165,.16)!important;
+}
+body :is(button,.button,.btn,.primary,.primary-button,.cta,.action-button,.room-action,.login):hover{
+ box-shadow:0 9px 26px rgba(173,54,173,.25),0 0 22px rgba(240,68,165,.28)!important;
+ filter:saturate(1.12);
+}
+body :is(.badge,.tag,.pill,.chip,.label-accent,.highlight,.featured,.new,.promo,.discount,.sale){
+ background:linear-gradient(120deg,#FFE3F2,#F8D8FF)!important;
+ color:#79265D!important;
+ border:1px solid #F5A9D0!important;
+ box-shadow:0 0 12px rgba(240,68,165,.13)!important;
+}
+body :is(.nav a.active,.sidebar a.active,.side-nav a.active,.tab.active,.filter-chip.active,.page-button.active){
+ background:linear-gradient(110deg,#F3E4FF,#FFE3F2)!important;
+ color:#54236F!important;
+ border-color:#E9B1E0!important;
+ box-shadow:inset 0 0 0 1px rgba(240,68,165,.10),0 0 14px rgba(240,68,165,.10)!important;
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart){
+ border-color:#E8D8F4!important;
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart):hover{
+ border-color:#E9B1E0!important;
+ box-shadow:0 14px 34px rgba(92,45,130,.10),0 0 18px rgba(240,68,165,.10)!important;
+}
+body :is(a,.link,.text-link):focus-visible,
+body :is(button,.button,.btn,input,select,textarea):focus-visible{
+ outline:2px solid #F044A5!important;
+ outline-offset:3px!important;
+}
+body :is(.section-title,.eyebrow,.overline,.accent-text,.text-accent,.icon-accent){
+ color:#9B327F!important;
+}
+body :is(.hero,.section,.footer,.category-filter,.pagination,.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart){
+ background-color:#FBF8FF!important;
+}
