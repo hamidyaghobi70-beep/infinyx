@@ -810,3 +810,48 @@ body.seller-panel-page .rina-chat-panel .section-head h3{margin-inline-end:auto;
  body.seller-panel-page .seller-room-photo{width:44px;height:44px;flex-basis:44px}
  body.seller-panel-page .rina-panel-photo{width:42px;height:42px;flex-basis:42px}
 }
+
+
+/* Marketplace page composition: keep the lilac canvas visible between sections. */
+body.marketplace-page header.top,body.buyer-wallet-page .top{
+ background:rgba(205,185,238,.94)!important;
+ border-bottom:1px solid #B49AD9!important;
+ box-shadow:0 6px 20px rgba(67,32,111,.08)!important;
+}
+body.marketplace-page .section,body.marketplace-page .footer{
+ background:transparent!important;
+}
+body.marketplace-page .hero{
+ background:linear-gradient(125deg,#DCCCF4 0%,#E9DDF8 60%,#E5D7F5 100%)!important;
+ border:1px solid #B49AD9!important;
+ box-shadow:0 14px 32px rgba(67,32,111,.10)!important;
+}
+body.marketplace-page .market-art .stall,
+body.marketplace-page .strip{
+ background:linear-gradient(145deg,#EEDFFB,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;
+ color:#43206F!important;
+ box-shadow:0 10px 24px rgba(67,32,111,.08)!important;
+}
+body.marketplace-page .market-art .stall :where(b,small),
+body.marketplace-page .strip :where(h3,p){color:#43206F!important}
+body.marketplace-page .category-filter :where(button,a,.category,.chip){
+ background:#E9DDF8!important;color:#43206F!important;border-color:#B49AD9!important;
+}
+body.marketplace-page .category-filter :where(.active,[aria-pressed="true"]){
+ background:#7136B5!important;color:#FFFFFF!important;border-color:#7136B5!important;
+}
+body.marketplace-page .products :where(.product,.product-card,.card),
+body.marketplace-page .shops :where(.shop,.shop-card,.card){
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;color:#43206F!important;
+ box-shadow:0 12px 28px rgba(67,32,111,.10)!important;
+}
+body.marketplace-page .rina{
+ background:linear-gradient(120deg,#E9DDF8,#EEDFFB)!important;
+ border:1px solid #B49AD9!important;box-shadow:0 12px 28px rgba(67,32,111,.10)!important;
+}
+body.marketplace-page .rina :where(h2,p,small){color:#43206F!important}
+body.marketplace-page .top .brand :where(b,small){color:#43206F!important}
+body.marketplace-page .top .nav a,body.marketplace-page .top .saved-nav{color:#43206F!important}
+body.marketplace-page .top .seller{color:#FFFFFF!important}
