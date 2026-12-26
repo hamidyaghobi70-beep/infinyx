@@ -1120,7 +1120,7 @@ html body :is(.success,.positive,[data-kind="success"],[data-status="success"]) 
 
 /* Marketplace-specific hard override for retired warm/green/blue legacy illustrations and saved states. */
 body.marketplace-page .product:nth-child(n) .photo{
- background-image:linear-gradient(135deg,#F0E7FF 0%,#FCEEFF 100%)!important;
+ /* Keep the per-category SVG artwork declared above; only normalize the fallback canvas. */
  background-color:#F0E7FF!important;
 }
 body.marketplace-page .product:nth-child(n) .photo .photo-fallback{color:#7028D8!important}
