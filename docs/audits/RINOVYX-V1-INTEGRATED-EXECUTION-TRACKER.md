@@ -518,3 +518,8 @@ A separate read-only query was run after the isolated PostgreSQL rehearsal; no N
 
 - Prepared `docs/audits/RINOVYX-DEEPSEEK-SECURITY-REVIEW-PACKET.md` for the required independent DeepSeek review. It includes the current candidate scope, security-sensitive migrations, role/RLS questions, financial invariants, automated evidence and a required findings format.
 - DeepSeek review has **not** been performed or received yet. No claim of independent approval is made.
+
+
+### Product image limit reconciliation — 2026-12-26
+
+The 5 MiB limit mentioned in the historical PR #235 / migration 092 snapshot above is not the current V1 product-image limit. Current code in `src/api/rinovyx-store-router.ts` enforces **10 MiB per product image** and **100 MiB aggregate per store**; the public storefront image path accepts the same 10 MiB product-image ceiling. The separate buyer receipt-evidence upload remains capped at 5 MiB. Do not conflate receipt evidence with seller product media.
