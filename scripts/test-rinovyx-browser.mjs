@@ -12,7 +12,9 @@ if (browserEngineName !== "chromium" && browserEngineName !== "webkit") {
 }
 const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../public/seller-panel.html", import.meta.url), "utf8");
+const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
@@ -31,6 +33,11 @@ const server = createServer((request, response) => {
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
+    return;
+  }
+  if (pathname === "/rinovyx-electric-light.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(electricLightCss);
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
@@ -68,7 +75,7 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/home" ? homeHtml : pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/buyer/saved-items") {
     headers["referrer-policy"] = "no-referrer";
