@@ -153,3 +153,7 @@ body.buyer-wallet-page :is(.status[data-kind="success"],.success,.text-success,[
 body :is(.text-success,.success,.positive,[data-kind="success"],[data-status="success"]){
  color:#7028D8!important;background-color:#F0E7FF!important;border-color:#DCC5F4!important;
 }
+
+.action-button:disabled{
+ background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important;
+}
