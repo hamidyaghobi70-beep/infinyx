@@ -118,7 +118,7 @@ describe("HTTP foundation", () => {
     expect(script.text).not.toContain("sessionStorage");
   });
 
-  it("serves the public Persian marketplace at the root path with browser security headers", async () => {
+  it("serves the eight-room home hub at the root with browser security headers", async () => {
     const response = await request(app).get("/");
 
     expect(response.status).toBe(200);
@@ -129,26 +129,23 @@ describe("HTTP foundation", () => {
     expect(response.headers["x-frame-options"]).toBe("DENY");
     expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
     expect(response.text).toContain('<html lang="fa" dir="rtl">');
-    expect(response.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
+    expect(response.text).toContain("<title>رینوویکس | بیا راحت شروع کنیم</title>");
+    expect(response.text).toContain("۸ تا اتاق برای کارهات");
     expect(response.text).toContain("بازارچه");
-    expect(response.text).toContain("بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی");
-    expect(response.text).toContain("از سازنده‌ها و فروشنده‌های مستقل حمایت کن.");
-    expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
-    expect(response.text).toContain("مربا و خوراکی خونگی");
-    expect(response.text).toContain("شیرینی و نون خونگی");
-    expect(response.text).toContain("منم فروشگاه دارم");
-    expect(response.text).toContain("یه عنوان و متن خوشگل‌تر");
-    expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
-    expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
-    expect(response.text).toContain('href="/seller"');
-    expect(response.text).toContain('href="/buyer/wallet">کیف پول اعتباری</a>');
-    expect(response.text).not.toContain("قیمت ساختگی");
+    expect(response.text).toContain("کیف پول خریدار");
+    expect(response.text).toContain("پنل فروشنده");
+    expect(response.text).toContain("تنظیمات فروشگاه");
+    expect(response.text).toContain("کارمزد رینوویکس");
+    expect(response.text).toContain('href="/marketplace.html"');
+    expect(response.text).toContain('href="/seller-panel.html"');
+    expect(response.text).toContain('href="/buyer-wallet.html"');
+    expect(response.text).toContain('href="/order-support.html"');
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
 
   it("serves the live marketplace client as an external CSP-approved script", async () => {
     const [page, script] = await Promise.all([
-      request(app).get("/"),
+      request(app).get("/marketplace"),
       request(app).get("/marketplace.js")
     ]);
     expect(page.text).toContain('<script src="/marketplace.js" defer></script>');
@@ -176,6 +173,34 @@ describe("HTTP foundation", () => {
     expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
   });
 
+
+  it("serves every linked HTML page and electric stylesheet through the API app", async () => {
+    const [seller, marketplace, wallet, support, electricTheme, neonTheme] = await Promise.all([
+      request(app).get("/seller-panel.html"),
+      request(app).get("/marketplace.html"),
+      request(app).get("/buyer-wallet.html"),
+      request(app).get("/order-support.html"),
+      request(app).get("/rinovyx-electric-light.css?v=5"),
+      request(app).get("/rinovyx-neon-identity.css")
+    ]);
+    expect(seller.status).toBe(200);
+    expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain("<title>RINOVYX | بیا بریم بازارچه!</title>");
+    expect(wallet.status).toBe(200);
+    expect(wallet.text).toContain("<title>کیف پول اعتباری | RINOVYX</title>");
+    expect(wallet.headers["content-security-policy"]).toContain("style-src 'self'");
+    expect(support.status).toBe(200);
+    expect(support.text).toContain("<title>پیگیری و درخواست سفارش | RINOVYX</title>");
+    for (const stylesheet of [electricTheme, neonTheme]) {
+      expect(stylesheet.status).toBe(200);
+      expect(stylesheet.headers["content-type"]).toContain("text/css");
+      expect(stylesheet.headers["x-content-type-options"]).toBe("nosniff");
+    }
+    expect(electricTheme.text).toContain("body.marketplace-page");
+    expect(electricTheme.text).toContain("body.buyer-wallet-page");
+    expect(electricTheme.text).toContain("body.order-support-page");
+  });
 
   it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
     expect(demoApp.get("trust proxy")).toBe(1);

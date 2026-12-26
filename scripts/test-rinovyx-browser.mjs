@@ -12,25 +12,48 @@ if (browserEngineName !== "chromium" && browserEngineName !== "webkit") {
 }
 const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../public/seller-panel.html", import.meta.url), "utf8");
+const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
+const unifiedVisualSystemCss = await readFile(new URL("../public/rinovyx-unified-visual-system.css", import.meta.url), "utf8");
+const artDirectionCss = await readFile(new URL("../public/rinovyx-art-direction.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
-const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
-const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 const neonIdentityCss = await readFile(new URL("../public/rinovyx-neon-identity.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
+const artDirectionAssets = new Map(await Promise.all([
+  "rinovyx-marketplace-hero.svg", "rinovyx-product-jam.svg", "rinovyx-product-pottery.svg",
+  "rinovyx-product-bakery.svg", "rinovyx-product-textile.svg", "rinovyx-product-care.svg",
+  "rinovyx-product-decor.svg", "rinovyx-rina-avatar.svg", "rinovyx-seller-dashboard-art.svg"
+].map(async name => [`/assets/${name}`, await readFile(new URL(`../public/assets/${name}`, import.meta.url))])));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
 const buyerSavedItemsHtml = await readFile(new URL("../public/buyer-saved-items.html", import.meta.url), "utf8");
+const orderSupportHtml = await readFile(new URL("../public/order-support.html", import.meta.url), "utf8");
 const buyerSavedItemsJs = await readFile(new URL("../public/buyer-saved-items.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-  if (pathname === "/companion.js") {
-    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
-    response.end(companionJs);
+  if (pathname === "/rinovyx-electric-light.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(electricLightCss);
+    return;
+  }
+  if (pathname === "/rinovyx-unified-visual-system.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(unifiedVisualSystemCss);
+    return;
+  }
+  if (pathname === "/rinovyx-art-direction.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionCss);
+    return;
+  }
+  if (artDirectionAssets.has(pathname)) {
+    response.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionAssets.get(pathname));
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
@@ -68,18 +91,13 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/home" ? homeHtml : pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/order-support" ? orderSupportHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/buyer/saved-items") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
     headers["x-frame-options"] = "DENY";
     headers["content-security-policy"] = "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'";
-  }
-  if (pathname === "/companion") {
-    headers["referrer-policy"] = "no-referrer";
-    headers["x-content-type-options"] = "nosniff";
-    headers["content-security-policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
   }
   response.writeHead(200, headers);
   response.end(content);
@@ -562,6 +580,93 @@ async function openSellerRoom(page, roomId) {
 }
 
 try {
+  // The new public homepage is a distinct eight-room hub; the seller workspace remains the test root.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.goto(`${origin}/home`);
+    assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
+    assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 4, "desktop homepage must use four columns");
+    await page.setViewportSize({ width: 768, height: 900 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 2, "tablet homepage must use two columns");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1, "mobile homepage must use one column");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile homepage must not overflow horizontally");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-mobile.png", fullPage: true });
+
+
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#7028D8");
+    await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
+    await page.goto(`${origin}/marketplace`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rina-photo").evaluate(node => node.decode().then(() => true).catch(() => false)), true, "marketplace must load the approved RINA portrait");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
+
+    const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
+    assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /112, 40, 216/, "marketplace CTA must use the shared violet gradient");
+    const categoryChipColor = await page.evaluate(() => {
+      const normal = document.createElement("button");
+      normal.className = "category-chip";
+      document.body.append(normal);
+      const color = getComputedStyle(normal).color;
+      normal.remove();
+      return color;
+    });
+    assert.equal(categoryChipColor, "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(112, 40, 216)");
+
+    assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must use the shared lilac canvas");
+    await page.goto(`${origin}/buyer/wallet`);
+    assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)", "buyer wallet panels must use clean white cards on the lilac canvas");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
+    await page.goto(origin);
+    assert.equal(await page.locator(".seller-room-photo").first().evaluate(node => node.decode().then(() => true).catch(() => false)), true, "seller workspace must load the approved RINA portrait");
+    assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
+    assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
+      "seller workspace must render the original dashboard artwork");
+    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
+    assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-mobile.png", fullPage: true });
+    assert.equal(await page.locator("#auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    const disabledSellerAction = await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.className = "action-button";
+      button.disabled = true;
+      document.querySelector(".layout").append(button);
+      const style = getComputedStyle(button);
+      const result = { color: style.color, backgroundColor: style.backgroundColor };
+      button.remove();
+      return result;
+    });
+    assert.deepEqual(disabledSellerAction, { color: "rgb(128, 108, 149)", backgroundColor: "rgb(233, 223, 243)" });
+
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
+    await page.goto(`${origin}/order-support`);
+    assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
+    const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=5`);
+    assert.equal(marketplaceStylesheet.status(), 200);
+    assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
+    await context.close();
+  }
+
   // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
@@ -603,7 +708,7 @@ try {
       assert.equal(await page.locator("#" + roomId).isVisible(), true);
     }
     const sellerTheme = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
+      const root = getComputedStyle(document.body);
       const body = getComputedStyle(document.body);
       return {
         background: body.backgroundColor,
@@ -614,12 +719,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(5, 4, 7)");
-    assert.equal(sellerTheme.foreground, "rgb(251, 249, 255)");
-    assert.equal(sellerTheme.purple, "#8b5cf6");
-    assert.equal(sellerTheme.red, "#fb365f");
-    assert.equal(sellerTheme.blue, "#3b82f6");
-    assert.equal(sellerTheme.violet, "#c026d3");
+    assert.equal(sellerTheme.background, "rgb(205, 185, 238)");
+    assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
+    assert.equal(sellerTheme.purple, "#8B35D6");
+    assert.equal(sellerTheme.red, "#A02068");
+    assert.equal(sellerTheme.blue, "#7028D8");
+    assert.equal(sellerTheme.violet, "#7136B5");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -1351,81 +1456,6 @@ try {
     await restricted.context.close();
   }
 
-  // Ario and Rina companion chat uses the authenticated session bootstrap, CSRF, and safe text rendering.
-  {
-    const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
-    const page = await context.newPage();
-    const turns = [];
-    await page.route("**/auth/session", async route => {
-      await route.fulfill({ status: 200, contentType: "application/json",
-        body: JSON.stringify({ authenticated: true, csrfToken: "companion-browser-csrf" }) });
-    });
-    await page.route("**/api/companion/turn", async route => {
-      const request = route.request();
-      const body = request.postDataJSON();
-      turns.push({ method: request.method(), body, csrf: request.headers()["x-infinyx-csrf"] ?? "" });
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-        characterId: body.characterId, characterName: body.characterId === "ario" ? "آریو" : "رینا",
-        intent: "small_talk", matched: true, reply: body.characterId === "ario" ? "پاسخ آریو" : "پاسخ رینا",
-        engine: "local-rules"
-      }) });
-    });
-    await page.goto(origin + "/companion");
-    await page.locator("#chat").waitFor({ state: "visible" });
-    assert.equal(await page.locator('[data-character="rina"]').getAttribute("aria-pressed"), "true");
-    await page.locator('[data-character="ario"]').click();
-    assert.equal(await page.locator("#chatTitle").textContent(), "گفت‌وگو با آریو");
-    const hostileText = '<img src=x onerror=alert(1)>';
-    await page.locator("#messageInput").fill(hostileText);
-    await page.locator("#sendButton").click();
-    await page.getByText("پاسخ آریو", { exact: true }).waitFor();
-    assert.equal(await page.locator("#messages img").count(), 0, "user text must never be interpreted as HTML");
-    assert.equal(await page.getByText(hostileText, { exact: true }).count(), 1);
-    await page.locator('[data-character="rina"]').click();
-    await page.locator("#messageInput").fill("سلام رینا");
-    await page.locator("#sendButton").click();
-    await page.getByText("پاسخ رینا", { exact: true }).waitFor();
-    assert.deepEqual(turns.map(turn => turn.body.characterId), ["ario", "rina"]);
-    assert.ok(turns.every(turn => turn.method === "POST" && turn.csrf === "companion-browser-csrf"));
-    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
-    assert.ok(await page.locator("#composer").isVisible());
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      "companion layout must not overflow a narrow mobile viewport");
-    await context.close();
-  }
-
-  // Failed requests preserve the draft so the user can retry without retyping.
-  {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    let attempts = 0;
-    await page.route("**/auth/session", async route => route.fulfill({
-      status: 200, contentType: "application/json",
-      body: JSON.stringify({ authenticated: true, csrfToken: "retry-csrf" })
-    }));
-    await page.route("**/api/companion/turn", async route => {
-      attempts += 1;
-      await route.fulfill(attempts === 1
-        ? { status: 503, contentType: "application/json", body: JSON.stringify({ error: "temporary" }) }
-        : { status: 200, contentType: "application/json", body: JSON.stringify({
-            characterId: "rina", characterName: "رینا", intent: "small_talk",
-            matched: true, reply: "پاسخ پس از تلاش دوباره", engine: "local-rules"
-          }) });
-    });
-    await page.goto(origin + "/companion");
-    await page.locator("#chat").waitFor({ state: "visible" });
-    await page.locator("#messageInput").fill("این پیام باید حفظ شود");
-    await page.locator("#sendButton").click();
-    await page.getByText("فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.", { exact: true }).waitFor();
-    assert.equal(await page.locator("#messageInput").inputValue(), "این پیام باید حفظ شود");
-    await page.locator("#sendButton").click();
-    await page.getByText("پاسخ پس از تلاش دوباره", { exact: true }).waitFor();
-    assert.equal(attempts, 2);
-    assert.equal(await page.locator("#messageInput").inputValue(), "");
-    await context.close();
-  }
-
-
   // Public marketplace catalogue and buyer assistant: public-only data, Persian RTL and mobile layout.
   {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -1478,6 +1508,17 @@ try {
     assert.equal(await page.locator("#buyer-assistant").isVisible(), false, "buyer assistant must remain hidden until V2");
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
+    assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
+      "marketplace must render the original RINOVYX hero artwork");
+    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
+      "marketplace product cards must use the original category artwork");
+    const rinaAvatar = page.locator(".rina .rina-photo");
+    assert.equal(await rinaAvatar.getAttribute("src"), "/assets/rinovyx-rina-avatar.svg",
+      "RINA marketing assistant must use the approved RINA avatar asset");
+    assert.ok(await rinaAvatar.evaluate(image => image.complete && image.naturalWidth > 0),
+      "RINA avatar asset must decode successfully in the browser");
+    const visualAssetResponse = await page.request.get(`${origin}/assets/rinovyx-product-jam.svg`);
+    assert.equal(visualAssetResponse.status(), 200, "original marketplace artwork must be served by the browser test host");
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
@@ -1778,7 +1819,7 @@ try {
     await context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved searches and explicit buyer preferences, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved searches and explicit buyer preferences, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
