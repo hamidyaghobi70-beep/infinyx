@@ -448,6 +448,7 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/seller_rejected/iu);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
