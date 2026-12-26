@@ -185,6 +185,7 @@ describe("HTTP foundation", () => {
     expect(seller.status).toBe(200);
     expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
     expect(seller.text).toContain('id="auth-entry"');
+    expect(seller.headers["referrer-policy"]).toBe("no-referrer");
     expectInlineScriptsAuthorized(seller.text, seller.headers["content-security-policy"] ?? "");
     const sellerAlias = await request(app).get("/seller-panel");
     expect(sellerAlias.status).toBe(200);
