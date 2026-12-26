@@ -27,6 +27,7 @@ const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
 const buyerSavedItemsHtml = await readFile(new URL("../public/buyer-saved-items.html", import.meta.url), "utf8");
+const orderSupportHtml = await readFile(new URL("../public/order-support.html", import.meta.url), "utf8");
 const buyerSavedItemsJs = await readFile(new URL("../public/buyer-saved-items.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
@@ -75,7 +76,7 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/home" ? homeHtml : pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/home" ? homeHtml : pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/order-support" ? orderSupportHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/buyer/saved-items") {
     headers["referrer-policy"] = "no-referrer";
@@ -582,6 +583,12 @@ try {
     await page.goto(`${origin}/marketplace`);
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
+    await page.goto(`${origin}/buyer/wallet`);
+    assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    await page.goto(`${origin}/order-support`);
+    assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
     const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=1`);
     assert.equal(marketplaceStylesheet.status(), 200);
     assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
