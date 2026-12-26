@@ -577,10 +577,20 @@ try {
     await page.goto(`${origin}/home`);
     assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
     assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 4, "desktop homepage must use four columns");
+    await page.setViewportSize({ width: 768, height: 900 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 2, "tablet homepage must use two columns");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1, "mobile homepage must use one column");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile homepage must not overflow horizontally");
+
     assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
     await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
     await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
+
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
     await page.goto(`${origin}/buyer/wallet`);
