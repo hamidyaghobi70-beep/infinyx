@@ -106,3 +106,20 @@ A previously observed browser test failure asserted a background color of `rgb(2
 ## 7. Sign-off
 
 Design sign-off requires screenshots and review against the approved palette and screen composition. Engineering sign-off requires passing browser tests, correct data/state mapping and privacy behavior. Merge and production deployment remain subject to the owner's explicit approval.
+
+
+## Current review evidence — 2026-12-26
+
+Reviewed captured Chromium screenshots for the home hub and seller dashboard at desktop and mobile sizes.
+
+- [x] Home hub canvas is visibly medium lilac with purple text and tonal lilac cards.
+- [x] Seller dashboard navigation is light lilac; no dark sidebar remains in the reviewed screenshots.
+- [x] Seller dashboard card surfaces and typography use lilac/purple treatment.
+- [x] Approved RINA photographic portrait loads in the seller dashboard card; the browser image-decode assertion passes.
+- [x] Seller warning and metric accents no longer use amber/gold or green.
+- [x] General CI workflow passed on design head `783cda1d592ca481f4dc33901533573615ee3161`.
+
+Outstanding:
+- Chromium and WebKit browser E2E both stop at the legacy Ario selector test in `scripts/test-rinovyx-browser.mjs:1493`. V1 intentionally exposes RINA only; engineering must revise this functional test to match the approved V1 scope. This is not a visual regression.
+- The Render design-preview service's last confirmed live deployment is still commit `5cc999972ad0519bd56e5ef3002a97440a16f84d`; the latest design branch head has not been confirmed live.
+- Design sign-off remains pending until engineering updates the V1 companion test and the latest preview is visually checked in a hosted browser.
