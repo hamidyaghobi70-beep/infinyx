@@ -15,7 +15,10 @@ const environmentSchema = z.object({
   RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_RINA_PROSPECT_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
-  RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: z.preprocess(
+    value => value === "" ? undefined : value,
+    z.string().min(1).max(4096).optional()
+  ),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
