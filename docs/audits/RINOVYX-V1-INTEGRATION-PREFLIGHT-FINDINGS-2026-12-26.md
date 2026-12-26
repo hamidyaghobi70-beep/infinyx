@@ -75,3 +75,17 @@ A source review of PR #377 also shows that it changes multiple visual files, inc
 ## 7. Explicit non-actions
 
 No branch was merged, no PR was merged, no production/staging database was modified, no real payment or refund was initiated, no SMS provider was enabled, and no design-owned file was edited as part of this preflight.
+
+## Follow-up — V11 scope correction prepared (2026-12-26)
+
+The two V11 scope blockers identified above have been corrected in isolated draft PR #379, stacked on PR #370:
+
+- V1 seller-facing terms promise only the active RINA marketing assistant; independent buyer and seller assistants are not promised for V1.
+- The 7% RINOVYX fee is limited to the eight currently approved V1 categories. Future categories require a separately approved, versioned policy, matching rate registration, updated terms, and valid acceptance.
+- The V11 SHA-256 digest is synchronized across the terms source, migration 202, and the corresponding tests.
+- The migration's human-readable policy title now identifies the eight approved V1 categories.
+- The 7% rate, the seller's direct collection of the remaining 93%, the `deposit_verified` revenue-recognition gate, append-only refund reversals, and buyer statutory rights are unchanged.
+
+**Review state:** PR #379 remains draft and unmerged. A partial CI attempt on the pre-title-update commit completed some jobs successfully but was superseded/cancelled before all jobs finished. The latest title-and-regression-test commit has no associated workflow run visible yet. Therefore this correction is prepared, not fully CI-verified.
+
+**Integration gate:** Do not merge PR #370 or #379 yet. The PR #377 design branch remains untouched. Its overlap with PR #370 in `public/index.html` and `scripts/test-rinovyx-browser.mjs` requires a deliberate UI-preserving reconciliation. Migrations 201–204 must still be validated together on one exact candidate head before any merge or deployment.
