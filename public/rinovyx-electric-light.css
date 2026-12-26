@@ -217,3 +217,12 @@ body.seller-panel-page{
   background:radial-gradient(ellipse at 92% 0%,rgba(145,76,255,.14),transparent 32%),radial-gradient(ellipse at 5% 22%,rgba(52,120,255,.10),transparent 28%),radial-gradient(ellipse at 85% 85%,rgba(223,66,239,.09),transparent 30%),radial-gradient(ellipse at 18% 100%,rgba(32,191,197,.10),transparent 28%),#fffaf4!important;
   color:#211b35!important;
 }
+
+/* Disabled seller controls stay visibly inactive without reverting to dark or low-contrast surfaces. */
+body.seller-panel-page :is(input,select,textarea):disabled{
+  background:#f0ebf5!important;color:#5e5268!important;border-color:#d6c9e2!important;opacity:1!important;
+}
+body.seller-panel-page button:disabled{
+  background:#eee7f5!important;color:#5e5268!important;border-color:#d6c9e2!important;
+  opacity:1!important;filter:none!important;box-shadow:none!important;
+}
