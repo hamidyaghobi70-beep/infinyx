@@ -121,3 +121,60 @@
  .buyer-wallet-page #offers-panel .history,
  .buyer-wallet-page #fee-quote-panel .history{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Buyer saved items, saved sellers and preference controls. */
+.buyer-saved-page{
+ color-scheme:light!important;
+ background:
+  radial-gradient(ellipse at 86% 0%,#F5E9FF 0,transparent 28%),
+  radial-gradient(ellipse at 8% 85%,#E8D5F7 0,transparent 32%),
+  linear-gradient(145deg,#CDB9EE,#DCCCF4 58%,#C7AFE9)!important;
+ color:#43206F!important;
+}
+.buyer-saved-page main{width:min(100%,1000px);margin:3vh auto!important}
+.buyer-saved-page .top{padding:13px 17px;border:1px solid #B99DDC;border-radius:17px;background:#F2E9FBED;box-shadow:0 7px 20px #51208012}
+.buyer-saved-page .brand{color:#512080!important}
+.buyer-saved-page .links a{color:#60358A!important;font-weight:800}
+.buyer-saved-page h1,.buyer-saved-page h2{color:#321052!important}
+.buyer-saved-page .intro,.buyer-saved-page .muted{color:#684B8C!important;line-height:2.1}
+.buyer-saved-page .panel{
+ background:linear-gradient(145deg,#F5EEFC,#E9DDF8)!important;
+ border:1px solid #B99DDC!important;border-radius:21px!important;
+ box-shadow:0 10px 26px #48206e12,inset 0 1px 0 #fff9!important;
+}
+.buyer-saved-page .items,.buyer-saved-page .search-list,.buyer-saved-page .seller-list{
+ gap:12px;
+}
+.buyer-saved-page .item{
+ background:linear-gradient(145deg,#F9F4FD,#E9DDF8)!important;
+ border:1px solid #CBB2E4!important;border-radius:16px!important;
+ box-shadow:0 5px 15px #5120800d;
+}
+.buyer-saved-page .item h3{color:#43206F!important}
+.buyer-saved-page .item p,.buyer-saved-page .item .meta{color:#765B94!important;line-height:1.9}
+.buyer-saved-page .open,.buyer-saved-page .primary{
+ background:linear-gradient(105deg,#7136B5,#512080)!important;color:#fff!important;
+ border-radius:12px!important;box-shadow:0 6px 15px #51208024;
+}
+.buyer-saved-page .remove{
+ background:#F8EAF4!important;border:1px solid #E5B6D7!important;color:#9D347E!important;
+ border-radius:11px!important;
+}
+.buyer-saved-page :is(input,select,textarea){
+ background:#FBF8FE!important;color:#43206F!important;border:1px solid #B99DDC!important;
+ border-radius:12px!important;min-height:44px;
+}
+.buyer-saved-page :is(input,select,textarea):focus{outline:3px solid #D9B8F4!important;outline-offset:1px;border-color:#7136B5!important}
+.buyer-saved-page .interest-option,.buyer-saved-page .preference-toggle{
+ background:#F2E8FA!important;border:1px solid #D1B9E8!important;border-radius:13px!important;
+ color:#563675!important;padding:11px 13px;
+}
+.buyer-saved-page .empty{color:#765B94!important;background:#F4ECFB!important;border:1px dashed #B99DDC!important;border-radius:14px;padding:17px}
+.buyer-saved-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:620px){
+ .buyer-saved-page{padding:12px!important}
+ .buyer-saved-page main{margin:12px auto!important}
+ .buyer-saved-page .items{grid-template-columns:minmax(0,1fr)!important}
+ .buyer-saved-page .panel{padding:15px!important;border-radius:17px!important}
+}
