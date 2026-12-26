@@ -154,3 +154,8 @@ body.order-support-page :is(input,select,textarea){
   background:#fff!important;color:#211b35!important;border-color:#cfc4e5!important;
 }
 body.order-support-page :is(input,select,textarea)::placeholder{color:#716a82!important}
+
+body.marketplace-page .nav a:hover{color:#a51f46}
+body.marketplace-page .strip p{color:#514a65}
+body.marketplace-page .rina small{color:#5d4654!important}
+body.marketplace-page #marketplace-status{color:#514a65!important}
