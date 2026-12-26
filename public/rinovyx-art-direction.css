@@ -89,13 +89,7 @@ body.marketplace-page .strips .strip,body.marketplace-page .rina{
 }
 body.marketplace-page .strip:nth-child(2){background:linear-gradient(120deg,#F1E8FF,#FCEEFF)!important}
 body.marketplace-page .product{border:1px solid var(--rvx-line)!important;background:#fff!important;box-shadow:var(--rvx-shadow)!important}
-body.marketplace-page .photo{background-color:#F1E7FF!important;background-position:center;background-size:cover}
-body.marketplace-page .product:nth-child(6n+1) .photo{background-image:url('/assets/rinovyx-product-jam.svg')!important}
-body.marketplace-page .product:nth-child(6n+2) .photo{background-image:url('/assets/rinovyx-product-pottery.svg')!important}
-body.marketplace-page .product:nth-child(6n+3) .photo{background-image:url('/assets/rinovyx-product-bakery.svg')!important}
-body.marketplace-page .product:nth-child(6n+4) .photo{background-image:url('/assets/rinovyx-product-textile.svg')!important}
-body.marketplace-page .product:nth-child(6n+5) .photo{background-image:url('/assets/rinovyx-product-care.svg')!important}
-body.marketplace-page .product:nth-child(6n) .photo{background-image:url('/assets/rinovyx-product-decor.svg')!important}
+body.marketplace-page .photo{background:linear-gradient(145deg,#F0E7FF,#FCEEFF)!important;background-position:center;background-size:cover}
 body.marketplace-page .pbody h3{color:var(--rvx-ink-strong)!important}
 body.marketplace-page .product-description,body.marketplace-page .pbody .store{color:var(--rvx-muted)!important}
 body.marketplace-page .shop,body.marketplace-page .shop:nth-child(3n),body.marketplace-page .shop:nth-child(3n+2){
@@ -1269,8 +1263,24 @@ body.marketplace-page .products .product .pbody .more{color:#7028D8!important}
 body.marketplace-page .products .product .tag{
  color:#54218B!important;background:#F3EAFE!important;border:1px solid #DED4F0!important;
 }
-body.marketplace-page .products .product .photo{background-color:#F3EAFE!important}
-body.marketplace-page .products .product .photo .photo-fallback{display:none!important}
+body.marketplace-page .products .product .photo{
+  position:relative!important;overflow:hidden!important;
+  background:linear-gradient(145deg,#F0E7FF,#FCEEFF)!important;
+ }
+ body.marketplace-page .products .product .photo::before,
+ body.marketplace-page .products .product .photo::after{content:none!important;display:none!important}
+ body.marketplace-page .products .product .photo .product-photo{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;object-fit:contain!important;
+  padding:18px!important;box-sizing:border-box!important;z-index:0!important;
+ }
+ body.marketplace-page .products .product .photo .tag{position:absolute!important;z-index:2!important}
+ body.marketplace-page .products .product .photo .photo-fallback{
+  display:flex!important;position:relative!important;z-index:1!important;
+  align-items:center!important;justify-content:center!important;
+  width:100%;height:100%;color:#7028D8!important;font-size:12px;font-weight:700;
+  background:linear-gradient(145deg,#F0E7FF,#FCEEFF)!important;
+ }
 
 
 /* Seller dashboard metric and summary accents use violet only.
