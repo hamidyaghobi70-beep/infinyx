@@ -949,3 +949,43 @@ body.seller-panel-page .action-button:disabled{
 body.buyer-wallet-page .panel,body.order-support-page .panel{
  background-color:#EEDFFB!important;
 }
+
+
+/* Final seller-panel light navigation and tonal card correction from browser screenshots. */
+body.seller-panel-page .sidebar{
+ background:linear-gradient(180deg,#DCCCF4 0%,#CDB9EE 100%)!important;
+ color:#43206F!important;border-color:#B49AD9!important;
+ box-shadow:0 10px 24px rgba(67,32,111,.08)!important;
+}
+body.seller-panel-page .sidebar :is(a,span,strong,small,.nav-icon,.nav-label,.seller-nav-group-title,.seller-nav-group-title *){
+ color:#43206F!important;
+}
+body.seller-panel-page .sidebar :is(a.active,a[aria-current="page"]){
+ background:linear-gradient(100deg,rgba(240,68,165,.18),rgba(113,54,181,.10))!important;
+ color:#321052!important;box-shadow:inset -3px 0 #F044A5!important;
+}
+body.seller-panel-page .sidebar :is(a:hover,a:focus-visible){
+ background:#E9DDF8!important;color:#321052!important;
+}
+body.seller-panel-page .topbar{
+ background:rgba(220,204,244,.96)!important;
+ border-color:#B49AD9!important;backdrop-filter:blur(16px);
+}
+body.seller-panel-page .topbar :is(a,span,label,.crumb,.mode){color:#43206F!important}
+body.seller-panel-page .auth-entry{
+ background:linear-gradient(112deg,#7028D8,#C026D3 72%,#F044A5)!important;
+ color:#FFFFFF!important;border-color:#7028D8!important;
+}
+body.seller-panel-page .auth-entry :is(span,strong,b){color:#FFFFFF!important}
+body.seller-panel-page :is(.seller-room,.seller-room-panel,.panel,.stat,.summary-card,.metric-card,.order-count,.follow-row,.mvp-row,.seller-quickstart){
+ background:linear-gradient(150deg,#EEDFFB 0%,#E5D7F5 100%)!important;
+ background-color:#EEDFFB!important;
+ border-color:#B49AD9!important;
+ color:#43206F!important;
+}
+body.seller-panel-page :is(.seller-room,.seller-room-panel,.panel,.stat,.summary-card,.metric-card,.order-count,.follow-row,.mvp-row,.seller-quickstart) :is(p,small,label,.muted,.description,.meta,.hint){
+ color:#684B8C!important;
+}
+body.seller-panel-page :is(.seller-room,.seller-room-panel,.panel,.stat,.summary-card,.metric-card,.order-count,.follow-row,.mvp-row,.seller-quickstart) :is(h1,h2,h3,h4,b,strong){
+ color:#321052!important;
+}
