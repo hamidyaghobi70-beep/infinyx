@@ -187,11 +187,11 @@ describe("RINOVYX current seller autonomy policy v5", () => {
 
 describe("RINOVYX current RINOVYX fee policy v6", () => {
   it("binds the exact seller-facing fee wording to its SHA-256 fingerprint", () => {
-    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v6");
+    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-eight-approved-categories-v7");
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("4a649ffe8b23accc533c283a2ee8bb95e1df1779af4d5b3092886d2d72dc4b5e");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("d8254d16ea1ce76fc6bbb493a63d1887b9ca3bd002373e85d3f036ddbac36fb0");
   });
 
   it("limits V1 to RINA and the eight approved categories without promising future category rates", () => {
