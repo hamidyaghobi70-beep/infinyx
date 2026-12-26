@@ -616,6 +616,7 @@ try {
     await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rina-photo").evaluate(node => node.decode().then(() => true).catch(() => false)), true, "marketplace must load the approved RINA portrait");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
 
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
@@ -638,6 +639,7 @@ try {
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
     await page.goto(origin);
+    assert.equal(await page.locator(".seller-room-photo").first().evaluate(node => node.decode().then(() => true).catch(() => false)), true, "seller workspace must load the approved RINA portrait");
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
@@ -647,6 +649,7 @@ try {
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
+    assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
