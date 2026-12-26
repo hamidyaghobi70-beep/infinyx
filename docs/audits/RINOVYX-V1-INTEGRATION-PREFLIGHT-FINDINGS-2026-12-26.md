@@ -162,3 +162,15 @@ PR #382 runs on its exact head `592e71658ae372e59a249fca2fd26f49f7144ca0`:
 - CI: `51970762487`
 
 At the time of this note, all three PR #382 workflows were pending/in progress. The previous PR #381 combined backend candidate had successful PostgreSQL RLS, historical migration upgrade, OIDC/PostgreSQL interoperability, Browser RTL and WebKit E2E; its remaining CI macOS job was still queued. No merge or deployment has occurred.
+
+### Final tightening of the category-rate database guard and V1 avatar test
+
+The category-rate guard in migration 202 now retains the historical universal policy-family identifier but restricts **all new inserts under both the legacy and new family names** to the eight approved V1 category codes and exactly 700 basis points. This prevents a future category from being added under the legacy family after the V1 terms have been narrowed. Historical rows and migration 148 remain unchanged.
+
+On the UI stack, the first browser run correctly caught an outdated assertion that expected RINA artwork as a CSS background. The new design uses an actual `img.rina-photo` element. The test now checks the exact approved asset path and successful image decode; the obsolete Ario/companion tests remain excluded from V1.
+
+New exact-head runs are pending:
+- PR #381: CI `51971599681`, Core Engine `51971599695`, Browser E2E `51971599690`.
+- PR #382: CI `51971611249`, Core Engine `51971611237`, Browser E2E `51971611235`.
+
+The earlier browser failure is not being hidden: the assertion was corrected to test the actual image element, and the fresh full browser suite must pass before the UI stack is considered validated.
