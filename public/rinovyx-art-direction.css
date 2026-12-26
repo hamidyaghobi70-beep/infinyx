@@ -1031,3 +1031,49 @@ body.seller-panel-page .layout > aside.sidebar .side-note{
  background:#E9DDF8!important;border-color:#B49AD9!important;
 }
 body.seller-panel-page .layout > aside.sidebar .side-note :is(b,p){color:#684B8C!important}
+
+
+/* Seller dashboard semantic accents and metrics: purple/pink only, no amber or green. */
+body.seller-panel-page .notice{
+ background:linear-gradient(120deg,#F1E9FB,#E9DDF8)!important;
+ border-color:#B49AD9!important;box-shadow:0 8px 22px rgba(67,32,111,.06)!important;
+}
+body.seller-panel-page .notice :is(b,p){color:#684B8C!important}
+body.seller-panel-page .notice b{color:#321052!important}
+body.seller-panel-page .notice-mark{
+ background:#F9D2E9!important;color:#8A287A!important;
+ border:1px solid #E7A9CE!important;
+}
+body.seller-panel-page .mode{
+ background:#E9DDF8!important;border-color:#B49AD9!important;
+ color:#684B8C!important;
+}
+body.seller-panel-page .mode i{background:#7136B5!important;box-shadow:0 0 0 3px rgba(113,54,181,.12)}
+body.seller-panel-page .nav-icon{
+ background:#F1E9FB!important;color:#7136B5!important;
+ border:1px solid #B49AD9!important;box-shadow:none!important;
+}
+body.seller-panel-page .nav a.active .nav-icon{
+ background:#F9D2E9!important;color:#8A287A!important;border-color:#E7A9CE!important;
+}
+body.seller-panel-page :is(.stat-label,.stat-value,.stat-foot,.totals span,.totals b){
+ color:#43206F!important;
+}
+body.seller-panel-page .stat-value{color:#321052!important}
+body.seller-panel-page .stat-icon{
+ background:#F1E9FB!important;border:1px solid #B49AD9!important;color:#7136B5!important;
+}
+body.seller-panel-page .follow-dot{background:#F044A5!important}
+body.seller-panel-page .form-status[data-kind="success"],
+body.seller-panel-page .status.success,
+body.seller-panel-page [data-status="success"]{
+ color:#512080!important;background:#E9DDF8!important;border-color:#B49AD9!important;
+}
+body.seller-panel-page .form-status[data-kind="error"],
+body.seller-panel-page .status.error,
+body.seller-panel-page [data-status="error"]{
+ color:#8A245F!important;background:#F7DDED!important;border-color:#E7A9CE!important;
+}
+body.seller-panel-page .seller-help-fab{
+ background:#E9DDF8!important;border-color:#B49AD9!important;color:#7136B5!important;
+}
