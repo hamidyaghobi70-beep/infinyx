@@ -1273,7 +1273,6 @@ body.marketplace-page .products .product .photo .photo-fallback{display:none!imp
 
 /* Seller dashboard metric and summary accents use violet only.
    Legacy per-card red/blue/cyan/gold stripes are not part of the approved palette. */
-body:has(.layout) .stat:nth-child(n),
-body:has(.layout) .seller-terms-summary article:nth-child(n){
+body:has(.layout) .stat:nth-child(n){
  border-top-color:#A879D8!important;
 }
