@@ -167,7 +167,7 @@ body:has(.chat) :is(.intro,.character,.chat,.messages,.composer,.auth,.message.a
 }
 body:has(.chat) .intro p,body:has(.chat) .character small,body:has(.chat) .message-label,
 body:has(.chat) .foot,body:has(.chat) .notice{color:var(--rvx-muted)!important}
-body:has(.chat) .character[aria-pressed=true){border-color:#B995E8!important;background:#F0E7FF!important}
+body:has(.chat) .character[aria-pressed="true"]{border-color:#B995E8!important;background:#F0E7FF!important}
 body:has(.chat) .avatar{background:#F0E7FF!important;color:var(--rvx-violet)!important}
 body:has(.chat) .composer input{background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
 body:has(.chat) .chat-head{border-color:var(--rvx-line)!important}
