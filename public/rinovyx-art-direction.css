@@ -1212,3 +1212,58 @@ body:has(.rooms) .hero h1 em{color:#7028D8!important;text-shadow:none!important}
 body:has(.rooms) .hero p,
 body:has(.rooms) .rooms-head p{color:#716888!important}
 body:has(.rooms) .top-note{background:#FFFFFF!important;border-color:#DED4F0!important;color:#54218B!important}
+
+
+/* Final founder-approved light-lilac marketplace and seller surfaces.
+   This block resolves legacy cascade remnants without changing application behavior. */
+body.marketplace-page{
+ color:#211A43!important;
+ background-color:#F7F1FF!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.08),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.05),transparent 36%),
+  linear-gradient(180deg,#F7F1FF 0%,#FCF9FF 58%,#F2E9FC 100%)!important;
+}
+body.seller-panel-page{
+ background-color:#F7F1FF!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.08),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.05),transparent 36%),
+  linear-gradient(180deg,#F7F1FF 0%,#FCF9FF 58%,#F2E9FC 100%)!important;
+ color:#211A43!important;
+}
+body.marketplace-page .top .nav{
+ background:transparent!important;background-image:none!important;
+ border:0!important;box-shadow:none!important;color:#43206F!important;
+}
+body.marketplace-page .top .nav a{
+ background:transparent!important;color:#43206F!important;
+}
+body.marketplace-page .hero:after{display:none!important}
+body.marketplace-page .eyebrow{
+ color:#7028D8!important;background:#F3EAFE!important;border-color:#DED4F0!important;
+}
+body.marketplace-page .search input{
+ border-color:#DED4F0!important;color:#211A43!important;
+}
+body.marketplace-page .search input:focus{
+ border-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
+}
+body.marketplace-page .market-art .stall .emoji{display:none!important}
+body.marketplace-page .products .product{
+ background:#FFFFFF!important;background-image:none!important;
+ color:#211A43!important;border:1px solid #DED4F0!important;
+ border-bottom:1px solid #DED4F0!important;
+ box-shadow:0 12px 30px rgba(74,34,112,.08)!important;
+}
+body.marketplace-page .products .product .pbody{background:#FFFFFF!important}
+body.marketplace-page .products .product .pbody h3{color:#43206F!important}
+body.marketplace-page .products .product .pbody :is(.product-description,.store,.store-review-summary,.price small){
+ color:#716888!important;opacity:1!important;
+}
+body.marketplace-page .products .product .pbody .price b,
+body.marketplace-page .products .product .pbody .more{color:#7028D8!important}
+body.marketplace-page .products .product .tag{
+ color:#54218B!important;background:#F3EAFE!important;border:1px solid #DED4F0!important;
+}
+body.marketplace-page .products .product .photo{background-color:#F3EAFE!important}
