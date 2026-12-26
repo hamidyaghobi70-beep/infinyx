@@ -523,3 +523,101 @@ body :is(.section-title,.eyebrow,.overline,.accent-text,.text-accent,.icon-accen
 body :is(.hero,.section,.footer,.category-filter,.pagination,.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart){
  background-color:#FBF8FF!important;
 }
+
+
+/* RINOVYX V1 — medium lilac canvas and purple typography (approved direction, 2026-12-26).
+   This override intentionally replaces the earlier near-white canvas and dark navigation surfaces. */
+:root{
+ --rvx-canvas:#CDB9EE;
+ --rvx-canvas-soft:#DCCCF4;
+ --rvx-surface:#E9DDF8;
+ --rvx-surface-soft:#E2D3F3;
+ --rvx-surface-raised:#F1E9FB;
+ --rvx-ink:#43206F;
+ --rvx-ink-strong:#321052;
+ --rvx-muted:#684B8C;
+ --rvx-line:#B49AD9;
+ --rvx-violet:#7136B5;
+ --rvx-purple:#8B35D6;
+ --rvx-magenta:#C026D3;
+ --rvx-pink:#F044A5;
+ --rvx-navy:#321052;
+ --rvx-shadow:0 12px 30px rgba(67,32,111,.13);
+}
+html,body{background-color:#CDB9EE!important}
+body{
+ color:#43206F!important;
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(240,68,165,.13),transparent 32%),
+  radial-gradient(ellipse at 8% 18%,rgba(255,255,255,.16),transparent 38%),
+  linear-gradient(145deg,#CDB9EE 0%,#D6C3F0 52%,#C7B0E8 100%)!important;
+}
+body :is(h1,h2,h3,h4,h5,h6,.title,.heading,.section-title,strong,b,.nav-label,.label,.tab,.breadcrumb,a:not(.button):not(.btn)){
+ color:#43206F!important;
+}
+body :is(p,li,label,small,.muted,.subtitle,.description,.hint,.helper-text,.meta,.footnote,span){
+ color:#684B8C;
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.product,.shop,.stall,.strip,.rina){
+ color:#43206F!important;
+ background:linear-gradient(150deg,#EEDFFB 0%,#E5D7F5 100%)!important;
+ border-color:#B49AD9!important;
+ box-shadow:var(--rvx-shadow)!important;
+}
+body :is(input,select,textarea,.field,.form-control){
+ color:#43206F!important;background:#F1E9FB!important;border:1px solid #B49AD9!important;
+}
+body :is(input,textarea)::placeholder{color:#80669F!important}
+body :is(.sidebar,.side-nav,.app-sidebar,.seller-nav,.nav-panel){
+ color:#43206F!important;
+ background:linear-gradient(180deg,#DCCCF4 0%,#CFBCEB 100%)!important;
+ border-color:#B49AD9!important;
+}
+body :is(.sidebar,.side-nav,.app-sidebar,.seller-nav,.nav-panel) :is(a,strong,small,.nav-label,.nav-icon,.eyebrow){
+ color:#43206F!important;
+}
+body :is(.sidebar,.side-nav,.app-sidebar,.seller-nav,.nav-panel) :is(a.active,a:hover){
+ color:#321052!important;
+ background:linear-gradient(100deg,rgba(240,68,165,.18),rgba(139,53,214,.12))!important;
+ border-color:rgba(113,54,181,.25)!important;
+ box-shadow:inset -3px 0 #F044A5!important;
+}
+body :is(.secondary,.secondary-button,.outline,.ghost,.tab,.filter-chip,.page-button){
+ color:#43206F!important;background:#E9DDF8!important;border:1px solid #B49AD9!important;
+}
+body :is(.success,.positive,.trend-up,.text-success,[data-kind="success"],[data-status="success"],.status.success){
+ color:#512080!important;background:#E8D9F8!important;border-color:#B49AD9!important;
+}
+body :is(.warning,[data-kind="warning"],.notice){
+ color:#512080!important;background:#E9DDF8!important;border-color:#B49AD9!important;
+}
+body :is(.error,.danger,.negative,.text-danger,[data-kind="error"],[data-status="error"]){
+ color:#8A245F!important;background:#F7DDED!important;border-color:#E7A9CE!important;
+}
+body.marketplace-page .hero{
+ background:linear-gradient(125deg,#DCCCF4 0%,#E9DDF8 60%,#EED9F1 100%)!important;
+ border-color:#B49AD9!important;
+}
+body.marketplace-page .product,body.marketplace-page .shop{
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;
+}
+body.seller-panel-page .topbar{
+ background:rgba(220,204,244,.94)!important;border-color:#B49AD9!important;
+}
+body.seller-panel-page .sidebar{
+ background:linear-gradient(180deg,#DCCCF4,#CDB9EE)!important;
+}
+body.seller-panel-page :is(.stat,.panel,.order-count,.follow-row,.mvp-row){
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;color:#43206F!important;
+}
+body.buyer-wallet-page :is(.panel,.card,.wallet-card,.summary-card,.entry){
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;color:#43206F!important;
+}
+body :is(button,.button,.btn,.primary,.primary-button,.cta,.action-button,.room-action,.login){
+ background:linear-gradient(112deg,#7136B5,#C026D3 72%,#F044A5)!important;
+ border-color:#A52AAE!important;
+}
+body :is(button,a,input,select,textarea):focus-visible{
+ outline:3px solid #D92891!important;outline-offset:3px;
+}
+@media(prefers-reduced-motion:reduce){body *{scroll-behavior:auto!important}}
