@@ -1302,7 +1302,7 @@ try {
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "seller-account-settings");
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
     assert.match(await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(), /عضو · نامشخص/u,
       "unrecognized member role/status values must use safe fallback labels");
