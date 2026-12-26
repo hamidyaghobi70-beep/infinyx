@@ -50,6 +50,10 @@ services:
         sync: false
       - key: RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL
         sync: false
+      - key: RINOVYX_RINA_PROSPECT_WORKER_ENABLED
+        value: "false"
+      - key: RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL
+        sync: false
       - key: DATABASE_SSL_CA
         sync: false
       - key: DATABASE_SSL_SERVERNAME
