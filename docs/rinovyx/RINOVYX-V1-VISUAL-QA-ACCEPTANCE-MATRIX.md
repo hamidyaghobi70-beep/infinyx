@@ -123,3 +123,13 @@ Outstanding:
 - Chromium and WebKit browser E2E both stop at the legacy Ario selector test in `scripts/test-rinovyx-browser.mjs:1493`. V1 intentionally exposes RINA only; engineering must revise this functional test to match the approved V1 scope. This is not a visual regression.
 - The Render design-preview service's last confirmed live deployment is still commit `5cc999972ad0519bd56e5ef3002a97440a16f84d`; the latest design branch head has not been confirmed live.
 - Design sign-off remains pending until engineering updates the V1 companion test and the latest preview is visually checked in a hosted browser.
+
+
+## Account-flow visual pass — 2026-12-27
+- Seller product creation/list, order registration/list, customer records and personal follow-up forms received scoped responsive lilac styling.
+- Buyer wallet balance, credit history, secure order-claim form and fee-estimate panel received a clearer hierarchy.
+- Buyer saved products, saved sellers, saved searches and preference controls now use the shared account visual system.
+- Order-support and case-history screens were moved from dark surfaces to the approved medium-lilac canvas and purple text system.
+- All changes in this pass are CSS/presentation integration; existing forms, IDs, token handling, API calls and state behavior were preserved.
+- Latest checked source commit for this pass: `2c2309ccdc38324eb0b2e341f722edfcacea7c9c`.
+- Validation boundary: no workflow run is attached to this latest CSS commit. Earlier CI/E2E runs for preceding heads were cancelled or remained in progress and do not constitute validation of this latest state. The Render preview still reports an older live commit. Final Chromium/WebKit screenshots and hosted preview verification remain required before the PR can be marked ready.
