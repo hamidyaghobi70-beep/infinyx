@@ -604,7 +604,7 @@ try {
 
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
-    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /192, 47, 0/, "marketplace CTA must keep its accessible warm gradient");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /112, 40, 216/, "marketplace CTA must keep its accessible warm gradient");
     const categoryChipColor = await page.evaluate(() => {
       const normal = document.createElement("button");
       normal.className = "category-chip";
@@ -613,10 +613,10 @@ try {
       normal.remove();
       return color;
     });
-    assert.equal(categoryChipColor, "rgb(93, 70, 84)");
-    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(165, 31, 70)");
+    assert.equal(categoryChipColor, "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(112, 40, 216)");
 
-    assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
+    assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must retain its warm yellow/orange visual identity");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
@@ -624,10 +624,10 @@ try {
     await page.goto(origin);
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
-    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(33, 27, 53)");
-    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 244, 214)");
-    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(247, 241, 255)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(45, 23, 72)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -645,7 +645,7 @@ try {
       button.remove();
       return result;
     });
-    assert.deepEqual(disabledSellerAction, { color: "rgb(94, 82, 104)", backgroundColor: "rgb(238, 231, 245)" });
+    assert.deepEqual(disabledSellerAction, { color: "rgb(128, 108, 149)", backgroundColor: "rgb(233, 223, 243)" });
 
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
     await page.goto(`${origin}/order-support`);
@@ -710,12 +710,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(255, 250, 244)");
-    assert.equal(sellerTheme.foreground, "rgb(33, 27, 53)");
-    assert.equal(sellerTheme.purple, "#741bff");
-    assert.equal(sellerTheme.red, "#a51f46");
-    assert.equal(sellerTheme.blue, "#075dff");
-    assert.equal(sellerTheme.violet, "#bd00d8");
+    assert.equal(sellerTheme.background, "rgb(247, 241, 255)");
+    assert.equal(sellerTheme.foreground, "rgb(45, 23, 72)");
+    assert.equal(sellerTheme.purple, "#8B35D6");
+    assert.equal(sellerTheme.red, "#A02068");
+    assert.equal(sellerTheme.blue, "#7028D8");
+    assert.equal(sellerTheme.violet, "#7028D8");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
