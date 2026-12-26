@@ -248,3 +248,11 @@ html body.seller-panel-page .heading h1#page-title{
  color:#54218B!important;
  text-shadow:none!important;
 }
+
+/* Seller workspace footnote must stay within the lilac design tokens. */
+html body.seller-panel-page .footnote{
+ background:#F5EDFF!important;
+ color:#54218B!important;
+ border-color:rgba(112,40,216,.18)!important;
+}
+html body.seller-panel-page .footnote *{color:#54218B!important}
