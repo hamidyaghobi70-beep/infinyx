@@ -133,3 +133,13 @@ Outstanding:
 - All changes in this pass are CSS/presentation integration; existing forms, IDs, token handling, API calls and state behavior were preserved.
 - Latest checked source commit for this pass: `2c2309ccdc38324eb0b2e341f722edfcacea7c9c`.
 - Validation boundary: no workflow run is attached to this latest CSS commit. Earlier CI/E2E runs for preceding heads were cancelled or remained in progress and do not constitute validation of this latest state. The Render preview still reports an older live commit. Final Chromium/WebKit screenshots and hosted preview verification remain required before the PR can be marked ready.
+
+
+## Public entry and operations dashboard visual pass — 2026-12-27
+- Home hub: moved the page to the medium-lilac palette, deep-purple typography and restrained electric-pink accents; removed gold/cyan/blue-green category accents from room cards.
+- Seller invitation: unified invitation card, referral consent notice and actions with the lilac visual system while preserving referral-cookie and analytics-consent behavior.
+- Platform finance and case review: restyled operational review panels, queues, details, notices and controls to lilac surfaces; preserved read-only and existing action constraints.
+- Command center: aligned canvas, hero, metrics, queues, status chips and notices to the lilac system with responsive layout and keyboard focus.
+- CSS-only presentation changes; no authentication, referral, analytics, financial or case workflow logic changed.
+- Source commits: `69eec9823d1b8a88456d1148319f3629801136d9`, `f4d75090d39bcd10c06e909c6884f055ce4c6c91`, `68e9760317824447ec48448a058b0942ed1af7f4`, `33fe5e399abbc94b9d322d7e60a994d5780542a4`, `f17c966665235e2d54d68b490d257232a098a5f0`.
+- Visual browser verification and deployment of the current branch head remain pending.
