@@ -855,3 +855,19 @@ body.marketplace-page .rina :where(h2,p,small){color:#43206F!important}
 body.marketplace-page .top .brand :where(b,small){color:#43206F!important}
 body.marketplace-page .top .nav a,body.marketplace-page .top .saved-nav{color:#43206F!important}
 body.marketplace-page .top .seller{color:#FFFFFF!important}
+
+
+/* Keep shared marketplace interaction tokens consistent with the browser contract. */
+body.marketplace-page{
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.10),transparent 36%),
+  linear-gradient(145deg,#CDB9EE 0%,#D6C3F0 52%,#C7B0E8 100%)!important;
+}
+body.marketplace-page .top .seller{
+ background:linear-gradient(112deg,#7028D8,#C026D3)!important;
+ color:#FFFFFF!important;
+}
+body.marketplace-page .hero h1 em{color:#7028D8!important}
+body.marketplace-page .category-chip{color:#54218B!important}
+body.marketplace-page .category-chip.selected{color:#FFFFFF!important}
