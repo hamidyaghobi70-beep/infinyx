@@ -15,6 +15,7 @@ const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 const html = await readFile(new URL("../public/seller-panel.html", import.meta.url), "utf8");
 const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
+const unifiedVisualSystemCss = await readFile(new URL("../public/rinovyx-unified-visual-system.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
@@ -39,6 +40,11 @@ const server = createServer((request, response) => {
   if (pathname === "/rinovyx-electric-light.css") {
     response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(electricLightCss);
+    return;
+  }
+  if (pathname === "/rinovyx-unified-visual-system.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(unifiedVisualSystemCss);
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
