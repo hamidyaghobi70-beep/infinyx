@@ -43,11 +43,20 @@ exports.up = pgm => pgm.sql(`
             AND rejected.order_id = orders.order_id
             AND rejected.event_type = 'seller_rejected'
        )
-       AND EXISTS (
-         SELECT 1 FROM public.rinovyx_deposit_ledger_events event
-          WHERE event.tenant_id = orders.tenant_id
-            AND event.order_id = orders.order_id
-            AND event.event_type = 'deposit_verified'
+       AND (
+         (
+           orders.buyer_terms_version = 'storefront-deposit-v1'
+           AND EXISTS (
+             SELECT 1 FROM public.rinovyx_deposit_ledger_events event
+              WHERE event.tenant_id = orders.tenant_id
+                AND event.order_id = orders.order_id
+                AND event.event_type = 'deposit_verified'
+           )
+         )
+         OR (
+           orders.buyer_terms_version = 'storefront-direct-settlement-v1'
+           AND orders.status IN ('confirmed', 'fulfilled')
+         )
        );
     IF NOT FOUND THEN
       RETURN NULL;
