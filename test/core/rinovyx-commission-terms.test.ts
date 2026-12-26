@@ -187,11 +187,19 @@ describe("RINOVYX current seller autonomy policy v5", () => {
 
 describe("RINOVYX current RINOVYX fee policy v6", () => {
   it("binds the exact seller-facing fee wording to its SHA-256 fingerprint", () => {
-    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v6");
+    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-eight-approved-categories-v7");
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("4014b521f7b09fbb02e91c48f5312a0a1bbd9265e0372c0adcdd2d3073198eef");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273");
+  });
+
+  it("limits V1 to RINA and the eight approved categories without promising future category rates", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دستیار بازاریابی هوش مصنوعی «رینا»");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دستیارهای مستقل خریدار و فروشنده در دامنه نسخه اول ارائه نمی‌شوند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فقط هشت دسته‌بندی مصوب و فعال V1");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("هر دسته یا زیردسته جدید فقط پس از تصویب سیاست نسخه‌دار جدید");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).not.toContain("همه دسته‌بندی‌های فعلی و آینده");
   });
 
   it("uses the clear RINOVYX fee term without changing the approved money flow", () => {

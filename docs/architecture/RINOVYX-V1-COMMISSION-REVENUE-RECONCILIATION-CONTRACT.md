@@ -77,7 +77,7 @@ The V1 admin decision is recorded with reviewer identity, timestamp, decision an
 
 Implemented in source/CI:
 
-- Unified immutable 7% policy for all current and future categories, enforced by migration 148.
+- The 7% policy applies to the eight currently approved V1 categories only. Any future category requires a separately approved, versioned policy, a matching rate row, updated terms and valid seller acceptance; migration 202 preserves this boundary.
 - Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.

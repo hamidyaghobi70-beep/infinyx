@@ -354,7 +354,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v6"');
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-eight-approved-categories-v7"');
     expect(navigation.text).toContain("کارمزد رینوویکس ۷٪ مبلغ کالاست");
     expect(navigation.text).toContain("۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری");
     expect(navigation.text).toContain("اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه");

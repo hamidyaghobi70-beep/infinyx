@@ -13,13 +13,28 @@ function migrationSql(): string {
 describe("RINOVYX fee wording policy migration 202", () => {
   it("publishes the v6 policy with the exact terms digest", () => {
     const sql = migrationSql();
-    expect(sql).toContain("'rinovyx-flat-7-percent-universal-categories-v6'");
-    expect(sql).toContain("'4014b521f7b09fbb02e91c48f5312a0a1bbd9265e0372c0adcdd2d3073198eef'");
+    expect(sql).toContain("'rinovyx-flat-7-percent-eight-approved-categories-v7'");
+    expect(sql).toContain("'3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273'");
+    expect(sql).toContain("eight approved v1 categories");
+  });
+
+  it("extends the immutable category-rate guard only for the eight approved V1 categories", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("create or replace function public.enforce_rinovyx_universal_commission_rate()");
+    expect(sql).toContain("new.policy_version like 'rinovyx-flat-7-percent-universal-categories-%'");
+    expect(sql).toContain("new.policy_version like 'rinovyx-flat-7-percent-eight-approved-categories-%'");
+    expect(sql).toContain("new.category_code in");
+    for (const category of [
+      "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor", "handicrafts_art",
+      "beauty_personal_care", "food_grocery", "toys_children", "books_stationery"
+    ]) expect(sql).toContain("'" + category + "'");
+    expect(sql).toContain("new.rate_bps is distinct from 700");
+    expect(sql).toContain("approved category set");
   });
 
   it("seeds all eight categories at exactly 700 basis points", () => {
     const sql = migrationSql();
-    expect(sql.match(/'rinovyx-flat-7-percent-universal-categories-v6', '[a-z_]+', 700/g)).toHaveLength(8);
+    expect(sql.match(/'rinovyx-flat-7-percent-eight-approved-categories-v7', '[a-z_]+', 700/g)).toHaveLength(8);
   });
 
   it("preserves previous policy and acceptance history and is forward-only", () => {
