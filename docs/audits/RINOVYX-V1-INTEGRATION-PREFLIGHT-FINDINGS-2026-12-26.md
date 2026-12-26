@@ -224,3 +224,14 @@ Current PR #382 exact head: `9c1b5f82a0ab004ee03a92822a3fe293c3a731c1`
 - Browser E2E: `51973082762` — RTL and WebKit jobs queued.
 
 PR #379 current CI `51972132664`: all completed jobs passed; macOS 24 remained queued. Core Engine `51972133110`: Ubuntu and Windows passed; macOS remained queued. Browser E2E `51972132954` passed. PR #381's previous browser run `51972163327` passed; its CI and Core Engine runs remained queued at last refresh. None of these candidates is merged.
+
+### Marketplace-specific legacy color cleanup
+
+A second targeted pass found additional legacy marketplace product-photo gradients and saved-state styles that could retain green/blue even after the global semantic token remap. The UI branch now overrides those specific marketplace selectors: product fallback/photo surfaces, shop cards and avatars, saved product/seller states, links, focus rings and disabled states use the approved violet/lilac family. The official logo asset remains untouched.
+ 
+Latest PR #382 head after this pass: `5282cffadfa58b70d40486dc054fb1cf7efe21a9`
+- CI: `51973271439` (all jobs queued at first refresh)
+- Core Engine: `51973271458` (all platform jobs queued)
+- Browser E2E: `51973271430` (run pending; jobs not yet populated)
+
+These runs must complete before this CSS pass is considered validated.
