@@ -206,3 +206,14 @@ body:has(.layout) .context-help-trigger{
 body:has(.layout) :is(.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-help-close):hover{
   background:#f4eaff!important;border-color:#cdb4e9!important;color:#572878!important;
 }
+
+/* Explicit seller-page hook guarantees the pearl/light canvas wins over the retired night palette. */
+html:has(body.seller-panel-page){background-color:#fbfaff!important;color-scheme:light!important}
+body.seller-panel-page{
+  color-scheme:light!important;
+  --rvx-bg:#fbfaff;--rvx-panel:#fff;--rvx-panel-raised:#f7f3ff;--rvx-line:#ded6ef;
+  --rvx-white:#211b35;--rvx-muted:#5e5870;--rvx-purple:#741bff;--rvx-violet:#bd00d8;
+  --rvx-red:#a51f46;--rvx-blue:#075dff;--rvx-cyan:#007f9e;--rvx-focus:rgba(116,27,255,.24);
+  background:radial-gradient(ellipse at 92% 0%,rgba(145,76,255,.14),transparent 32%),radial-gradient(ellipse at 5% 22%,rgba(52,120,255,.10),transparent 28%),radial-gradient(ellipse at 85% 85%,rgba(223,66,239,.09),transparent 30%),radial-gradient(ellipse at 18% 100%,rgba(32,191,197,.10),transparent 28%),#fffaf4!important;
+  color:#211b35!important;
+}
