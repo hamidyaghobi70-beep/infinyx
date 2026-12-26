@@ -1257,6 +1257,7 @@ body.marketplace-page .products .product{
  border-bottom:1px solid #DED4F0!important;
  box-shadow:0 12px 30px rgba(74,34,112,.08)!important;
 }
+body.marketplace-page .products .product:nth-child(n){border-bottom:1px solid #DED4F0!important}
 body.marketplace-page .products .product .pbody{background:#FFFFFF!important}
 body.marketplace-page .products .product .pbody h3{color:#43206F!important}
 body.marketplace-page .products .product .pbody :is(.product-description,.store,.store-review-summary,.price small){
