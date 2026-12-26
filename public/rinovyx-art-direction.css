@@ -668,3 +668,104 @@ body.seller-panel-page .sidebar a.active{
  color:#321052!important;
  background:rgba(240,68,165,.16)!important;
 }
+
+
+/* V1 companion workspace: RINA-only marketing assistant, light lilac surfaces. */
+html:has(body.companion-page),body.companion-page{color-scheme:light!important}
+body.companion-page{
+ background:linear-gradient(145deg,#CDB9EE,#DCCCF4 58%,#C7B0E8)!important;
+ color:#43206F!important;
+}
+body.companion-page .shell{max-width:900px}
+body.companion-page .mark{
+ background:linear-gradient(145deg,#7136B5,#C026D3)!important;
+ border-color:#B49AD9!important;color:#FFFFFF!important;
+ box-shadow:0 8px 20px rgba(67,32,111,.16);
+}
+body.companion-page .brand b,body.companion-page .brand small{color:#43206F!important}
+body.companion-page .intro,body.companion-page .auth{
+ background:linear-gradient(145deg,#EEDFFB,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;box-shadow:0 14px 32px rgba(67,32,111,.12)!important;
+}
+body.companion-page .eyebrow{color:#8A287A!important;letter-spacing:0}
+body.companion-page .intro h1{color:#321052!important}
+body.companion-page .intro p,body.companion-page .auth p{color:#684B8C!important}
+body.companion-page .characters{grid-template-columns:minmax(0,1fr)}
+body.companion-page .character.ario{display:none!important}
+body.companion-page .character.rina{
+ background:#F1E9FB!important;color:#43206F!important;
+ border:1px solid #B49AD9!important;box-shadow:0 8px 22px rgba(67,32,111,.08)!important;
+ cursor:default;
+}
+body.companion-page .character.rina[aria-pressed=true]{
+ border-color:#D77CB9!important;
+ box-shadow:inset 0 0 0 1px rgba(240,68,165,.18),0 8px 22px rgba(67,32,111,.08)!important;
+}
+body.companion-page .rina .avatar{background:#E8D8F7!important;color:#7136B5!important}
+body.companion-page .character b{color:#321052!important}
+body.companion-page .character small{color:#684B8C!important}
+body.companion-page .chat{
+ background:#E9DDF8!important;border:1px solid #B49AD9!important;
+}
+body.companion-page .chat-head{border-color:#B49AD9!important}
+body.companion-page .chat-head b{color:#321052!important}
+body.companion-page .status{color:#7136B5!important}
+body.companion-page .messages{background:#F1E9FB!important}
+body.companion-page .message.assistant{
+ background:#E5D7F5!important;border-color:#B49AD9!important;color:#43206F!important;
+}
+body.companion-page .message.user{
+ background:#7136B5!important;border-color:#7136B5!important;color:#FFFFFF!important;
+}
+body.companion-page .message-label{color:#684B8C!important}
+body.companion-page .composer{background:#E9DDF8!important;border-color:#B49AD9!important}
+body.companion-page .composer input{
+ background:#F1E9FB!important;border:1px solid #B49AD9!important;color:#321052!important;
+}
+body.companion-page .composer input::placeholder{color:#80669F!important}
+body.companion-page .composer button,body.companion-page .login{
+ background:linear-gradient(110deg,#7136B5,#C026D3 72%,#F044A5)!important;color:#FFFFFF!important;
+}
+body.companion-page .foot,body.companion-page .notice{color:#684B8C!important}
+body.companion-page :where(button,input,a):focus-visible{outline:3px solid #D92891!important;outline-offset:3px}
+
+/* Buyer credit wallet: remove the legacy dark/cyan/green palette without changing wallet logic. */
+html:has(body.buyer-wallet-page),body.buyer-wallet-page{color-scheme:light!important}
+body.buyer-wallet-page{
+ background:linear-gradient(145deg,#CDB9EE,#DCCCF4 56%,#C7B0E8)!important;
+ color:#43206F!important;
+}
+body.buyer-wallet-page .brand{color:#321052!important}
+body.buyer-wallet-page .back{color:#7136B5!important}
+body.buyer-wallet-page h1,body.buyer-wallet-page h2{color:#321052!important}
+body.buyer-wallet-page .intro{color:#684B8C!important}
+body.buyer-wallet-page .panel{
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;box-shadow:0 12px 30px rgba(67,32,111,.12)!important;
+}
+body.buyer-wallet-page .label,body.buyer-wallet-page .muted,
+body.buyer-wallet-page .unit,body.buyer-wallet-page .empty{color:#684B8C!important}
+body.buyer-wallet-page .amount{color:#512080!important}
+body.buyer-wallet-page .disclaimer{
+ background:#F1E9FB!important;color:#684B8C!important;
+ border-right:3px solid #F044A5!important;
+}
+body.buyer-wallet-page .entry{
+ background:#F1E9FB!important;border-color:#B49AD9!important;color:#43206F!important;
+}
+body.buyer-wallet-page .entry strong,body.buyer-wallet-page .entry .value{color:#43206F!important}
+body.buyer-wallet-page .positive,body.buyer-wallet-page .negative{color:#7136B5!important}
+body.buyer-wallet-page label{color:#43206F!important}
+body.buyer-wallet-page input{
+ background:#F1E9FB!important;color:#321052!important;border-color:#B49AD9!important;
+}
+body.buyer-wallet-page input::placeholder{color:#80669F!important}
+body.buyer-wallet-page input:focus{border-color:#7136B5!important;box-shadow:0 0 0 3px rgba(240,68,165,.16)!important}
+body.buyer-wallet-page button,body.buyer-wallet-page .button{
+ background:linear-gradient(110deg,#7136B5,#C026D3 72%,#F044A5)!important;color:#FFFFFF!important;
+}
+body.buyer-wallet-page .status{color:#684B8C!important}
+body.buyer-wallet-page .status[data-kind="error"]{color:#8A245F!important}
+body.buyer-wallet-page .status[data-kind="success"]{color:#512080!important}
+body.buyer-wallet-page .footer{color:#684B8C!important}
+body.buyer-wallet-page :where(button,input,a):focus-visible{outline:3px solid #D92891!important;outline-offset:3px}
