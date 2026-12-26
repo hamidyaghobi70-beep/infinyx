@@ -2,7 +2,7 @@
    Presentation only: no API, workflow, permissions, payment, or data behavior changes. */
 :root{
  --rvx-canvas:#F7F1FF;--rvx-canvas-soft:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-soft:#F3EAFE;
- --rvx-ink:#211A43;--rvx-ink-strong:#43206F;--rvx-muted:#716888;--rvx-line:#DED4F0;
+ --rvx-ink:#43206F;--rvx-ink-strong:#43206F;--rvx-muted:#716888;--rvx-line:#DED4F0;
  --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;--rvx-navy:#171638;--rvx-navy-soft:#292653;--rvx-blue:#292653;
  --rvx-champagne:#D8BD83;--rvx-shadow:0 14px 36px rgba(74,34,112,.10);
  --rvx-glow:0 0 26px rgba(139,53,214,.18);
@@ -1217,7 +1217,7 @@ body:has(.rooms) .top-note{background:#FFFFFF!important;border-color:#DED4F0!imp
 /* Final founder-approved light-lilac marketplace and seller surfaces.
    This block resolves legacy cascade remnants without changing application behavior. */
 body.marketplace-page{
- color:#211A43!important;
+ color:#43206F!important;
  background-color:#F7F1FF!important;
  background-image:
   radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.08),transparent 34%),
@@ -1231,7 +1231,7 @@ body.seller-panel-page{
   radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.08),transparent 34%),
   radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.05),transparent 36%),
   linear-gradient(180deg,#F7F1FF 0%,#FCF9FF 58%,#F2E9FC 100%)!important;
- color:#211A43!important;
+ color:#43206F!important;
 }
 body.marketplace-page .top .nav{
  background:transparent!important;background-image:none!important;
@@ -1245,7 +1245,7 @@ body.marketplace-page .eyebrow{
  color:#7028D8!important;background:#F3EAFE!important;border-color:#DED4F0!important;
 }
 body.marketplace-page .search input{
- border-color:#DED4F0!important;color:#211A43!important;
+ border-color:#DED4F0!important;color:#43206F!important;
 }
 body.marketplace-page .search input:focus{
  border-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
@@ -1253,7 +1253,7 @@ body.marketplace-page .search input:focus{
 body.marketplace-page .market-art .stall .emoji{display:none!important}
 body.marketplace-page .products .product{
  background:#FFFFFF!important;background-image:none!important;
- color:#211A43!important;border:1px solid #DED4F0!important;
+ color:#43206F!important;border:1px solid #DED4F0!important;
  border-bottom:1px solid #DED4F0!important;
  box-shadow:0 12px 30px rgba(74,34,112,.08)!important;
 }
