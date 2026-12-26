@@ -1513,15 +1513,38 @@ try {
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
       "marketplace must render the original RINOVYX hero artwork");
-    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node, "::before").backgroundImage), /rinovyx-product-jam\.svg/,
-      "marketplace product cards must use the original category artwork");
+    const fallbackImages = page.locator("#marketplace-products .product .photo img.product-photo");
+    await page.waitForFunction(() => {
+      const images = Array.from(document.querySelectorAll("#marketplace-products .product .photo img.product-photo"));
+      return images.length === 6 && images.every(image => image.getAttribute("src")?.startsWith("/assets/rinovyx-product-"));
+    });
+    const expectedArtwork = [
+      "/assets/rinovyx-product-pottery.svg",
+      "/assets/rinovyx-product-jam.svg",
+      "/assets/rinovyx-product-textile.svg",
+      "/assets/rinovyx-product-decor.svg",
+      "/assets/rinovyx-product-care.svg",
+      "/assets/rinovyx-product-bakery.svg"
+    ];
+    for (let index = 0; index < expectedArtwork.length; index += 1) {
+      assert.equal(await fallbackImages.nth(index).getAttribute("src"), expectedArtwork[index],
+        "missing product photos must fall back to artwork matching the product category");
+      assert.ok(await fallbackImages.nth(index).evaluate(image => image.complete && image.naturalWidth > 0),
+        "category artwork must decode successfully in the browser");
+    }
     const rinaAvatar = page.locator(".rina .rina-photo");
     assert.equal(await rinaAvatar.getAttribute("src"), "/assets/rinovyx-rina-avatar.svg",
       "RINA marketing assistant must use the approved RINA avatar asset");
     assert.ok(await rinaAvatar.evaluate(image => image.complete && image.naturalWidth > 0),
       "RINA avatar asset must decode successfully in the browser");
-    const visualAssetResponse = await page.request.get(`${origin}/assets/rinovyx-product-jam.svg`);
-    assert.equal(visualAssetResponse.status(), 200, "original marketplace artwork must be served by the browser test host");
+    const visualAssetNames = [
+      "rinovyx-product-pottery.svg", "rinovyx-product-jam.svg", "rinovyx-product-bakery.svg",
+      "rinovyx-product-textile.svg", "rinovyx-product-care.svg", "rinovyx-product-decor.svg",
+      "rinovyx-product-toys.svg", "rinovyx-product-books.svg"
+    ];
+    const visualAssetResponses = await Promise.all(visualAssetNames.map(name => page.request.get(`${origin}/assets/${name}`)));
+    assert.ok(visualAssetResponses.every(response => response.status() === 200),
+      "all category artwork assets must be served by the browser test host");
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
