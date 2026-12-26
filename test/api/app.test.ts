@@ -180,7 +180,7 @@ describe("HTTP foundation", () => {
       request(app).get("/marketplace.html"),
       request(app).get("/buyer-wallet.html"),
       request(app).get("/order-support.html"),
-      request(app).get("/rinovyx-electric-light.css?v=3"),
+      request(app).get("/rinovyx-electric-light.css?v=4"),
       request(app).get("/rinovyx-neon-identity.css")
     ]);
     expect(seller.status).toBe(200);
