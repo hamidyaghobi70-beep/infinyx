@@ -24,6 +24,16 @@ async function getJson(path) {
   if (!response.ok) throw new Error(`GitHub پاسخ ${response.status} برگردوند.`);
   return response.json();
 }
+async function getAllOpenIssues() {
+  const allItems = [];
+  const pageSize = 100;
+  for (let page = 1; page <= 10; page += 1) {
+    const pageItems = await getJson(`/issues?state=open&per_page=${pageSize}&page=${page}`);
+    allItems.push(...pageItems);
+    if (pageItems.length < pageSize) return allItems.filter((item) => !item.pull_request);
+  }
+  return allItems.filter((item) => !item.pull_request);
+}
 function showNotice(message, tone = "ok") {
   const notice = $("status-notice");
   notice.className = `notice${tone === "error" ? " error" : tone === "warning" ? " warning" : ""}`;
@@ -83,14 +93,14 @@ async function refreshDashboard() {
   try {
     const [pulls, issues, runs, commits] = await Promise.all([
       getJson("/pulls?state=open&per_page=100"),
-      getJson("/issues?state=open&per_page=100"),
+      getAllOpenIssues(),
       getJson("/actions/runs?per_page=10"),
       getJson("/commits?per_page=5")
     ]);
-    const realIssues = issues.filter((item) => !item.pull_request);
+    const realIssues = issues;
     const workflowRuns = runs.workflow_runs || [];
     $("open-pr-count").textContent = pulls.length === 100 ? "۱۰۰+" : pulls.length;
-    $("open-issue-count").textContent = realIssues.length === 100 ? "۱۰۰+" : realIssues.length;
+    $("open-issue-count").textContent = realIssues.length >= 1000 ? "۱۰۰۰+" : realIssues.length;
     renderPulls(pulls);
     renderIssues(realIssues);
     renderRuns(workflowRuns);
