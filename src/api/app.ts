@@ -334,6 +334,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
 
   application.get(["/order-support", "/order-support.html"], (_req, res) => {
     setDocumentSecurityHeaders(res, "order-support.html");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.sendFile("public/order-support.html", { root: process.cwd() });
   });
 
