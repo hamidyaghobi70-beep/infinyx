@@ -88,3 +88,20 @@ The OIDC/session composition is implemented in source, but actual provider-backe
 - Before a merge proposal, inspect file overlap, migration ordering, API contract compatibility and exact-head test results.
 - Never merge, deploy, alter production, apply migrations to shared Neon, activate live payment/SMS, or enable gated financial operations without the explicit approval required by the project governance.
 - Update this audit snapshot only when new evidence is observed; distinguish source inspection, automated test evidence, staging evidence and production evidence.
+
+
+## 8. Route, data and PR dependency audit — 2026-12-26
+
+A source-level route/data inventory was added at:
+`docs/audits/RINOVYX-V1-ROUTE-DATA-INTEGRATION-INVENTORY-2026-12-26.md`.
+
+It records the actual public/authenticated mount order, endpoint groups, observed permission identifiers, partial entity-to-table map, disabled buyer checkout gates, RINA scope, and known test-coverage mapping gaps. It also documents the proposed migration stack:
+- PR #369 → migration 201: actual restricted OIDC/session runtime ACLs.
+- PR #370 → migration 202: exact customer-facing label «کارمزد رینوویکس», V6 policy and V11 seller terms.
+- PR #371 → migrations 203–204: refund chronology and buyer-contact disclosure gates.
+
+All three PRs remain open, draft and unmerged, each based on the same integration baseline. They must be reconciled into one serially rebased engineering stack before a combined migration rehearsal. PR #369 overlaps this branch's CI workflow edits; PR #370 changes `public/index.html`, which also changes in design PR #377. Preserve design-owned visual work and resolve only the approved fee wording/content semantics. PR #377 remains untouched.
+
+On PR #369's exact head, CI, Core Engine, PostgreSQL 17 migration rehearsal and Browser E2E succeeded. On PR #371's exact head, CI, Core Engine and Browser E2E succeeded. PR #370's earlier runs succeeded, but runs associated with its latest push were cancelled; its exact-head green result remains unverified.
+
+The new inventory documentation commit is `a927abaab093724bce9376dcbb422aab027828c7`; its follow-up permission/idempotency coverage note is tracked in the inventory document. A fresh exact-head CI and Browser E2E cycle was triggered after the inventory update. Do not copy earlier green results forward to a later SHA.
