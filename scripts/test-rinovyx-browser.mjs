@@ -583,6 +583,11 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1, "mobile homepage must use one column");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile homepage must not overflow horizontally");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-mobile.png", fullPage: true });
+
 
     assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
     await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
@@ -614,6 +619,10 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-mobile.png", fullPage: true });
     assert.equal(await page.locator("#auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
     const disabledSellerAction = await page.evaluate(() => {
       const button = document.createElement("button");
