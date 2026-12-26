@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 describe("RINOVYX private product image seller UI", () => {
   it("offers a designed, permission-gated PNG upload card and authenticated private preview", async () => {
-    const html = await readFile(new URL("../../public/index.html", import.meta.url), "utf8");
+    const html = await readFile(new URL("../../public/seller-panel.html", import.meta.url), "utf8");
     const css = await readFile(new URL("../../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
 
     expect(html).toContain('imageMedia.className="seller-product-media"');
