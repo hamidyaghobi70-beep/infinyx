@@ -65,6 +65,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('id="growth-engine"');
     expect(response.text).toContain('id="growth-link-form"');
     expect(response.text).toContain('id="growth-link-list"');
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
@@ -242,7 +243,7 @@ describe("HTTP foundation", () => {
       expect(artwork.status).toBe(200);
       expect(artwork.headers["content-type"]).toContain("image/svg+xml");
       expect(artwork.headers["x-content-type-options"]).toBe("nosniff");
-      expect(artwork.text).toContain("<svg");
+      expect(artwork.body.toString("utf8")).toContain("<svg");
     }
     expect(privateDemo.status).toBe(404);
     expect(rawIndex.status).toBe(404);
