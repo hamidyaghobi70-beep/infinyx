@@ -89,3 +89,25 @@ The two V11 scope blockers identified above have been corrected in isolated draf
 **Review state:** PR #379 remains draft and unmerged. A partial CI attempt on the pre-title-update commit completed some jobs successfully but was superseded/cancelled before all jobs finished. The latest title-and-regression-test commit has no associated workflow run visible yet. Therefore this correction is prepared, not fully CI-verified.
 
 **Integration gate:** Do not merge PR #370 or #379 yet. The PR #377 design branch remains untouched. Its overlap with PR #370 in `public/index.html` and `scripts/test-rinovyx-browser.mjs` requires a deliberate UI-preserving reconciliation. Migrations 201–204 must still be validated together on one exact candidate head before any merge or deployment.
+
+## Follow-up — database guard compatibility and design-branch ancestry (2026-12-26)
+
+### V11 category-family guard
+
+The first PostgreSQL historical-migration rehearsal for the corrected V11 terms failed at migration 202 because migration 148's `enforce_rinovyx_universal_commission_rate()` trigger accepted only the legacy `rinovyx-flat-7-percent-universal-categories-*` policy family. The new, explicitly scoped V1 policy identifier was therefore rejected before category rows could be inserted.
+
+The correction is prepared in draft PR #379:
+- Migration 202 uses `CREATE OR REPLACE FUNCTION` for the existing guard, preserving its trigger attachment, owner and existing grants.
+- The legacy universal policy family remains accepted for historical compatibility.
+- The new `rinovyx-flat-7-percent-eight-approved-categories-*` family is accepted only for the eight enumerated V1 category codes.
+- Every inserted rate must still equal exactly 700 basis points.
+- Migration 148 and earlier historical migrations are unchanged.
+- Regression tests assert the new family, exact eight-code allowlist, rate invariant, and migration policy digest.
+
+The failed rehearsal used disposable CI PostgreSQL only. No live database was modified. A fresh full CI/Core Engine/Browser E2E run has been queued on the corrected commit; success is not yet established.
+
+### PR #377 ancestry
+
+PR #377 is not based directly on the staged integration baseline. Its base branch `feat/rinovyx-visual-design-studio` is 146 commits ahead of the integration baseline SHA `89efb36ef262046fc88bb50c3a1137cef6992663`. PR #377's head is 282 commits ahead of that baseline. A blind merge or using PR #377 as the integration base would therefore import a much broader history than the PR's visible UI file list suggests.
+
+Keep PR #377 untouched. Before integration, reconcile its intended UI changes as a reviewed file-level patch onto the engineering candidate, preserving the design-owned assets and manually reconciling the overlapping `public/index.html` and `scripts/test-rinovyx-browser.mjs` changes. Do not use the design branch as a direct integration base without a separate ancestry review.
