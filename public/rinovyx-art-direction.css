@@ -926,6 +926,7 @@ body:has(.rooms) .footer a{color:#7136B5!important}
 
 /* Seller workspace canvas and small controls: preserve light-lilac hierarchy and disabled contrast. */
 body.seller-panel-page{
+ --rvx-purple:#8B35D6!important;--rvx-red:#A02068!important;--rvx-blue:#7028D8!important;--rvx-violet:#7136B5!important;
  background-color:#CDB9EE!important;
  background-image:
   radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
