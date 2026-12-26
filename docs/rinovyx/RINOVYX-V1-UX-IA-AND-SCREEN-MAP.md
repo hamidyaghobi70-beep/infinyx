@@ -129,27 +129,28 @@ P0 screens are the first hi-fi design tranche. P1 follows after the primary jour
 ## 6. Global visual and interaction system
 
 ### Color direction
-- Canvas: white, pale lilac, very light lavender.
-- Surface: white and subtly differentiated light-lilac layers.
-- Primary text: deep aubergine / dark purple / navy.
-- Secondary text: muted violet-grey with sufficient contrast.
+- Canvas: medium lilac, visibly lilac at first glance; not white, near-white or dark.
+- Surface: lighter lilac tonal layers; pure white is a small inset accent only and must not dominate.
+- Primary text: deep purple; headings use a stronger aubergine purple.
+- Secondary text: muted purple with sufficient contrast.
 - Accent: electric pink for selected highlights, key badges, focus and limited decorative glow.
 - Primary action: violet-to-magenta/pink treatment, with readable label contrast.
 - Prohibited in product UI: dark page/card/panel backgrounds, green, gold, bright cyan and turquoise.
 
-Initial token proposals (to be validated in screen comps):
-- Canvas: `#FBF8FF`
-- Canvas tint: `#F2E8FF`
-- Surface: `#FFFFFF`
-- Surface-alt: `#F5EEFF`
-- Text-primary: `#291B3D`
-- Text-secondary: `#62566F`
-- Border: `#E7DCF1`
-- Violet: `#7028D8`
-- Magenta: `#A83CC4`
+Approved working tokens (supersede the earlier near-white proposal):
+- Canvas: `#CDB9EE`
+- Canvas-soft: `#DCCCF4`
+- Surface: `#E9DDF8`
+- Surface-raised: `#F1E9FB`
+- Text-primary: `#43206F`
+- Text-strong: `#321052`
+- Text-secondary: `#684B8C`
+- Border: `#B49AD9`
+- Violet: `#7136B5`
+- Magenta: `#C026D3`
 - Electric-pink: `#F044A5`
 
-These are design tokens, not instructions to replace existing CSS globally before screen-level review.
+These are the current approved design tokens. Validate contrast and actual rendered appearance on every screen before final visual sign-off.
 
 ### Typography and layout
 - Persian-first type system with legible Persian font fallback.
