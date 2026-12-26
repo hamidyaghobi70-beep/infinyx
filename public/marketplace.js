@@ -48,9 +48,19 @@
     if(value!==undefined)item.textContent=value;
     return item;
   }
-  function fallbackEmoji(category){
-    var icons={apparel_bags_shoes:"👜",jewelry_accessories:"💍",home_kitchen_decor:"🍽️",handicrafts_art:"🕯️",beauty_personal_care:"🧼",food_grocery:"🍯",toys_children:"🧸",books_stationery:"📚"};
-    return icons[category]||"🎁";
+  var productArtworkByCategory={
+    apparel_bags_shoes:"rinovyx-product-textile.svg",
+    jewelry_accessories:"rinovyx-product-decor.svg",
+    home_kitchen_decor:"rinovyx-product-pottery.svg",
+    handicrafts_art:"rinovyx-product-pottery.svg",
+    beauty_personal_care:"rinovyx-product-care.svg",
+    food_grocery:"rinovyx-product-jam.svg",
+    toys_children:"rinovyx-product-toys.svg",
+    books_stationery:"rinovyx-product-books.svg"
+  };
+  function categoryArtworkUrl(category,productName){
+    if(category==="food_grocery"&&/نان|کیک|کوکی|شیرینی|بیسکویت|کروسان/.test(String(productName||"")))return "/assets/rinovyx-product-bakery.svg";
+    return "/assets/"+(productArtworkByCategory[category]||"rinovyx-product-decor.svg");
   }
   function price(item){
     try{
@@ -194,16 +204,30 @@
       var photo=node("div","photo");
       var validStore=typeof item.storeSlug==="string" && /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(item.storeSlug);
       var validProduct=typeof item.productId==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.productId);
+      var image=node("img","product-photo");
+      var fallbackApplied=false;
+      var fallbackUrl=categoryArtworkUrl(item.categoryCode,item.name);
+      image.alt=item.name||"تصویر محصول";
+      image.loading="lazy";image.decoding="async";
+      image.addEventListener("error",function(){
+        if(!fallbackApplied){
+          fallbackApplied=true;
+          image.src=fallbackUrl;
+          image.alt=(categoryLabels[item.categoryCode]||"دسته‌بندی محصول")+" — تصویر نمونه";
+          image.classList.add("product-photo-fallback");
+          return;
+        }
+        image.remove();
+        photo.appendChild(node("span","photo-fallback","تصویر محصول"));
+      });
       if(validStore&&validProduct){
-        var image=node("img","product-photo");
         image.src="/api/public/marketplace/stores/"+encodeURIComponent(item.storeSlug)+"/products/"+encodeURIComponent(item.productId)+"/image";
-        image.alt=item.name||"تصویر محصول";
-        image.loading="lazy";image.decoding="async";
-        image.addEventListener("error",function(){image.remove();photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));},{once:true});
-        photo.appendChild(image);
       }else{
-        photo.appendChild(node("span","photo-fallback",fallbackEmoji(item.categoryCode)));
+        fallbackApplied=true;
+        image.src=fallbackUrl;
+        image.classList.add("product-photo-fallback");
       }
+      photo.appendChild(image);
       photo.appendChild(node("span","tag",categoryLabels[item.categoryCode]||"محصول"));
       var body=node("div","pbody");
       body.appendChild(node("h3","",item.name||"محصول"));

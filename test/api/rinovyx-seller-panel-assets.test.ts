@@ -7,7 +7,7 @@ describe("RINOVYX seller panel presentation assets", () => {
   it("loads the isolated seller design system from the dashboard", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
+    expect(page.text).toContain('href="/rinovyx-seller-panel.css?v=');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
     expect(page.text).toContain('item.orderOrigin==="storefront"?"مبلغ کالا: ":"مبلغ سفارش: "');
   });
@@ -118,12 +118,12 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/css");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
-    expect(response.text).toContain("--rvx-bg:#050607");
-    expect(response.text).toContain("--rvx-cyan:#12d9ff");
+    expect(response.text).toContain("--rvx-bg:#2d1748");
+    expect(response.text).toContain("--rvx-cyan:#a78bfa");
     expect(response.text).toContain(".seller-nav-group");
     expect(response.text).toContain("@media(max-width:820px)");
     expect(response.text).toContain("prefers-reduced-motion:reduce");
-    expect(response.text).toContain("color:#08090a!important");
+    expect(response.text).toContain("color:#fff!important");
   });
 
   it("serves marketplace client code that preserves discovered shops across paginated results", async () => {

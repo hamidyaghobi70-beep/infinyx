@@ -9,30 +9,29 @@
   <title>پیگیری و درخواست سفارش | RINOVYX</title>
   <style>
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:#090e18;color:#eef4fc;font-family:Tahoma,"Segoe UI",sans-serif;padding:24px}
+    body{margin:0;min-height:100vh;background:#2d1748;color:#f5edff;font-family:Tahoma,"Segoe UI",sans-serif;padding:24px}
     main{width:min(100%,760px);margin:5vh auto}
-    .brand{color:#8bd9e7;font-size:12px;letter-spacing:3px;font-weight:700}
+    .brand{color:#e9d5ff;font-size:12px;letter-spacing:3px;font-weight:700}
     h1{font-size:clamp(23px,4vw,32px);margin:12px 0}
-    .intro{color:#aab8cc;font-size:13px;line-height:2;margin:0 0 22px}
-    .panel{background:#111d2e;border:1px solid #293b53;border-radius:16px;padding:18px;margin:14px 0}
-    label{display:grid;gap:8px;color:#c8d5e6;font-size:12px;margin:10px 0}
-    input,select{width:100%;padding:12px;border:1px solid #344a63;border-radius:9px;background:#091423;color:#eef4fc;font:inherit;font-size:13px}
-    button{border:1px solid #24758a;border-radius:9px;padding:11px 15px;background:#12384a;color:#e8fbff;font:inherit;font-size:12px;cursor:pointer}
+    .intro{color:#e9d5ff;font-size:13px;line-height:2;margin:0 0 22px}
+    .panel{background:#2d1748;border:1px solid #7028d8;border-radius:16px;padding:18px;margin:14px 0}
+    label{display:grid;gap:8px;color:#e9d5ff;font-size:12px;margin:10px 0}
+    input,select{width:100%;padding:12px;border:1px solid #7028d8;border-radius:9px;background:#2d1748;color:#f5edff;font:inherit;font-size:13px}
+    button{border:1px solid #7028d8;border-radius:9px;padding:11px 15px;background:#2d1748;color:#f5edff;font:inherit;font-size:12px;cursor:pointer}
     button:disabled{opacity:.45;cursor:not-allowed}
     .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
     .row label{flex:1;min-width:190px}
     .notice{border-right:3px solid #d3a64f;background:#282316;color:#e5d6b0;border-radius:9px;padding:12px;font-size:11px;line-height:2;margin:14px 0}
-    .status{min-height:22px;color:#9fb2c9;font-size:11px;line-height:1.9}
-    .case{border:1px solid #30445d;border-radius:12px;padding:14px;margin:10px 0;background:#0d1929}
+    .status{min-height:22px;color:#a78bfa;font-size:11px;line-height:1.9}
+    .case{border:1px solid #7028d8;border-radius:12px;padding:14px;margin:10px 0;background:#2d1748}
     .case h3{font-size:13px;margin:0 0 8px}
-    .case p{font-size:11px;color:#aebdd0;line-height:1.9;margin:6px 0}
+    .case p{font-size:11px;color:#e9d5ff;line-height:1.9;margin:6px 0}
     .case-actions{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:10px}
     .case-actions label{flex:1;min-width:180px}
-    .empty{color:#879bb4;font-size:12px;padding:20px;text-align:center}
+    .empty{color:#a78bfa;font-size:12px;padding:20px;text-align:center}
     @media(max-width:520px){body{padding:14px}.panel{padding:14px}.row button{width:100%}}
   </style>
-  <link rel="stylesheet" href="/rinovyx-electric-light.css?v=5">
-<link rel="stylesheet" href="/rinovyx-unified-visual-system.css?v=20261226">
+  <link rel="stylesheet" href="/rinovyx-unified-visual-system.css?v=20261226">
 <link rel="stylesheet" href="/rinovyx-art-direction.css?v=20261226">
 </head>
 <body class="order-support-page">
@@ -92,7 +91,7 @@
   let activeToken = "";
   function status(id, message, error = false) {
     $(id).textContent = message;
-    $(id).style.color = error ? "#f0a0a0" : "#9fb2c9";
+    $(id).style.color = error ? "#f0a0a0" : "#a78bfa";
   }
   function updateReasons() {
     const select = $("reason");
