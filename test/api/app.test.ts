@@ -6,7 +6,7 @@ import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
 
 const expectInlineScriptsAuthorized = (html: string, contentSecurityPolicy: string): void => {
-  const inlineScripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+  const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1] ?? "")
     .filter((script) => script.trim().length > 0);
   expect(inlineScripts.length).toBeGreaterThan(0);
