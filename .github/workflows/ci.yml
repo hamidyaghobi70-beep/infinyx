@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches:
+      # Dedicated engineering audit and implementation branches must receive full CI.
+      - engineering/**
       - feat/rinovyx-core-seller-store-capability-20261216
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
