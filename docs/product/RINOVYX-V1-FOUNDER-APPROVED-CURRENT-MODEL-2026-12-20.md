@@ -23,24 +23,24 @@ V1 exposes exactly these eight top-level product categories:
 
 Do not expose additional top-level categories in V1 without a reviewed taxonomy change. When categories or subcategories are added in a later release, the commission remains exactly 7%; the database rejects any newly inserted category rate other than 700 basis points. Restricted, high-risk, regulated or operationally unsuitable goods remain blocked according to applicable policy and law. Category admission does not imply legal approval of every item.
 
-## 2. One commission rate
+## 2. One RINOVYX fee rate
 
-- The commission rate is **exactly 7% (700 basis points)** for every product and seller, across all current categories and every category added in the future.
+- The RINOVYX fee is **exactly 7% (700 basis points)** for every product and seller, across all current categories and every category added in the future.
 - There are no category-specific exceptions or variable rates, now or when new categories are added. Adding a category or subcategory never changes the 7% rate.
-- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger commission attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
+- Sales attribution window: **30 days** from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of a purchase and must not independently trigger fee attribution. The attribution evidence and timestamp must be recorded server-side; this rule does not change the flat 7% rate.
 - The rate and applicable policy version must be calculated server-side and snapshotted immutably on each order.
 - A future rate change requires a new explicit founder decision, a new policy version and prospective seller-term acceptance. It must not rewrite historical orders.
 
-## 3. Buyer deposit and immediate platform revenue recognition
+## 3. Buyer-paid RINOVYX fee and immediate revenue recognition
 
-The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVYX platform revenue immediately after actual receipt is confirmed through authorized manual review and immutable `deposit_verified` is committed**. It is not seller money and does not wait for successful delivery.
+The operative V1 model is a **buyer-paid 7% RINOVYX fee that becomes RINOVYX revenue immediately after actual receipt is confirmed through authorized manual review and immutable `deposit_verified` is committed**. It is not seller money and does not wait for successful delivery.
 
-1. The server creates an order intent and calculates the deposit as exactly 7% of eligible merchandise subtotal, using integer minor units and deterministic rounding.
-2. The buyer manually transfers the 7% to the designated RINOVYX collection account and submits a transfer reference. A declaration or receipt image is not proof of receipt.
-3. An authorized RINOVYX admin manually checks available evidence and recipient-side account records. Only approval that commits the immutable `deposit_verified` event confirms receipt and triggers immediate recognition of the full 7% as RINOVYX platform revenue.
+1. The server creates an order intent and calculates the RINOVYX fee as exactly 7% of eligible merchandise subtotal, using integer minor units and deterministic rounding.
+2. The buyer manually pays the 7% RINOVYX fee to the designated RINOVYX collection account and submits a transfer reference. A declaration or receipt image is not proof of receipt.
+3. An authorized RINOVYX admin manually checks available evidence and recipient-side account records. Only approval that commits the immutable `deposit_verified` event confirms receipt and triggers immediate recognition of the full 7% as RINOVYX fee revenue.
 4. The seller receives the remaining 93% directly from the buyer. This amount is outside RINOVYX custody, revenue, expenses, settlement and refund operations. RINOVYX does not charge the seller a second 7%.
 5. Delivery timing and method are agreed directly between seller and buyer. The two-hour buyer confirmation/objection window governs operational order status and case handling only; it does not determine recognition of the 7%.
-6. A valid legal/contractual refund from the platform's 7% is a separately authorized and auditable revenue reversal linked to the original immutable journal. The seller-direct 93% is never part of that reversal.
+6. A valid legal/contractual refund of the RINOVYX fee is a separately authorized and auditable revenue reversal linked to the original immutable journal. The seller-direct 93% is never part of that reversal.
 7. Price, discounts, packaging, delivery method, shipping cost and other commercial terms are agreed directly between seller and buyer. RINOVYX does not set or manage them.
 8. Deposit verification, delivery notice, buyer response, objections, case review and any refund/reversal are separate immutable, auditable events. Retries must be idempotent and unknown payment outcomes fail closed.
 
@@ -48,19 +48,19 @@ The operative V1 model is a **buyer-paid 7% platform deposit that becomes RINOVY
 
 - Delivery timing, method, place and cost are agreed directly between seller and buyer. RINOVYX imposes no fixed delivery deadline, extension workflow or automatic seller-delay penalty.
 - A valid seller delivery notice starts the separate two-hour buyer confirmation/objection window.
-- Buyer confirmation, objection or timeout updates operational order/case status only. It never releases, recognizes or defers the already-recognized 7% platform revenue.
-- An objection or complaint enters the governed case-review path. Any valid platform-share refund requires the separately authorized revenue-reversal path.
+- Buyer confirmation, objection or timeout updates operational order/case status only. It never releases, recognizes or defers the already-recognized RINOVYX fee revenue.
+- An objection or complaint enters the governed case-review path. Any valid RINOVYX fee refund requires the separately authorized revenue-reversal path.
 - These operational rules do not waive applicable statutory withdrawal, return, warranty or consumer rights.
 
 ### Sales attribution window
 
 - The RINOVYX attribution window is **30 days** from a valid, server-recorded and auditable attribution event.
-- A view or impression alone is not proof of acquisition, a completed sale or commission eligibility.
+- A view or impression alone is not proof of acquisition, a completed sale or fee attribution eligibility.
 - Attribution evidence and order/payment/delivery evidence are separate: an attribution event does not prove that money was paid or that an order was successfully delivered.
 - The 30-day window does not change the flat 7% rate or the buyer-deposit/commission settlement sequence.
 - **Implementation status (Issue #340):** policy is resolved. The qualifying event is a server-validated seller-owned referral landing/click, recorded at server-side proof issuance (`issued_at`); views, impressions, analytics-only events and seller-entered CRM codes do not qualify. The 30-minute single-use proof remains a separate order-intent credential. Migration 160 now stores an immutable tenant/link-bound touch with a server timestamp and only a SHA-256 digest of a random host-only HttpOnly visitor cookie; the encrypted order writer can use the latest same-tenant touch within 30 days when no fresh short proof is present. Migrations 132–133 continue to allow otherwise-valid orders with unknown provenance when no valid proof or touch exists. Exact-head PostgreSQL migration-upgrade, RLS, API and browser acceptance is still pending; do not describe the change as production-accepted until those checks pass. Do not extend the bearer proof to 30 days. Referral commissions/rewards remain outside V1, and attribution never substitutes for payment, delivery, buyer consent or contact authorization.
 
-The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-universal-categories-v3`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
+The V1 commission basis is the product price stored in the immutable order snapshot; the V1 product form has no separate list-price/discount field. Shipping and separately stated tax are excluded from the merchandise basis. The current seller-facing policy text is versioned as `rinovyx-flat-7-percent-universal-categories-v6`; the prior v1 remains immutable history. If discount functionality or a different basis is introduced later, it requires a new policy version and seller acceptance.
 
 ## 4. V1 assistant scope — one marketing assistant only
 
@@ -183,3 +183,12 @@ This decision supersedes every earlier 72-hour delivery commitment, platform dea
 - RINOVYX must not impose a fixed delivery deadline, require a platform extension workflow, or automatically penalize a seller for missing a platform-defined deadline.
 - A valid seller delivery notice starts the separate two-hour buyer confirmation/objection workflow. This workflow supports order-status and case handling only and does not determine when the 7% platform revenue is recognized.
 - Migration 159 retires the former platform deadline-management database functions. Preserve historical migrations and evidence; do not restore the retired runtime behavior.
+
+
+## 12. Founder terminology clarification — RINOVYX fee (2026-12-26)
+
+- The customer-facing and seller-facing name for the fixed 7% amount is **«کارمزد رینوویکس»**.
+- Do not label the amount as «کمیسیون فروشنده»، «سهم پلتفرم» or an additional seller charge in current UI, checkout copy, seller terms or buyer-facing explanations.
+- The underlying approved money flow is unchanged: the buyer pays 7% of the eligible merchandise basis to RINOVYX; after authorized manual confirmation of actual receipt and the immutable `deposit_verified` event, the amount is recognized as RINOVYX revenue. The seller receives the remaining 93% directly from the buyer and is not charged a second 7%.
+- Any refund required by applicable law or valid contract remains a separately authorized and auditable reversal; calling it a RINOVYX fee does not remove consumer rights.
+- Policy wording is versioned as `rinovyx-flat-7-percent-universal-categories-v6`. Earlier policy versions, seller acceptances and financial records remain immutable. Sellers must accept the new wording version before the seller policy gate opens.

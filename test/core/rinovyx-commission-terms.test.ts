@@ -21,7 +21,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V9_VERSION,
   RINOVYX_COMMISSION_POLICY_V10_TERMS,
   RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V10_VERSION
+  RINOVYX_COMMISSION_POLICY_V10_VERSION,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V11_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -178,5 +181,33 @@ describe("RINOVYX current seller autonomy policy v5", () => {
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).not.toContain("۷۲ ساعت");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("خریدار دو ساعت برای تأیید دریافت یا ثبت اعتراض فرصت دارد");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+  });
+});
+
+
+describe("RINOVYX current RINOVYX fee policy v6", () => {
+  it("binds the exact seller-facing fee wording to its SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-eight-approved-categories-v7");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273");
+  });
+
+  it("limits V1 to RINA and the eight approved categories without promising future category rates", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دستیار بازاریابی هوش مصنوعی «رینا»");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دستیارهای مستقل خریدار و فروشنده در دامنه نسخه اول ارائه نمی‌شوند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فقط هشت دسته‌بندی مصوب و فعال V1");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("هر دسته یا زیردسته جدید فقط پس از تصویب سیاست نسخه‌دار جدید");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).not.toContain("همه دسته‌بندی‌های فعلی و آینده");
+  });
+
+  it("uses the clear RINOVYX fee term without changing the approved money flow", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("عنوانی که در صفحه خرید، رسید و توضیحات قابل مشاهده خریدار نمایش داده می‌شود باید دقیقاً «کارمزد رینوویکس» باشد");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده برای همان سفارش ۷٪ دوم نمی‌پردازد");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("حقوق قانونی خریدار");
   });
 });

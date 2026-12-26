@@ -3,8 +3,8 @@ import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import {
-  RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V10_VERSION
+  RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V11_VERSION
 } from "../core/rinovyx-commission-terms.js";
 import { normalizeRinovyxE164PhoneNumber, type RinovyxPhoneOtpSecrets } from "../core/rinovyx-phone-otp.js";
 import { createTenantSqlPool } from "../persistence/postgres-pool-adapter.js";
@@ -79,12 +79,12 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         const policy = await transaction.query<{ terms_digest: string; title: string }>(
           `SELECT terms_digest,title FROM public.rinovyx_commission_policy_versions
             WHERE policy_version=$1 AND effective_at <= statement_timestamp()`,
-          [RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
         const accepted = await transaction.query<{ accepted_at: Date | string }>(
           `SELECT accepted_at FROM public.rinovyx_store_commission_policy_acceptances
             WHERE tenant_id=$1 AND policy_version=$2`,
-          [tenantId,RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [tenantId,RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
         const identity = await transaction.query<{ verification_ref: string }>(
           `SELECT verification_ref FROM public.rinovyx_seller_identity_verifications
@@ -96,7 +96,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
           `SELECT accepted_at FROM public.rinovyx_store_deposit_terms_acceptances
             WHERE tenant_id=$1 AND accepted_by_user_id=$2::uuid
               AND contract_version=$3 AND accepted_rate_policy_version=$4`,
-          [tenantId,principal.userId,contracts[0].contract_version,RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [tenantId,principal.userId,contracts[0].contract_version,RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
         return {
           contract: contracts[0], policy: policy[0] ?? null,
@@ -110,7 +110,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         response.status(409).json({ error: "seller_deposit_contract_not_published" });
         return;
       }
-      if (!result.policy || result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST ||
+      if (!result.policy || result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST ||
           !SHA256.test(result.contract.contract_sha256)) {
         response.status(409).json({ error: "seller_terms_policy_unavailable" });
         return;
@@ -125,7 +125,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
             : new Date(result.contract.active_from).toISOString()
         },
         commissionPolicy: {
-          version: RINOVYX_COMMISSION_POLICY_V10_VERSION,
+          version: RINOVYX_COMMISSION_POLICY_V11_VERSION,
           title: result.policy.title,
           termsDigest: result.policy.terms_digest,
           acceptedAt: result.commissionAcceptedAt === null ? null :
@@ -159,8 +159,8 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         ["commissionPolicyVersion","commissionTermsDigest","contractSha256","contractVersion","otpEventId","phoneE164"].sort().join(",") ||
         typeof body.contractVersion !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/u.test(body.contractVersion) ||
         typeof body.contractSha256 !== "string" || !SHA256.test(body.contractSha256) ||
-        body.commissionPolicyVersion !== RINOVYX_COMMISSION_POLICY_V10_VERSION ||
-        body.commissionTermsDigest !== RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST ||
+        body.commissionPolicyVersion !== RINOVYX_COMMISSION_POLICY_V11_VERSION ||
+        body.commissionTermsDigest !== RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST ||
         typeof body.otpEventId !== "string" || !UUID.test(body.otpEventId) ||
         typeof body.phoneE164 !== "string" || body.phoneE164.length > 32 ||
         !UUID.test(principal.userId)) {
@@ -194,7 +194,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
              FROM public.rinovyx_store_deposit_terms_acceptances
             WHERE tenant_id=$1 AND accepted_by_user_id=$2::uuid
               AND contract_version=$3 AND accepted_rate_policy_version=$4`,
-          [tenantId,principal.userId,contractVersion,RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [tenantId,principal.userId,contractVersion,RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
         if (existing[0]) return { kind: "already_accepted" as const, acceptanceId: existing[0].acceptance_id };
 
@@ -212,9 +212,9 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
         const policy = await transaction.query<{ terms_digest: string }>(
           `SELECT terms_digest FROM public.rinovyx_commission_policy_versions
             WHERE policy_version=$1 AND effective_at <= statement_timestamp()`,
-          [RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
-        if (!policy[0] || policy[0].terms_digest !== RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST ||
+        if (!policy[0] || policy[0].terms_digest !== RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST ||
             body.commissionTermsDigest !== policy[0].terms_digest) return { kind: "commission_policy_changed" as const };
 
         const commissionAcceptance = await transaction.query<{ acceptance_id: string }>(
@@ -222,7 +222,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
              FROM public.rinovyx_store_commission_policy_acceptances
             WHERE tenant_id=$1 AND policy_version=$2
               AND presented_terms_digest=$3 LIMIT 1`,
-          [tenantId,RINOVYX_COMMISSION_POLICY_V10_VERSION,policy[0].terms_digest]
+          [tenantId,RINOVYX_COMMISSION_POLICY_V11_VERSION,policy[0].terms_digest]
         );
         if (!commissionAcceptance[0]) return { kind: "commission_policy_not_accepted" as const };
 
@@ -256,7 +256,7 @@ export function createRinovyxSellerTermsRouter(pool: Pool, otpSecrets?: RinovyxP
            )::text AS acceptance_id`,
           [principal.userId,tenantId,proposedAcceptanceId,contractVersion,
             contract[0].contract_snapshot,contract[0].contract_sha256,
-            RINOVYX_COMMISSION_POLICY_V10_VERSION,policy[0].terms_digest,
+            RINOVYX_COMMISSION_POLICY_V11_VERSION,policy[0].terms_digest,
             phoneFingerprint,otpEventId,identity[0].verification_ref,
             identity[0].verified_at,otp[0].verified_at]
         );

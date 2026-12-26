@@ -14,6 +14,7 @@ on:
       - feat/rinovyx-marketing-llm-quality-20261214
       - integration/rinovyx-v1-staging-*
       - integration/rinovyx-v1-staged-*
+      - integration/rinovyx-v1-staged-*
       - feature/security-foundation-v1-integrated
       - feature/rinovyx-premium-dashboard-skin
       - feature/rinovyx-v0.1-product-completion

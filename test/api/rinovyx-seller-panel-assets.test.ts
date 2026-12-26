@@ -75,9 +75,12 @@ describe("RINOVYX seller panel presentation assets", () => {
   it("shows the immediate RINOVYX deposit revenue model without seller delivery deadlines", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("کارمزد رینوویکس ۷٪");
+    expect(page.text).not.toContain("کمیسیون فروشنده");
+    expect(page.text).not.toContain("سهم پلتفرم");
+    expect(page.text).toContain("پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
     expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
-    expect(page.text).not.toContain("پس از تحویل موفق، بابت کمیسیون فروشنده منظور می‌شود");
+    expect(page.text).not.toContain("پس از تحویل موفق، بابت کارمزد رینوویکس منظور می‌شود");
     expect(page.text).not.toContain("مهلت تحویل فروشنده");
   });
 
@@ -302,7 +305,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("مشتری‌ها و پیگیری");
     expect(response.text).toContain("سفارش‌ها");
     expect(response.text).toContain("رشد و بازاریابی");
-    expect(response.text).toContain("مالی و سهم رینوویکس");
+    expect(response.text).toContain("مالی و کارمزد رینوویکس");
     expect(response.text).toContain("حساب و تنظیمات");
     expect(response.text).toContain("aria-current");
     expect(response.text).toContain("detectedTimezone");
@@ -351,8 +354,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v5"');
-    expect(navigation.text).toContain("سهم رینوویکس ۷٪ مبلغ کالاست");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-eight-approved-categories-v7"');
+    expect(navigation.text).toContain("کارمزد رینوویکس ۷٪ مبلغ کالاست");
     expect(navigation.text).toContain("۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری");
     expect(navigation.text).toContain("اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
@@ -387,7 +390,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('id="commission-statement-list"');
     expect(page.text).not.toContain("/commission/statements");
     expect(page.text).not.toContain("/commission/receivables");
-    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("کارمزد رینوویکس ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
     expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
     expect(page.text).toContain("حقوق قانونی خریدار");
     expect(page.text).toContain("حقوق قانونی خریدار");

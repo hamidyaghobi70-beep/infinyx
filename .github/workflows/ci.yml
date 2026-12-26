@@ -15,6 +15,7 @@ on:
       - feat/rinovyx-hanieh-marketing-persona-20261215
       - integration/rinovyx-v1-staging-*
       - integration/rinovyx-v1-staged-*
+      - integration/rinovyx-v1-staged-*
       - foundation/repository-foundation
       - release/**
       - remediation/**
