@@ -30,7 +30,7 @@ describe("session-revocation executor least-privilege migration 201", () => {
 
   it("grants only required column-level access and removes temporary schema CREATE", () => {
     const sql = migrationSql();
-    expect(sql).toContain("GRANT SELECT (outbox_id, user_id, completed_at, requested_at)");
+    expect(sql).toContain("GRANT SELECT (outbox_id, user_id, completed_at, requested_at, attempts)");
     expect(sql).toContain("GRANT UPDATE (completed_at, attempts, last_error_code)");
     expect(sql).toContain("GRANT SELECT (user_id, revoked_at)");
     expect(sql).toContain("GRANT UPDATE (revoked_at)");
