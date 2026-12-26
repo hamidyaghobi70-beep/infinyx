@@ -2,7 +2,7 @@
    Presentation only: no API, workflow, permissions, payment, or data behavior changes. */
 :root{
  --rvx-canvas:#F7F1FF;--rvx-canvas-soft:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-soft:#F3EAFE;
- --rvx-ink:#2D1748;--rvx-ink-strong:#452064;--rvx-muted:#76628B;--rvx-line:#E5D8F5;
+ --rvx-ink:#2D1748;--rvx-ink-strong:#54218B;--rvx-muted:#76628B;--rvx-line:#E5D8F5;
  --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;
  --rvx-champagne:#D8BD83;--rvx-shadow:0 14px 36px rgba(74,34,112,.10);
  --rvx-glow:0 0 26px rgba(139,53,214,.18);
@@ -140,6 +140,7 @@ body :is(.room.blue,.room.cyan,.room.indigo,.room.market,.room.pink,.room.purple
 body :is(.seller-room-icon,.room .glyph){color:var(--rvx-violet)!important;background:#F0E7FF!important}
 body :is(.nav-icon,.eyebrow,.stat-icon,.price,.amount,.more){color:var(--rvx-violet)!important}
 body :is(.status[data-kind="success"],.form-status[data-kind="success"]){color:var(--rvx-violet)!important}
+body .footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
 @media(max-width:760px){
  body.marketplace-page .hero{border-radius:22px}
  body.marketplace-page .market-art{min-height:230px;background-size:92% auto}
