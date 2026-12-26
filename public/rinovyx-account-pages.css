@@ -40,3 +40,37 @@
 .buyer-wallet-page .footer{color:#765B94!important}
 .buyer-wallet-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
 @media(max-width:520px){.buyer-wallet-page main{margin:12px auto!important}.buyer-wallet-page .top{padding:11px 12px}.buyer-wallet-page .panel{border-radius:17px!important}}
+
+/* RINA companion workspace */
+.companion-page{
+ --ac-canvas:#CDB9EE;--ac-surface:#F1E9FB;--ac-line:#B99DDC;--ac-ink:#321052;
+ color-scheme:light!important;background:
+ radial-gradient(ellipse at 86% 0%,#F5E9FF 0,transparent 30%),
+ radial-gradient(ellipse at 8% 85%,#E8D5F7 0,transparent 32%),
+ linear-gradient(145deg,#CDB9EE,#DCCCF4 60%,#C7AFE9)!important;color:var(--ac-ink)!important;
+}
+.companion-page .brand b{color:#512080!important}.companion-page .brand small{color:#765B94!important}
+.companion-page .mark{background:linear-gradient(145deg,#7136B5,#512080)!important;border:1px solid #A879CF!important;color:#fff!important;box-shadow:0 7px 17px #51208030}
+.companion-page .intro,.companion-page .chat,.companion-page .auth{
+ background:linear-gradient(145deg,#F7F1FD,#E9DDF8)!important;border:1px solid #B99DDC!important;
+ border-radius:22px!important;box-shadow:0 12px 30px #51208016!important;color:#43206F!important;
+}
+.companion-page .eyebrow{color:#A02C9C!important;font-weight:800}
+.companion-page .intro h1,.companion-page .chat-head b{color:#321052!important}
+.companion-page .intro p,.companion-page .foot,.companion-page .notice{color:#765B94!important}
+.companion-page .character{background:linear-gradient(145deg,#F6EEFC,#E8D9F7)!important;border:1px solid #C5A9E0!important;color:#512080!important;border-radius:17px}
+.companion-page .character[aria-pressed=true]{background:linear-gradient(130deg,#7136B5,#512080)!important;border-color:#A879CF!important;box-shadow:0 8px 18px #5120802c!important;color:white!important}
+.companion-page .character small{color:#765B94!important}
+.companion-page .character[aria-pressed=true] small{color:#F2DDFB!important}
+.companion-page .rina .avatar,.companion-page .rina-photo{width:54px;height:54px;object-fit:cover;object-position:center 25%;border-radius:16px;border:2px solid #F9EEFF;box-shadow:0 5px 13px #51208025}
+.companion-page .chat-head{border-color:#D5C0E9!important}
+.companion-page .status{color:#7136B5!important}
+.companion-page .messages{background:#F8F3FD!important}
+.companion-page .message.assistant{background:#EADCF7!important;border:1px solid #D0B6E8!important;color:#43206F!important}
+.companion-page .message.user{background:#7136B5!important;border:1px solid #7136B5!important;color:#fff!important}
+.companion-page .message-label{color:#765B94!important}
+.companion-page .composer{border-color:#D5C0E9!important}
+.companion-page .composer input{background:#FBF8FE!important;color:#43206F!important;border:1px solid #B99DDC!important}
+.companion-page .composer button,.companion-page .login{background:linear-gradient(105deg,#7136B5,#512080)!important;color:#fff!important;border-radius:12px!important}
+.companion-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:540px){.companion-page .rina .avatar,.companion-page .rina-photo{width:45px;height:45px}}
