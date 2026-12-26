@@ -33,3 +33,33 @@ The Neon staging branch exists, but the application schema and migration ledger 
 - The workflow currently validates `rinovyx_app`, while this document previously named `rinovyx_migrator`. The latter does not currently exist in Neon. This mismatch is now documented as a blocker, not treated as a completed setup.
 - Read-only inspection found the current `rinovyx_app` login has elevated role attributes and membership in `neon_superuser`. Do not reuse it as the application runtime role.
 - The Neon staging migration is not authorized to run until a dedicated migration login, exact grants, secret URI, and workflow checks are aligned and independently verified. The Neon schema remains untouched.
+
+
+## Verified staging-state correction — 2026-12-26 (read-only)
+
+This section supersedes the older statements above that said the staging branch had no application schema or migration ledger. Those statements were accurate for an earlier inspection but are no longer current.
+
+Target verified:
+- Neon project: `still-star-62000138` (`rinovyx-test`), PostgreSQL 17.
+- Branch: `rinovyx-v1-staging-20261225` (`br-winter-queen-bglz74wu`).
+- Active application database: lowercase `rinovyx_test`.
+- The case-distinct database `Rinovyx_test` currently has no non-system tables; do not point the application at it.
+- Lowercase `rinovyx_test` contains 147 public application tables.
+- `public.pgmigrations` contains 195 applied rows; the latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context`.
+- Candidate migrations 200–204 are not applied on this staging branch.
+
+### Runtime-role verification
+
+Read-only role inspection confirms:
+- `rinovyx_app` is a LOGIN role with `CREATEDB`, `CREATEROLE`, `REPLICATION`, and `BYPASSRLS`, and inherits the Neon-managed `neon_superuser` role. It is a privileged migration identity only; it must never be used as the authenticated application runtime.
+- `infinyx_app` is a NOLOGIN, non-superuser privilege group with no elevated role attributes.
+- `rinovyx_runtime` is a restricted LOGIN role, inherits `infinyx_app`, and has no `BYPASSRLS`, `CREATEDB`, `CREATEROLE`, or `REPLICATION` attributes.
+- On the currently inspected database, `rinovyx_runtime` does not yet have SELECT/INSERT/UPDATE/DELETE privileges on `public.web_sessions`. Migration 201 is therefore still required before the authenticated runtime can pass its intended OIDC/session privilege checks.
+
+### Release and migration gate
+
+The current integration candidate carries migrations 200–204 (with 201 supplied by the preceding runtime-ACL stage). The intended ordered upgrade is 200 → 201 → 202 → 203 → 204. Repository PostgreSQL rehearsal is separate from applying these migrations to the persistent Neon staging branch.
+
+Do not run the Neon migration workflow yet. Its configured `RINOVYX_STAGING_DATABASE_URL` uses the privileged `rinovyx_app` identity. A dedicated, least-privilege migration login has not yet been provisioned and independently verified. Keep this as a staging blocker until the migration identity, grants, secret configuration, and workflow preflight are reconciled.
+
+No database objects, role grants, credentials, branches, production resources, or payment flows were changed during this audit. All checks above were read-only.

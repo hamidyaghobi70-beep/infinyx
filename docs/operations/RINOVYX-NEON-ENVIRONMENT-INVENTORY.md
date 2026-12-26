@@ -135,3 +135,116 @@ The current candidate staging branch is `rinovyx-v1-staging-20261225` (`br-winte
 - No Neon role, credential, branch, schema, compute or data was changed by this audit. The guarded Neon migration workflow has not been run.
 
 This section supersedes the older workflow-role statement above. The successful disposable PostgreSQL 17 rehearsal is not a Neon staging migration and does not authorize running the guarded Neon workflow.
+
+
+## Verified staging-state correction — 2026-12-26 (read-only)
+
+This section supersedes the older statements above that said the staging branch had no application schema or migration ledger. Those statements were accurate for an earlier inspection but are no longer current.
+
+Target verified:
+- Neon project: `still-star-62000138` (`rinovyx-test`), PostgreSQL 17.
+- Branch: `rinovyx-v1-staging-20261225` (`br-winter-queen-bglz74wu`).
+- Active application database: lowercase `rinovyx_test`.
+- The case-distinct database `Rinovyx_test` currently has no non-system tables; do not point the application at it.
+- Lowercase `rinovyx_test` contains 147 public application tables.
+- `public.pgmigrations` contains 195 applied rows; the latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context`.
+- Candidate migrations 200–204 are not applied on this staging branch.
+
+### Runtime-role verification
+
+Read-only role inspection confirms:
+- `rinovyx_app` is a LOGIN role with `CREATEDB`, `CREATEROLE`, `REPLICATION`, and `BYPASSRLS`, and inherits the Neon-managed `neon_superuser` role. It is a privileged migration identity only; it must never be used as the authenticated application runtime.
+- `infinyx_app` is a NOLOGIN, non-superuser privilege group with no elevated role attributes.
+- `rinovyx_runtime` is a restricted LOGIN role, inherits `infinyx_app`, and has no `BYPASSRLS`, `CREATEDB`, `CREATEROLE`, or `REPLICATION` attributes.
+- On the currently inspected database, `rinovyx_runtime` does not yet have SELECT/INSERT/UPDATE/DELETE privileges on `public.web_sessions`. Migration 201 is therefore still required before the authenticated runtime can pass its intended OIDC/session privilege checks.
+
+### Release and migration gate
+
+The current integration candidate carries migrations 200–204 (with 201 supplied by the preceding runtime-ACL stage). The intended ordered upgrade is 200 → 201 → 202 → 203 → 204. Repository PostgreSQL rehearsal is separate from applying these migrations to the persistent Neon staging branch.
+
+Do not run the Neon migration workflow yet. Its configured `RINOVYX_STAGING_DATABASE_URL` uses the privileged `rinovyx_app` identity. A dedicated, least-privilege migration login has not yet been provisioned and independently verified. Keep this as a staging blocker until the migration identity, grants, secret configuration, and workflow preflight are reconciled.
+
+No database objects, role grants, credentials, branches, production resources, or payment flows were changed during this audit. All checks above were read-only.
+
+
+## Render hosting audit — 2026-12-26 (read-only)
+
+The connected Render workspace currently contains five RINOVYX resources, and all five are `static_site` services:
+
+| Service | Branch | Current deployed commit date | Auto deploy |
+|---|---|---:|---|
+| `rinovyx-design-studio-preview` | `feat/rinovyx-visual-design-studio-20261226` | 2026-12-26 | Off |
+| `rinovyx-command-center-preview` | `feat/rinovyx-command-center-20261226` | 2026-12-26 | Off |
+| `rinovyx-electric-preview` | `feat/rinovyx-central-room-hub-20261226` | 2026-12-26 | Off |
+| `rinovyx-v1-new-preview` | `fix/rinovyx-fee-wording-v11-20261226` | 2026-12-26 | Off |
+| `rinovyx-preview` | `integration/rinovyx-v1-staged-finance-20261222` | 2026-12-23 | Off |
+
+Read-only environment-variable inspection returned no service-level environment keys on any of these static sites. Their build configuration publishes the `public` directory after `npm ci && npm run build`.
+
+No Render `web_service`, `private_service`, `background_worker`, or `cron_job` was found in the connected workspace. Therefore the inspected Render environment currently provides static UI previews only; it does not provide a deployed Express/API runtime, authenticated database connection, private-storage runtime, or background-worker execution. This does not rule out an application runtime on another hosting provider, but none was identified by this Render inventory.
+
+The `rinovyx-preview` static site is not current with the UI work under review: it remains on the older integration branch and its latest live deploy is dated 2026-12-23. The current UI PR branch is not deployed to that service. Do not treat the current preview URL as evidence that the latest marketplace or seller-panel code is live.
+
+### Deployment gate
+
+Before a functional end-to-end staging environment can be called operational, select and verify a hosting target for the Express application and any required background workers, then configure the least-privilege runtime database identity, TLS, OIDC, encryption keys, and private-storage credentials in that host's secret manager. Do not place the privileged `rinovyx_app` migration identity in the runtime's `DATABASE_URL`. Keep the static preview deployment separate from the authenticated backend deployment.
+
+This was a read-only inventory. No Render service, branch, environment variable, deploy, paid plan, or Neon resource was changed.
+
+
+### Additional read-only RLS inventory — 2026-12-26
+
+A catalog-level read-only scan of the active lowercase staging database (`rinovyx_test`) found:
+- 147 ordinary public tables.
+- 120 tables have both RLS enabled and FORCE ROW LEVEL SECURITY.
+- 27 tables do not have RLS enabled.
+- 11 tables have RLS enabled but no policy; under PostgreSQL RLS semantics these tables are default-deny for roles subject to RLS, rather than automatically public.
+
+The 27 tables without RLS were inspected for privileges of `rinovyx_runtime` and `infinyx_app`. Both roles have no SELECT/INSERT/UPDATE/DELETE access on the sensitive identity, session, platform-wallet journal, rate-limit, and audit tables in that set. Four policy/reference tables have SELECT-only grants: `rinovyx_commission_category_rates`, `rinovyx_commission_policy_versions`, `rinovyx_deposit_contract_versions`, and `rinovyx_seller_delivery_policy_state`. No write grants were observed for these roles on the 27 RLS-disabled tables.
+
+The 11 RLS-enabled/no-policy tables are platform-staff permission/role tables and internal deposit-review/refund-evidence/cleanup tables. They remain default-deny for the inspected runtime role; verify intended access paths through reviewed SECURITY DEFINER functions or explicitly scoped policies before changing anything.
+
+This scan does not establish that all application routes are correctly authorized. It is a database catalog and effective-privilege snapshot only. Keep the dedicated runtime identity and migration workflow blockers above in place until the OIDC/session grant migration and a least-privilege migration login are independently validated.
+
+
+### Render Blueprint reconciliation — 2026-12-26
+
+The repository also contains a `render.yaml` Blueprint declaration for a free web service named `rinovyx-free-staging`:
+
+- Compute plan: `free`; region: Frankfurt; automatic deploy: off.
+- It runs the Node/Express server with `npm start`, publishes the `/health` check, and is configured for PostgreSQL Audit storage.
+- The in-process delivery worker is disabled; real-money collection is explicitly false.
+- The Blueprint has no persistent disk and expects the Audit ledger in Neon.
+- It declares root and wildcard custom domains. Render documents custom domains on Free web services and two included domains on its $0 Hobby workspace plan.
+
+The Blueprint currently points to the older branch `integration/rinovyx-v1-staged-finance-20261222`, not the current integration candidate `fix/rinovyx-v1-integration-candidate-20261226`; its branch target must be reviewed before any apply.
+
+The authenticated Express composition calls `createApiApp`, which serves the approved `public` HTML/assets and API routes on the same origin. Therefore the intended Free staging web service can host the frontend and authenticated API together; the existing static-site previews are not that full-stack runtime.
+
+This is source configuration only. The connected Render workspace does not currently contain the declared `rinovyx-free-staging` web service; no Blueprint deployment has been approved or applied. The five existing Render resources remain static sites.
+
+A Free Render web service is suitable only as a staging/preview target: it spins down after 15 minutes without inbound traffic and can take about one minute to wake; its local filesystem is ephemeral and it cannot attach a persistent disk. Free web services also have monthly instance-hour limits. Do not present this as production-grade availability.
+
+The Blueprint cannot be safely activated yet:
+1. `DATABASE_URL` must use the restricted `rinovyx_runtime` login, never the privileged migration-only `rinovyx_app` login.
+2. The current Neon staging ledger is only through migration 199; the runtime grants from migration 201 and candidate migrations 200–204 remain pending.
+3. The `sync: false` TLS, OIDC, API-audience, and MFA variables require verified secret values before the service can start.
+4. The private object-storage confirmation flag is deliberately false, and real-money collection is deliberately disabled.
+
+Do not approve or apply this Blueprint until the database migration identity, runtime grants, required secrets, and free-tier behavior have been verified. No Render Blueprint, service, custom domain, or deployment was changed during this audit.
+
+
+### Neon Object Storage reconciliation — 2026-12-26
+
+Read-only Neon inspection of staging branch `br-winter-queen-bglz74wu` confirmed:
+
+- Object Storage is enabled in the Frankfurt region (`eu-central-1`).
+- The bucket `rinovyx-private-assets` exists with provider-reported access level `private`.
+- The bucket currently contains zero objects.
+- The Render Blueprint already declares the matching endpoint, bucket name, and region.
+- The Blueprint does not contain an Object Storage access key or secret, and `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED` remains `false`.
+- No Object Storage credentials were issued, no object was uploaded, and the application remains fail-closed.
+
+Neon documents 5 GB of Object Storage per project on the Free plan. This is sufficient for the initial image quota model, subject to the project's network-transfer allowance. The application code currently enforces 10 MiB per product image and 100 MiB aggregate per store.
+
+Do not change the confirmation flag or create credentials until the private-bucket policy has been independently confirmed and the least-privilege storage credential can be placed directly into the eventual runtime secret manager. The bucket's `private` access-level observation is recorded, but is not treated as an operator attestation or proof of a tested live upload path.
