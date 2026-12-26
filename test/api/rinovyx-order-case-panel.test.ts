@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-const panel = readFileSync(new URL("../../public/index.html", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../../public/seller-panel.html", import.meta.url), "utf8");
 
 describe("RINOVYX seller buyer-case panel", () => {
   it("shows structured buyer cases only for storefront orders", () => {

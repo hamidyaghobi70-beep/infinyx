@@ -1,0 +1,310 @@
+/* RINOVYX electric-light theme: high contrast, readable text, pearl/lilac canvas */
+:root{
+ --rvx-canvas:#fbfaff;--rvx-paper:#ffffff;--rvx-ink:#211b35;--rvx-muted-ink:#5e5870;
+ --rvx-electric-purple:#741bff;--rvx-electric-magenta:#bd00d8;--rvx-electric-lilac:#a879ff;
+ --rvx-electric-blue:#075dff;--rvx-electric-cyan:#00a9df;--rvx-electric-pink:#f000c8;
+ --bg:#fbfaff;--surface:#fff;--surface2:#f5f1ff;--panel:#fff;--panel2:#f5f1ff;
+ --text:#211b35;--ink:#211b35;--muted:#5e5870;--line:#ded6ef;
+ --rvx-bg:#fbfaff;--rvx-panel:#fff;--rvx-panel-raised:#f7f3ff;--rvx-line:#ded6ef;
+ --rvx-white:#211b35;--rvx-muted:#5e5870;
+}
+html,body{background-color:#fbfaff!important;color:#211b35!important}
+body{
+ background-image:radial-gradient(ellipse at 10% 0%,rgba(168,121,255,.13),transparent 34%),radial-gradient(ellipse at 92% 10%,rgba(0,169,223,.10),transparent 32%),linear-gradient(180deg,#fbfaff,#fff 62%,#f8f5ff)!important;
+ color:#211b35!important;
+}
+body :is(p,li,dd,dt,label,th,td,figcaption,.muted,.subtle,.hint,.help-text,.description,.subtitle,.eyebrow,.meta,.secondary-text){
+ color:#514a65;
+}
+body :is(h1,h2,h3,h4,h5,h6,strong,b,.title,.heading){color:#211b35}
+body :is(input,select,textarea){
+ color:#211b35!important;background:#fff!important;border-color:#cfc4e5!important;
+}
+body :is(input,select,textarea)::placeholder{color:#716a82!important;opacity:1}
+body :is(button,.button,[role="button"],.btn-primary,.primary-button){
+ color:#fff;
+}
+body :is(a){text-underline-offset:3px}
+body :is(.card,.panel,.surface,.modal,.dialog,.sheet,.tile,.room,.stat-card,.metric-card,.order-card,.product-card,.wallet-card,.support-card,.section-card){
+ color:#211b35;
+}
+body :is(.card,.panel,.surface,.modal,.dialog,.sheet,.tile,.stat-card,.metric-card,.order-card,.product-card,.wallet-card,.support-card,.section-card){
+ background-color:#fff;
+ border-color:#ded6ef;
+}
+body :is(.muted,.text-muted,.secondary,.caption,.helper,.field-hint,.form-hint,.status-description){color:#5e5870!important}
+body :is(.text-white,.white-text,.on-primary){color:#fff!important}
+body :is(.danger,.error,.text-danger){color:#a51668}
+body :is(.success,.text-success){color:#126b4a}
+body :is(:focus-visible){outline-color:#741bff}
+@media(prefers-reduced-motion:no-preference){
+ body :is(.card,.panel,.tile,.room,.stat-card,.metric-card){transition:border-color .18s ease,box-shadow .18s ease}
+ body :is(.card,.panel,.tile,.room,.stat-card,.metric-card):hover{border-color:#a879ff;box-shadow:0 12px 30px rgba(90,45,160,.10)}
+}
+
+/* Friendly eight-room navigation: equal cards, clear copy, consistent rhythm */
+.seller-room-hub{margin:4px 0 28px}
+.seller-room-hub-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 14px}
+.seller-room-hub-head h2{margin:0;color:#211b35;font-size:19px}
+.seller-room-hub-head p{margin:6px 0 0;color:#5e5870;font-size:12px;line-height:1.9}
+.seller-room-hub-head>span{color:#5e5870;font-size:11px;white-space:nowrap}
+.seller-room-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:13px}
+.seller-room{--room-accent:#741bff;display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;min-height:190px;height:100%;padding:17px;border:1px solid #ded6ef;border-top:4px solid var(--room-accent);border-radius:17px;background:linear-gradient(155deg,#fff 50%,#f5f0ff);box-shadow:0 8px 22px rgba(67,35,130,.08);color:#211b35;text-decoration:none!important}
+.seller-room:nth-child(4n+2){--room-accent:#075dff;background:linear-gradient(155deg,#fff 50%,#edf4ff)}
+.seller-room:nth-child(4n+3){--room-accent:#bd00d8;background:linear-gradient(155deg,#fff 50%,#ffeffb)}
+.seller-room:nth-child(4n+4){--room-accent:#006b8d;background:linear-gradient(155deg,#fff 50%,#eafaff)}
+.seller-room-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:color-mix(in srgb,var(--room-accent) 11%,white);color:var(--room-accent);font-size:22px}
+.seller-room strong{font-size:14px;color:#211b35}
+.seller-room small{font-size:11px;line-height:1.9;color:#514a65}
+.seller-room b{margin-top:auto;padding-top:8px;color:var(--room-accent);font-size:11px}
+.seller-room:hover,.seller-room:focus-visible{border-color:var(--room-accent);box-shadow:0 12px 28px color-mix(in srgb,var(--room-accent) 15%,transparent);transform:translateY(-2px);outline-offset:3px}
+@media(max-width:1050px){.seller-room-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.seller-room-grid{grid-template-columns:1fr;gap:10px}.seller-room{min-height:150px}.seller-room-hub-head{align-items:flex-start;flex-direction:column}}
+
+/* Seller panel brand slogan */
+.seller-slogan{display:inline-flex;align-items:center;margin:8px 0 12px!important;padding:9px 14px;border:1px solid #d5c2ff;border-radius:999px;background:linear-gradient(90deg,#f1e8ff,#fcecff);color:#5416b8!important;font-size:clamp(14px,1.8vw,18px)!important;font-weight:800;line-height:1.7;box-shadow:0 5px 18px rgba(116,27,255,.10)}
+
+
+/* Marketplace keeps its own joyful warm identity; the shared lilac shell must not wash it out. */
+body.marketplace-page{
+  --ink:#30213b;--muted:#66536b;--line:#f0d7b4;
+  --rvx-canvas:#fffaf0;--rvx-paper:#fffdf8;
+  background-color:#fffaf0!important;
+  background-image:radial-gradient(circle at 8% 12%,#ffe28a 0,transparent 25%),radial-gradient(circle at 95% 18%,#ffc4d2 0,transparent 25%),linear-gradient(180deg,#fff8df,#fffdf8 48%,#fff0df)!important;
+  color:#30213b!important;
+}
+body.marketplace-page :is(.top,.bar){color:#30213b}
+body.marketplace-page .top{background:#fff9e9ed;border-bottom-color:#ffd34e}
+body.marketplace-page :is(.hero,.stall,.strip,.shop,.rina,.product){color:#30213b}
+body.marketplace-page .search input{border-color:#ffd36b!important;background:#fff!important;color:#392d3e!important}
+body.marketplace-page .search input:focus{border-color:#ff6a00!important;box-shadow:0 0 0 3px #ff6a0026}
+body.marketplace-page .seller,
+body.marketplace-page .primary{background:linear-gradient(110deg,#ff6a00,#ff1744);color:#fff!important}
+body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#ff6a00,#ff1744);border-color:#ff6a00;color:#fff}
+body.marketplace-page .price b{color:#e92343}
+body.marketplace-page .rina{background:linear-gradient(110deg,#ffe36b,#ffc5a2,#ffb9d5);border-color:#ffc66d}
+
+/* Marketplace contrast refinements: vivid surfaces, readable copy and accessible CTA text. */
+body.marketplace-page .search span{color:#a51f46}
+body.marketplace-page .brand small,
+body.marketplace-page .shop small,
+body.marketplace-page .pbody .store,
+body.marketplace-page .section-head p,
+body.marketplace-page .page-label,
+body.marketplace-page .footer{color:#5d4654}
+body.marketplace-page .more,
+body.marketplace-page .hero h1 em,
+body.marketplace-page .price b{color:#a51f46}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#d83a00,#cf1744);color:#fff!important}
+
+/* Do not force white text onto the marketplace's light secondary controls. */
+body.marketplace-page :is(.category-chip,.page-button,.save-product,.save-seller){
+  color:#5d4654!important;
+}
+body.marketplace-page .category-chip.selected{
+  color:#fff!important;
+}
+body.marketplace-page :is(.save-product,.save-seller){
+  background:#fff4f6!important;border-color:#ffc4d2!important;
+}
+body.marketplace-page :is(.save-product.saved,.save-seller.saved){
+  background:#e8f6ec!important;border-color:#c4e7ce!important;color:#36794b!important;
+}
+
+/* Buyer wallet: bright, calm surfaces with readable ledger and notices. */
+body.buyer-wallet-page{
+  --bg:#fbfaff;--text:#211b35;--muted:#5e5870;--line:#ded6ef;
+  --cyan:#007f9e;--green:#14734b;--amber:#8a5700;--red:#b4233c;
+  background-color:#fbfaff!important;
+  background-image:radial-gradient(ellipse at 12% 0%,#e6d9ff 0,transparent 34%),radial-gradient(ellipse at 92% 18%,#d7f7ff 0,transparent 32%),linear-gradient(180deg,#fbfaff,#fff 62%,#f8f5ff)!important;
+  color:#211b35!important;
+}
+body.buyer-wallet-page :is(.panel,.entry,.disclaimer){
+  background:#fff!important;color:#211b35!important;border-color:#ded6ef!important;
+  box-shadow:0 8px 22px rgba(67,35,130,.07);
+}
+body.buyer-wallet-page :is(.intro,.muted,.status,.empty,.footer,.label,.unit,.entry small){color:#5e5870!important}
+body.buyer-wallet-page .entry strong{color:#211b35!important}
+body.buyer-wallet-page .disclaimer{background:#fff4d6!important;border-right-color:#d6a53c!important;color:#5d4654!important}
+body.buyer-wallet-page :is(button,.button){background:linear-gradient(110deg,#5b21b6,#075dff)!important;color:#fff!important}
+body.buyer-wallet-page a{color:#075dff}
+body.buyer-wallet-page :is(input,select){background:#fff!important;color:#211b35!important;border-color:#cfc4e5!important}
+
+/* Order support: replace the old dark console look with clear, friendly panels. */
+body.order-support-page{
+  background-color:#fbfaff!important;
+  background-image:radial-gradient(ellipse at 12% 0%,#e6d9ff 0,transparent 34%),radial-gradient(ellipse at 92% 18%,#d7f7ff 0,transparent 32%),linear-gradient(180deg,#fbfaff,#fff 62%,#f8f5ff)!important;
+  color:#211b35!important;
+}
+body.order-support-page :is(.panel,.case){
+  background:#fff!important;color:#211b35!important;border-color:#ded6ef!important;
+  box-shadow:0 8px 22px rgba(67,35,130,.07);
+}
+body.order-support-page :is(.brand,.status,.empty,.intro,.case p,label){color:#514a65!important}
+body.order-support-page .notice{
+  background:#fff4d6!important;color:#5d4654!important;border-right-color:#d6a53c!important;
+}
+body.order-support-page :is(button,.button){
+  background:linear-gradient(110deg,#5b21b6,#075dff)!important;
+  border-color:#5b21b6!important;color:#fff!important;
+}
+body.order-support-page :is(input,select,textarea){
+  background:#fff!important;color:#211b35!important;border-color:#cfc4e5!important;
+}
+body.order-support-page :is(input,select,textarea)::placeholder{color:#716a82!important}
+
+body.marketplace-page .nav a:hover{color:#a51f46}
+body.marketplace-page .strip p{color:#514a65}
+body.marketplace-page .rina small{color:#5d4654!important}
+body.marketplace-page #marketplace-status{color:#514a65!important}
+
+body.buyer-wallet-page .status[data-kind="error"]{color:#b4233c!important}
+body.buyer-wallet-page .status[data-kind="success"]{color:#14734b!important}
+
+/* Final cascade wins over the older neon identity's important declarations on the marketplace. */
+body.marketplace-page .brand small{color:#5d4654!important}
+body.marketplace-page .hero h1 em{color:#a51f46!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chip.selected{
+  background:linear-gradient(110deg,#c02f00,#cf1744)!important;
+  border-color:#c02f00!important;color:#fff!important;
+}
+body.marketplace-page .more,
+body.marketplace-page .nav a:hover{color:#a51f46!important}
+body.marketplace-page .price b{color:#a51f46!important;text-shadow:none!important}
+body.marketplace-page #marketplace-status{color:#514a65!important}
+
+/* Seller workspace: keep secondary actions light and primary electric buttons readable. */
+body:has(.layout) .auth-entry,
+body:has(.layout) .seller-quickstart-actions .seller-quickstart-primary,
+body:has(.layout) .action-button,
+body:has(.layout) .seller-product-save{
+  background:linear-gradient(110deg,#7438d5,#b82e8d 48%,#245fc4)!important;
+  border-color:transparent!important;color:#fff!important;
+}
+body:has(.layout) .seller-marketplace-entry__link{
+  background:linear-gradient(115deg,#7438d5,#b82e8d 58%,#245fc4)!important;
+  color:#fff!important;
+}
+body:has(.layout) .seller-marketplace-entry__cta{
+  background:linear-gradient(100deg,#7438d5,#b52d8a 65%,#245fc4)!important;
+  color:#fff!important;
+}
+body:has(.layout) :is(.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-help-close){
+  background:#fff!important;border:1px solid #dfd2e8!important;color:#7438d5!important;
+  box-shadow:none!important;
+}
+body:has(.layout) .seller-product-cancel{
+  background:#fff1f4!important;border:1px solid #f1c7d2!important;color:#a51f46!important;
+}
+body:has(.layout) .context-help-trigger{
+  background:#f4eaff!important;border-color:#d9c4ed!important;color:#7438c0!important;
+}
+body:has(.layout) :is(.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-help-close):hover{
+  background:#f4eaff!important;border-color:#cdb4e9!important;color:#572878!important;
+}
+
+/* Explicit seller-page hook guarantees the pearl/light canvas wins over the retired night palette. */
+html:has(body.seller-panel-page){background-color:#fbfaff!important;color-scheme:light!important}
+body.seller-panel-page{
+  color-scheme:light!important;
+  --rvx-bg:#fbfaff;--rvx-panel:#fff;--rvx-panel-raised:#f7f3ff;--rvx-line:#ded6ef;
+  --rvx-white:#211b35;--rvx-muted:#5e5870;--rvx-purple:#741bff;--rvx-violet:#bd00d8;
+  --rvx-red:#a51f46;--rvx-blue:#075dff;--rvx-cyan:#007f9e;--rvx-focus:rgba(116,27,255,.24);
+  background:radial-gradient(ellipse at 92% 0%,rgba(145,76,255,.14),transparent 32%),radial-gradient(ellipse at 5% 22%,rgba(52,120,255,.10),transparent 28%),radial-gradient(ellipse at 85% 85%,rgba(223,66,239,.09),transparent 30%),radial-gradient(ellipse at 18% 100%,rgba(32,191,197,.10),transparent 28%),#fffaf4!important;
+  color:#211b35!important;
+}
+
+/* Disabled seller controls stay visibly inactive without reverting to dark or low-contrast surfaces. */
+body.seller-panel-page .layout :is(input,select,textarea):disabled{
+  background:#f0ebf5!important;color:#5e5268!important;border-color:#d6c9e2!important;opacity:1!important;
+}
+body.seller-panel-page .layout button:disabled{
+  background:#eee7f5!important;color:#5e5268!important;border-color:#d6c9e2!important;
+  opacity:1!important;filter:none!important;box-shadow:none!important;
+}
+
+/* Keep marketplace accents in one warm family: electric orange, yellow, red and coral. */
+body.marketplace-page .category-chip:nth-child(5n+1){border-top-color:#ff6a00!important}
+body.marketplace-page .category-chip:nth-child(5n+2){border-top-color:#ff1744!important}
+body.marketplace-page .category-chip:nth-child(5n+3){border-top-color:#e94ca8!important}
+body.marketplace-page .category-chip:nth-child(5n+4){border-top-color:#ffd400!important}
+body.marketplace-page .category-chip:nth-child(5n){border-top-color:#f28c28!important}
+body.marketplace-page .products .product:nth-child(4n+1){border-bottom-color:#ff1744!important}
+body.marketplace-page .products .product:nth-child(4n+2){border-bottom-color:#ff6a00!important}
+body.marketplace-page .products .product:nth-child(4n+3){border-bottom-color:#ffd400!important}
+body.marketplace-page .products .product:nth-child(4n){border-bottom-color:#e94ca8!important}
+body.marketplace-page .shop:nth-child(3n+2){background:linear-gradient(110deg,#ffdce7,#fff)!important}
+body.marketplace-page .shop:nth-child(3n){background:linear-gradient(110deg,#ffe2c3,#fff)!important}
+
+/* Seller dashboard legacy sections: eliminate the last dark strips and restore readable headings. */
+body.seller-panel-page .topbar{
+  background:rgba(255,255,255,.94)!important;border-bottom:1px solid #ded6ef!important;
+  box-shadow:0 8px 24px rgba(67,35,130,.06)!important;backdrop-filter:blur(14px);
+}
+body.seller-panel-page .sidebar{
+  background:linear-gradient(180deg,#fff,#fbf5ff)!important;border-left:1px solid #ded6ef!important;
+  box-shadow:8px 0 28px rgba(67,35,130,.05)!important;
+}
+body.seller-panel-page .brand strong{color:#211b35!important}
+body.seller-panel-page .brand small{color:#5e5870!important}
+body.seller-panel-page .seller-mobile-menu{
+  background:#fff!important;border:1px solid #d5c2ff!important;color:#5416b8!important;
+  box-shadow:0 3px 10px rgba(116,27,255,.08)!important;
+}
+body.seller-panel-page .seller-mobile-menu span{color:#741bff!important}
+body.seller-panel-page :is(.heading h1,.section-head h2,.panel>h2,.panel h3,.table-title h3){
+  color:#211b35!important;text-shadow:none!important;
+}
+body.seller-panel-page :is(.crumb,.heading p,.section-head span,.panel-sub,.mvp-hint,.stat-foot,.empty,.form-status,.seller-room-intro p,.seller-quickstart p,.notice p,.side-note p){
+  color:#514a65!important;opacity:1!important;
+}
+body.seller-panel-page .stat-label{color:#514a65!important}
+body.seller-panel-page .stat-value{color:#211b35!important;text-shadow:none!important}
+body.seller-panel-page .notice{
+  background:linear-gradient(110deg,#fff4d6,#fff9ec)!important;border-color:#f0d7a2!important;color:#5d4654!important;
+}
+body.seller-panel-page .notice b{color:#8a5700!important}
+body.seller-panel-page .notice p{color:#5d4654!important}
+body.seller-panel-page .footnote{
+  background:#fff4d6!important;border:1px solid #f0d7a2!important;
+  color:#5d4654!important;line-height:1.9;
+}
+body.seller-panel-page :is(.mvp-row,.follow-row,.order-count,.seller-members-list>div,.table-panel){
+  background:#fff!important;border-color:#ded6ef!important;color:#211b35!important;
+  box-shadow:0 5px 16px rgba(67,35,130,.05)!important;
+}
+body.seller-panel-page :is(.mvp-row-main b,.mvp-row-main span,.follow-row span,.follow-row b,.order-count span,.order-count b){
+  color:#514a65!important;
+}
+body.seller-panel-page .totals{background:#fff!important;border-color:#d8cde7!important}
+body.seller-panel-page .totals span{color:#514a65!important}
+body.seller-panel-page .totals b{color:#741bff!important}
+body.seller-panel-page th{background:#f2eaff!important;color:#514a65!important}
+body.seller-panel-page td{color:#211b35!important;border-bottom-color:#e7dfef!important}
+body.seller-panel-page .seller-quickstart h2,
+body.seller-panel-page .seller-room-intro h2{color:#211b35!important}
+body.seller-panel-page .seller-quickstart p,
+body.seller-panel-page .seller-room-intro p{color:#514a65!important}
+body.seller-panel-page .seller-deposit-terms-body,
+body.seller-panel-page .seller-help-panel{
+  background:#fff!important;color:#45334f!important;border-color:#e5d8ed!important;
+}
+body.seller-panel-page .seller-help-panel *{color:#574664!important}
+body.seller-panel-page .seller-help-panel .seller-help-head h2{color:#7438d5!important}
+body.seller-panel-page .seller-help-fab{
+  background:linear-gradient(135deg,#7438d5,#b82e8d)!important;border-color:#d9c4ed!important;color:#fff!important;
+}
+body.seller-panel-page .seller-product-media-stage{
+  background:#f7f3ff!important;border-color:#ded6ef!important;
+}
+body.seller-panel-page .seller-product-media-placeholder,
+body.seller-panel-page .seller-product-media-heading b{color:#514a65!important}
+body.seller-panel-page .seller-product-media-heading span,
+body.seller-panel-page .seller-product-media-status{color:#5e5870!important}
+body.seller-panel-page .seller-product-media-picker{
+  color:#5b21b6!important;background:#f4eaff!important;border-color:#d9c4ed!important;
+}

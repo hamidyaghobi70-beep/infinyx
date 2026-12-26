@@ -12,7 +12,9 @@ if (browserEngineName !== "chromium" && browserEngineName !== "webkit") {
 }
 const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const html = await readFile(new URL("../public/seller-panel.html", import.meta.url), "utf8");
+const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
@@ -25,12 +27,18 @@ const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
 const buyerSavedItemsHtml = await readFile(new URL("../public/buyer-saved-items.html", import.meta.url), "utf8");
+const orderSupportHtml = await readFile(new URL("../public/order-support.html", import.meta.url), "utf8");
 const buyerSavedItemsJs = await readFile(new URL("../public/buyer-saved-items.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
+    return;
+  }
+  if (pathname === "/rinovyx-electric-light.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(electricLightCss);
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
@@ -68,7 +76,7 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/home" ? homeHtml : pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/order-support" ? orderSupportHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
   if (pathname === "/buyer/saved-items") {
     headers["referrer-policy"] = "no-referrer";
@@ -562,6 +570,88 @@ async function openSellerRoom(page, roomId) {
 }
 
 try {
+  // The new public homepage is a distinct eight-room hub; the seller workspace remains the test root.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.goto(`${origin}/home`);
+    assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
+    assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 4, "desktop homepage must use four columns");
+    await page.setViewportSize({ width: 768, height: 900 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 2, "tablet homepage must use two columns");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1, "mobile homepage must use one column");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile homepage must not overflow horizontally");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-home-mobile.png", fullPage: true });
+
+
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
+    await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
+    await page.goto(`${origin}/marketplace`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
+
+    const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
+    assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /192, 47, 0/, "marketplace CTA must keep its accessible warm gradient");
+    const categoryChipColor = await page.evaluate(() => {
+      const normal = document.createElement("button");
+      normal.className = "category-chip";
+      document.body.append(normal);
+      const color = getComputedStyle(normal).color;
+      normal.remove();
+      return color;
+    });
+    assert.equal(categoryChipColor, "rgb(93, 70, 84)");
+    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(165, 31, 70)");
+
+    assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
+    await page.goto(`${origin}/buyer/wallet`);
+    assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
+    await page.goto(origin);
+    assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
+    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(33, 27, 53)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 244, 214)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
+    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "artifacts/rinovyx-seller-panel-mobile.png", fullPage: true });
+    assert.equal(await page.locator("#auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    const disabledSellerAction = await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.className = "action-button";
+      button.disabled = true;
+      document.querySelector(".layout").append(button);
+      const style = getComputedStyle(button);
+      const result = { color: style.color, backgroundColor: style.backgroundColor };
+      button.remove();
+      return result;
+    });
+    assert.deepEqual(disabledSellerAction, { color: "rgb(94, 82, 104)", backgroundColor: "rgb(238, 231, 245)" });
+
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
+    await page.goto(`${origin}/order-support`);
+    assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
+    const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=5`);
+    assert.equal(marketplaceStylesheet.status(), 200);
+    assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
+    await context.close();
+  }
+
   // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
@@ -603,7 +693,7 @@ try {
       assert.equal(await page.locator("#" + roomId).isVisible(), true);
     }
     const sellerTheme = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
+      const root = getComputedStyle(document.body);
       const body = getComputedStyle(document.body);
       return {
         background: body.backgroundColor,
@@ -614,12 +704,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(5, 4, 7)");
-    assert.equal(sellerTheme.foreground, "rgb(251, 249, 255)");
-    assert.equal(sellerTheme.purple, "#8b5cf6");
-    assert.equal(sellerTheme.red, "#fb365f");
-    assert.equal(sellerTheme.blue, "#3b82f6");
-    assert.equal(sellerTheme.violet, "#c026d3");
+    assert.equal(sellerTheme.background, "rgb(255, 250, 244)");
+    assert.equal(sellerTheme.foreground, "rgb(33, 27, 53)");
+    assert.equal(sellerTheme.purple, "#741bff");
+    assert.equal(sellerTheme.red, "#a51f46");
+    assert.equal(sellerTheme.blue, "#075dff");
+    assert.equal(sellerTheme.violet, "#bd00d8");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
