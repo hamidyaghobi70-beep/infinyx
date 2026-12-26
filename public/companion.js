@@ -28,10 +28,10 @@
   function selectCharacter(next) {
     characterId = next;
     for (const choice of choices) choice.setAttribute("aria-pressed", String(choice.dataset.character === next));
-    title.textContent = "گفت‌وگو با " + names[next];
+    title.textContent = "همراه بازاریابی " + names[next];
     messages.replaceChildren();
     addMessage("assistant", names[next] + " · همراه مجازی", next === "rina"
-      ? "سلام دوست عزیزم. دوست داری درباره چی صحبت کنیم؟"
+      ? "سلام! برای کدوم محصولت محتوا آماده کنیم؟"
       : "سلام! بگو ببینم امروز چه موضوعی برای بررسی داریم؟");
   }
   for (const choice of choices) choice.addEventListener("click", () => selectCharacter(choice.dataset.character));
@@ -83,7 +83,7 @@
           ? "تعداد پیام‌ها در این بازه زیاد شده است. کمی بعد دوباره امتحان کن."
           : "فعلاً امکان پاسخ‌گویی وجود ندارد. دوباره تلاش کن.");
       }
-      addMessage("assistant", names[characterId] + " · همراه مجازی", result.reply);
+      addMessage("assistant", names[characterId] + " · همراه بازاریابی", result.reply);
       status.textContent = "آماده گفت‌وگو";
     } catch (error) {
       if (!input.value) input.value = message;
