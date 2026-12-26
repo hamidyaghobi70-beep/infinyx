@@ -1513,7 +1513,7 @@ try {
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
       "marketplace must render the original RINOVYX hero artwork");
-    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
+    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node, "::before").backgroundImage), /rinovyx-product-jam\.svg/,
       "marketplace product cards must use the original category artwork");
     const rinaAvatar = page.locator(".rina .rina-photo");
     assert.equal(await rinaAvatar.getAttribute("src"), "/assets/rinovyx-rina-avatar.svg",
