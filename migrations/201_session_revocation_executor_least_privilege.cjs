@@ -74,8 +74,12 @@ exports.up = pgm => pgm.sql(`
     ON public.web_sessions
     TO infinyx_session_revocation_executor;
 
-  -- PostgreSQL requires the new owner to have CREATE on the containing schema
-  -- during ownership transfer. Remove it immediately afterwards.
+  -- PostgreSQL requires the migration identity to be able to SET ROLE to
+  -- the new owner during ownership transfer. Keep this membership temporary.
+  GRANT infinyx_session_revocation_executor TO CURRENT_USER
+    WITH SET TRUE, INHERIT FALSE;
+
+  -- The new owner must have CREATE on the containing schema during transfer.
   GRANT CREATE ON SCHEMA public
     TO infinyx_session_revocation_executor;
 
@@ -86,6 +90,10 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE CREATE ON SCHEMA public
     FROM infinyx_session_revocation_executor;
+
+  REVOKE SET OPTION FOR infinyx_session_revocation_executor
+    FROM CURRENT_USER;
+  REVOKE infinyx_session_revocation_executor FROM CURRENT_USER;
 
   REVOKE ALL ON FUNCTION public.complete_identity_session_revocation(uuid, uuid)
     FROM PUBLIC;
