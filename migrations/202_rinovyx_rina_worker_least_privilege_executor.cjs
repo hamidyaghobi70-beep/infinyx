@@ -33,6 +33,24 @@ exports.up = pgm => pgm.sql(`
   END;
   $preflight$;
 
+  DO $existing_role_membership_preflight$
+  DECLARE
+    v_existing_role_oids oid[];
+  BEGIN
+    SELECT array_agg(oid) INTO v_existing_role_oids
+      FROM pg_catalog.pg_roles
+     WHERE rolname IN ('infinyx_rina_worker_executor','rinovyx_rina_worker');
+
+    IF v_existing_role_oids IS NOT NULL AND EXISTS (
+      SELECT 1 FROM pg_catalog.pg_auth_members m
+       WHERE m.member = ANY(v_existing_role_oids)
+          OR m.roleid = ANY(v_existing_role_oids)
+    ) THEN
+      RAISE EXCEPTION 'Pre-existing Rina worker or executor role memberships are not permitted';
+    END IF;
+  END;
+  $existing_role_membership_preflight$;
+
   DO $roles$
   BEGIN
     IF NOT EXISTS (
@@ -69,20 +87,6 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina worker role must be a dedicated NOINHERIT, non-superuser, NOBYPASSRLS login with connection limit 2';
     END IF;
 
-    IF EXISTS (
-      SELECT 1
-        FROM pg_catalog.pg_auth_members m
-       WHERE m.member IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('infinyx_rina_worker_executor','rinovyx_rina_worker')
-       )
-          OR m.roleid IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('infinyx_rina_worker_executor','rinovyx_rina_worker')
-       )
-    ) THEN
-      RAISE EXCEPTION 'Rina worker and executor roles must not have role memberships';
-    END IF;
   END;
   $roles$;
 
@@ -186,6 +190,12 @@ exports.up = pgm => pgm.sql(`
 
   -- Transfer function ownership while the migration identity is the owner.
   -- Membership and schema CREATE are temporary and removed before commit.
+  -- PostgreSQL grants the creating CREATEROLE identity an administrative
+  -- membership in newly created roles. Remove both bootstrap memberships;
+  -- only the temporary executor membership below is needed for ownership transfer.
+  REVOKE rinovyx_rina_worker FROM CURRENT_USER;
+  REVOKE infinyx_rina_worker_executor FROM CURRENT_USER;
+
   GRANT infinyx_rina_worker_executor TO CURRENT_USER
     WITH SET TRUE, INHERIT FALSE;
   GRANT CREATE ON SCHEMA public TO infinyx_rina_worker_executor;
