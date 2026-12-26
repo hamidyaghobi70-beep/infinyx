@@ -8,7 +8,7 @@ const describePostgres = enabled ? describe : describe.skip;
 
 describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
   let adminPool: Pool | null = null;
-  let fixtureCreated = false;
+  let fixtureClient: Awaited<ReturnType<Pool["connect"]>> | null = null;
   let tenantId = "";
   let userId = "";
   let productId = "";
@@ -39,27 +39,27 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       throw new Error("Rina worker integration requires one unused approved-source key in the disposable test database.");
     }
 
-    const setupClient = await adminPool.connect();
+    fixtureClient = await adminPool.connect();
     try {
-      await setupClient.query("BEGIN");
-      await setupClient.query("INSERT INTO public.users (id) VALUES ($1)", [userId]);
-      await setupClient.query(
+      await fixtureClient.query("BEGIN");
+      await fixtureClient.query("INSERT INTO public.users (id) VALUES ($1)", [userId]);
+      await fixtureClient.query(
         "INSERT INTO public.tenants (id, name, business_description, currency_minor_unit_exponent) VALUES ($1, $2, $3, 2)",
         [tenantId, "Rina Worker Integration Store", "Isolated database integration fixture."]
       );
-      await setupClient.query(
+      await fixtureClient.query(
         `INSERT INTO public.products
           (product_id, tenant_id, name, price_minor_units, category_code, stock_quantity, availability_status)
          VALUES ($1, $2, $3, $4, $5, $6, 'active')`,
         [productId, tenantId, "Rina Worker Test Product", 12500, "home_kitchen", 5]
       );
-      await setupClient.query(
+      await fixtureClient.query(
         `INSERT INTO public.rinovyx_rina_prospect_preferences
           (tenant_id, user_id, enabled, discovery_modes)
          VALUES ($1, $2, true, ARRAY['related_pages']::text[])`,
         [tenantId, userId]
       );
-      await setupClient.query(
+      await fixtureClient.query(
         `INSERT INTO public.rinovyx_rina_prospect_sources
           (source_key, enabled, allowed_modes, approval_reference, approval_expires_at,
            secret_reference_name, max_results_per_request, global_daily_request_limit,
@@ -68,45 +68,25 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
                  NULL, 5, 100, 10, 'healthy', 1)`,
         [sourceKey, approvalReference]
       );
-      await setupClient.query("COMMIT");
-      fixtureCreated = true;
     } catch (error) {
-      await setupClient.query("ROLLBACK");
+      await fixtureClient.query("ROLLBACK");
+      fixtureClient.release(true);
+      fixtureClient = null;
       throw error;
-    } finally {
-      setupClient.release();
     }
   }, 30_000);
 
   afterAll(async () => {
-    if (!adminPool) return;
-    try {
-      if (fixtureCreated) {
-        const cleanupClient = await adminPool.connect();
-        try {
-          await cleanupClient.query("BEGIN");
-          await cleanupClient.query(
-            "DELETE FROM public.rinovyx_rina_prospect_preferences WHERE tenant_id = $1",
-            [tenantId]
-          );
-          await cleanupClient.query("DELETE FROM public.products WHERE tenant_id = $1", [tenantId]);
-          await cleanupClient.query("DELETE FROM public.tenants WHERE id = $1", [tenantId]);
-          await cleanupClient.query("DELETE FROM public.users WHERE id = $1", [userId]);
-          await cleanupClient.query(
-            "DELETE FROM public.rinovyx_rina_prospect_sources WHERE source_key = $1 AND approval_reference = $2",
-            [sourceKey, approvalReference]
-          );
-          await cleanupClient.query("COMMIT");
-        } catch (error) {
-          await cleanupClient.query("ROLLBACK");
-          throw error;
-        } finally {
-          cleanupClient.release();
-        }
+    if (fixtureClient) {
+      try {
+        await fixtureClient.query("ROLLBACK");
+      } catch {
+        // The connection is destroyed below; all fixture writes remain uncommitted.
       }
-    } finally {
-      await adminPool.end();
+      fixtureClient.release(true);
+      fixtureClient = null;
     }
+    if (adminPool) await adminPool.end();
   }, 30_000);
 
   it("keeps the login and executor roles isolated with only the intended function and metadata access", async () => {
@@ -309,9 +289,8 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
   }, 30_000);
 
   it("executes Rina APIs under the dedicated worker session and preserves RLS and consent checks", async () => {
-    if (!adminPool) throw new Error("PostgreSQL test pool was not initialized.");
-    const client = await adminPool.connect();
-    let transactionStarted = false;
+    if (!fixtureClient) throw new Error("Rina worker fixture transaction was not initialized.");
+    const client = fixtureClient;
     try {
       await client.query("SET SESSION AUTHORIZATION rinovyx_rina_worker");
       const identity = await client.query<{ current_user: string; session_user: string }>(
@@ -324,9 +303,6 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
 
       // Exercise the exact startup gate used by server.ts under the worker identity.
       await assertRinaWorkerDatabaseReadiness(client);
-
-      await client.query("BEGIN");
-      transactionStarted = true;
 
       const source = await client.query<{ source_key: string; enabled: boolean; health_state: string }>(
         `SELECT source_key, enabled, health_state, allowed_modes, approval_reference,
@@ -398,14 +374,13 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
         [sourceKey, tenantId, userId, "related_pages", requestId, "succeeded", 1]
       );
     } finally {
-      if (transactionStarted) {
-        try {
-          await client.query("ROLLBACK");
-        } catch {
-          // The connection is destroyed below if a test query left it aborted.
-        }
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // The connection is destroyed below if a test query left it aborted.
       }
       client.release(true);
+      fixtureClient = null;
     }
   }, 30_000);
 });
