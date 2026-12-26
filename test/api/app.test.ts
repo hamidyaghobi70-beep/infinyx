@@ -174,6 +174,33 @@ describe("HTTP foundation", () => {
   });
 
 
+  it("serves every linked HTML page and electric stylesheet through the API app", async () => {
+    const [seller, marketplace, wallet, support, electricTheme, neonTheme] = await Promise.all([
+      request(app).get("/seller-panel.html"),
+      request(app).get("/marketplace.html"),
+      request(app).get("/buyer-wallet.html"),
+      request(app).get("/order-support.html"),
+      request(app).get("/rinovyx-electric-light.css?v=3"),
+      request(app).get("/rinovyx-neon-identity.css")
+    ]);
+    expect(seller.status).toBe(200);
+    expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
+    expect(marketplace.status).toBe(200);
+    expect(marketplace.text).toContain("<title>RINOVYX | بیا بریم بازارچه!</title>");
+    expect(wallet.status).toBe(200);
+    expect(wallet.text).toContain("<title>کیف پول اعتباری | RINOVYX</title>");
+    expect(support.status).toBe(200);
+    expect(support.text).toContain("<title>پیگیری و درخواست سفارش | RINOVYX</title>");
+    for (const stylesheet of [electricTheme, neonTheme]) {
+      expect(stylesheet.status).toBe(200);
+      expect(stylesheet.headers["content-type"]).toContain("text/css");
+      expect(stylesheet.headers["x-content-type-options"]).toBe("nosniff");
+    }
+    expect(electricTheme.text).toContain("body.marketplace-page");
+    expect(electricTheme.text).toContain("body.buyer-wallet-page");
+    expect(electricTheme.text).toContain("body.order-support-page");
+  });
+
   it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
     expect(demoApp.get("trust proxy")).toBe(1);
   });
