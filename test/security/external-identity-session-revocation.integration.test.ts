@@ -191,6 +191,101 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     });
   });
 
+  it("executes both revocation completion routines only through the dedicated executor", async () => {
+    const userId = randomUUID();
+    const issuer = `https://executor-revocation-${randomUUID()}.example.test`;
+    const subject = `subject-${randomUUID()}`;
+    const session = newSession(userId, issuer, subject);
+    const store = new PostgresWebSessionStore(appPool, encryptionKey);
+    const executorClient = await adminPool.connect();
+
+    try {
+      await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
+      await adminPool.query(
+        "INSERT INTO user_external_identities (user_id, issuer, subject) VALUES ($1::uuid, $2, $3)",
+        [userId, issuer, subject]
+      );
+      await store.create(session);
+
+      const identityAudit = await adminPool.query<{ event_id: string }>(
+        `INSERT INTO identity_security_audit_events
+           (actor_user_id, event_type, reason_code, correlation_id)
+         VALUES ($1::uuid, 'external_identity.link_succeeded', 'integration_test', $2::uuid)
+         RETURNING event_id::text`,
+        [userId, randomUUID()]
+      );
+      const identityOutbox = await adminPool.query<{ outbox_id: string }>(
+        `INSERT INTO identity_session_revocation_outbox (user_id, audit_event_id)
+         VALUES ($1::uuid, $2::uuid)
+         RETURNING outbox_id::text`,
+        [userId, identityAudit.rows[0]!.event_id]
+      );
+
+      await adminPool.query(
+        `UPDATE user_account_security
+            SET status = 'suspended',
+                version = version + 1,
+                updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond'),
+                status_changed_by = $2::uuid,
+                status_change_reason = 'integration_test',
+                status_change_correlation_id = $3::uuid
+          WHERE user_id = $1::uuid`,
+        [userId, userId, randomUUID()]
+      );
+      const accountOutbox = await adminPool.query<{ outbox_id: string }>(
+        `SELECT outbox_id::text FROM user_account_session_revocation_outbox
+          WHERE user_id = $1::uuid AND completed_at IS NULL`,
+        [userId]
+      );
+      expect(accountOutbox.rows).toHaveLength(1);
+
+      await executorClient.query("BEGIN");
+      await executorClient.query("SET LOCAL ROLE infinyx_session_revocation_executor");
+      const identityResult = await executorClient.query<{ completed: boolean }>(
+        "SELECT public.complete_identity_session_revocation($1::uuid, $2::uuid) AS completed",
+        [identityOutbox.rows[0]!.outbox_id, userId]
+      );
+      const accountResult = await executorClient.query<{ completed: boolean }>(
+        "SELECT public.complete_user_account_session_revocation($1::uuid, $2::uuid) AS completed",
+        [accountOutbox.rows[0]!.outbox_id, userId]
+      );
+      expect(identityResult.rows[0]?.completed).toBe(true);
+      expect(accountResult.rows[0]?.completed).toBe(true);
+      await executorClient.query("COMMIT");
+
+      const persisted = await adminPool.query<{
+        revoked_at: Date | null;
+        identity_completed_at: Date | null;
+        identity_attempts: number;
+        account_completed_at: Date | null;
+        account_attempts: number;
+      }>(
+        `SELECT session.revoked_at,
+                identity.completed_at AS identity_completed_at,
+                identity.attempts AS identity_attempts,
+                account.completed_at AS account_completed_at,
+                account.attempts AS account_attempts
+           FROM web_sessions session
+           JOIN identity_session_revocation_outbox identity ON identity.user_id = session.user_id
+           JOIN user_account_session_revocation_outbox account ON account.user_id = session.user_id
+          WHERE session.session_id_hash = $1`,
+        [hashOpaqueSecret(session.sessionId)]
+      );
+      expect(persisted.rows).toHaveLength(1);
+      expect(persisted.rows[0]?.revoked_at).not.toBeNull();
+      expect(persisted.rows[0]?.identity_completed_at).not.toBeNull();
+      expect(persisted.rows[0]?.identity_attempts).toBe(1);
+      expect(persisted.rows[0]?.account_completed_at).not.toBeNull();
+      expect(persisted.rows[0]?.account_attempts).toBe(1);
+    } catch (error) {
+      try { await executorClient.query("ROLLBACK"); } catch { /* preserve original failure */ }
+      throw error;
+    } finally {
+      executorClient.release();
+      await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
+    }
+  }, 15_000);
+
   it("revokes sessions on suspend and keeps them revoked after reactivation", async () => {
     const userId = randomUUID();
     const issuer = `https://lifecycle-${randomUUID()}.example.test`;
