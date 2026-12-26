@@ -624,7 +624,7 @@ try {
     assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must use the shared lilac canvas");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
-    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)", "buyer wallet panels must use clean white cards on the lilac canvas");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
     await page.goto(origin);
     assert.equal(await page.locator(".seller-room-photo").first().evaluate(node => node.decode().then(() => true).catch(() => false)), true, "seller workspace must load the approved RINA portrait");
