@@ -25,7 +25,11 @@ describe("session-revocation executor least-privilege migration 201", () => {
     expect(sql).toContain("CREATE ROLE infinyx_session_revocation_executor");
     expect(sql).toContain("NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE");
     expect(sql).toContain("NOREPLICATION NOBYPASSRLS");
+    expect(sql).toContain("GRANT infinyx_session_revocation_executor TO CURRENT_USER");
+    expect(sql).toContain("WITH SET TRUE, INHERIT FALSE");
     expect(sql).toContain("OWNER TO infinyx_session_revocation_executor");
+    expect(sql).toContain("REVOKE SET OPTION FOR infinyx_session_revocation_executor");
+    expect(sql).toContain("REVOKE infinyx_session_revocation_executor FROM CURRENT_USER");
   });
 
   it("grants only required column-level access and removes temporary schema CREATE", () => {
