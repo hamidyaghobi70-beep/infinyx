@@ -119,7 +119,7 @@ The first guard-compatible rehearsal then exposed a second issue in the newly ca
 The digest has now been recalculated from the exact string between the template backticks and synchronized in migration 202 and the core/migration regression tests:
 `3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273`.
 
-The failed run's historical migration upgrade passed after the guard correction; its single RLS integration failure was the digest mismatch above. A fresh CI, Core Engine and Browser E2E run has been queued on the corrected commit `4420ee8609d63ae343177ef8e13f7984921d8591`. Final status remains pending.
+The failed run's historical migration upgrade initially passed with the first guard-compatible version; a subsequent attempt to restrict the legacy universal family conflicted with the existing historical migration test that intentionally verifies its backward-compatible future-category default. The guard was therefore narrowed only for the new V1 family, preserving the legacy behavior. A fresh CI, Core Engine and Browser E2E run has been queued on the corrected commit `4420ee8609d63ae343177ef8e13f7984921d8591`. Final status remains pending.
 
 ### Documentation alignment and latest verification run
 
@@ -165,7 +165,7 @@ At the time of this note, all three PR #382 workflows were pending/in progress. 
 
 ### Final tightening of the category-rate database guard and V1 avatar test
 
-The category-rate guard in migration 202 now retains the historical universal policy-family identifier but restricts **all new inserts under both the legacy and new family names** to the eight approved V1 category codes and exactly 700 basis points. This prevents a future category from being added under the legacy family after the V1 terms have been narrowed. Historical rows and migration 148 remain unchanged.
+The category-rate guard in migration 202 preserves the historical universal policy family and its 700-basis-point default for backward compatibility. The new `eight-approved-categories-v7` family is restricted to the eight approved V1 category codes and exactly 700 basis points. The active V1 API and seller terms use only this new family; future categories require a separately approved policy version and acceptance. Historical rows and migration 148 remain unchanged.
 
 On the UI stack, the first browser run correctly caught an outdated assertion that expected RINA artwork as a CSS background. The new design uses an actual `img.rina-photo` element. The test now checks the exact approved asset path and successful image decode; the obsolete Ario/companion tests remain excluded from V1.
 
