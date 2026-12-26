@@ -1,39 +1,40 @@
-# RINOVYX V1 — Medium Lilac Visual System
+# RINOVYX V1 — Very Light Lilac Visual System
 
 Status: Design specification / handoff candidate  
 Scope: Visual design only. This document does not change application behavior, APIs, database schemas, or business rules.
 
 ## 1. Visual direction
 
-The dominant page background is a recognizable, medium-light lilac — not white and not pale near-white. It should feel visibly lilac at first glance while remaining comfortable for long sessions. Use a restrained tonal range so panels and cards are distinguishable without turning the interface into a white dashboard.
+The dominant page background is a very light lilac — visibly lilac rather than pure white, but comfortable for long sessions. It should feel visibly lilac at first glance while remaining comfortable for long sessions. Use a restrained tonal range so panels and cards are distinguishable without turning the interface into a white dashboard.
 
-Typography is purple-led. Primary headings and important labels use deep violet; body copy uses a readable dark purple. Navy is reserved for secondary high-contrast data where needed. White is an occasional small surface or inset only, never the dominant canvas.
+Typography is purple-led. Primary headings and important labels use deep violet; body copy uses a readable dark purple. Deep violet is reserved for secondary high-contrast data where needed. White is an occasional small surface or inset only, never the dominant canvas.
 
 Electric pink is an accent for primary actions, selected states, small highlights, and controlled glow. It is not a second background color.
 
-## 2. Initial color tokens
+## 2. Approved color tokens
+
+These values match the active `rinovyx-unified-visual-system.css` and are the current V1 reference.
 
 | Token | Hex | Use |
 |---|---:|---|
-| `--rx-canvas` | `#CDB9EE` | Main page background; clearly medium lilac |
-| `--rx-canvas-soft` | `#DCCCF4` | Alternate large sections and page bands |
-| `--rx-surface` | `#E9DDF8` | Cards and panels; lilac-tinted, not white |
-| `--rx-surface-raised` | `#F1E9FB` | Small inset surfaces, inputs, popovers |
-| `--rx-line` | `#B49AD9` | Borders and separators |
-| `--rx-text` | `#43206F` | Main text |
-| `--rx-text-strong` | `#321052` | Headings and key values |
-| `--rx-text-muted` | `#684B8C` | Secondary text |
-| `--rx-primary` | `#7136B5` | Primary purple actions and links |
-| `--rx-primary-deep` | `#512080` | Hover/pressed purple |
-| `--rx-pink` | `#F044A5` | Electric-pink accent |
-| `--rx-pink-soft` | `#F9D2E9` | Small accent chips and selected fills |
-| `--rx-focus` | `#D92891` | Visible keyboard focus ring |
+| `--rvx-canvas` | `#F7F1FF` | Very light lilac page canvas |
+| `--rvx-canvas-2` | `#FCF9FF` | Soft canvas transition |
+| `--rvx-surface` | `#FFFFFF` | Small white cards and inset surfaces |
+| `--rvx-surface-2` | `#F5EDFF` | Lilac-tinted cards, inputs and panels |
+| `--rvx-ink` | `#2D1748` | Primary readable text |
+| `--rvx-ink-2` | `#54218B` | Headings and key labels |
+| `--rvx-muted` | `#76628B` | Secondary text |
+| `--rvx-line` | `#E5D8F5` | Borders and separators |
+| `--rvx-violet` | `#7028D8` | Primary actions and links |
+| `--rvx-purple` | `#8B35D6` | Secondary purple accents |
+| `--rvx-magenta` | `#C026D3` | Electric-pink/magenta highlights |
+| `--rvx-lilac` | `#DCC5FF` | Soft selected and inset fills |
+| `--rvx-champagne` | `#D8BD83` | Tiny decorative detail only |
 
-These values are a first design pass and must be checked in real mobile and desktop screenshots before being treated as final production tokens.
-
+Blue and turquoise are permitted only inside the unchanged official logo. They must not appear in interface controls, navigation, charts, badges, illustrations or status accents.
 ## 3. Surface hierarchy
 
-1. App canvas: medium lilac, visible across the full page.
+1. App canvas: very light lilac, visible across the full page.
 2. Section bands: a slightly lighter or darker lilac, with subtle tonal transitions.
 3. Cards: light lilac surfaces with clear purple borders or soft shadows. Avoid pure-white card grids.
 4. Inputs: raised lilac surface with dark-purple text and legible placeholder contrast.
@@ -45,7 +46,7 @@ These values are a first design pass and must be checked in real mobile and desk
 - Persian is the only V1 interface language.
 - All screens use RTL layout and right-aligned reading order.
 - Use deep violet for headings, labels, navigation, and body text.
-- Avoid light-purple text on medium-lilac backgrounds.
+- Avoid light-purple text on very-light-lilac backgrounds.
 - Price, order number, and numeric values should use strong weight and tabular alignment where supported.
 - Keep body copy short and conversational.
 
@@ -53,21 +54,21 @@ These values are a first design pass and must be checked in real mobile and desk
 
 - Pink is limited to primary CTA, active navigation marker, key badges, selected controls, and small glow accents.
 - Use soft shadows and restrained neon edge-lighting; do not add large glowing dark panels.
-- No green, gold, cyan, or turquoise in the V1 interface.
+- No green, blue, cyan, or turquoise in the V1 interface. Champagne gold is allowed only as a tiny, restrained detail.
 - Do not use crowns, deer, or generic decorative mascots.
 - Preserve the official RINOVYX logo without redesign.
 
 ## 6. Core screen application
 
 ### Marketplace
-- Medium-lilac page canvas.
+- very-light-lilac page canvas.
 - A strong, visually distinctive hero area with clear marketplace proposition and search.
 - Category navigation uses lilac-toned chips; active category uses purple with a pink marker.
 - Product cards use light-lilac surfaces, seller product photography, dark-purple names and prices.
 - Keep the product image visually dominant; do not shrink products into dense thumbnail tiles.
 
 ### Seller panel
-- Medium-lilac overall canvas and light-lilac cards.
+- very-light-lilac overall canvas and light-lilac cards.
 - Navigation remains light; no graphite/dark sidebar.
 - Primary actions are purple with pink emphasis.
 - Sales, products, and order states use icons and labels; never rely on color alone.
@@ -85,7 +86,7 @@ These values are a first design pass and must be checked in real mobile and desk
 
 ## 7. Accessibility and QA gates
 
-- Verify text contrast on the actual medium-lilac canvas; do not assume palette values guarantee accessibility.
+- Verify text contrast on the actual very-light-lilac canvas; do not assume palette values guarantee accessibility.
 - Check normal, hover, pressed, disabled, focus, loading, empty, and error states.
 - Test 360px mobile width, common Android widths, tablet, and desktop.
 - Check that no legacy page-level CSS reintroduces dark panels or white-dominant backgrounds.
