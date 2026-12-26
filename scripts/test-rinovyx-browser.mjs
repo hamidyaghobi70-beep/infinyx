@@ -614,7 +614,7 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
-    assert.equal(await page.locator(".auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.equal(await page.locator("#auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
     const disabledSellerAction = await page.evaluate(() => {
       const button = document.createElement("button");
       button.className = "action-button";
