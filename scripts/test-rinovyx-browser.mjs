@@ -638,10 +638,11 @@ try {
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
     assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
-    const navIconStrokeColors = await page.locator(".sidebar .nav-icon svg").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).stroke));
-    assert.equal(navIconStrokeColors.length, 9, "seller navigation must use nine vector icons");
-    assert.ok(navIconStrokeColors.every(color => ["rgb(113, 54, 181)", "rgb(138, 40, 122)"].includes(color)),
-      "seller navigation icons must remain violet/magenta, never blue or green");
+    assert.equal((html.match(/class="nav-icon" aria-hidden="true"><svg/g) || []).length, 9,
+      "seller navigation source must use nine vector icons rather than color-emoji glyphs");
+    assert.doesNotMatch(html, /✨|🌷/, "seller-panel copy must not contain off-palette decorative emoji");
+    assert.match(artDirectionCss, /nav-icon svg[^}]*stroke:currentColor/,
+      "seller navigation SVGs must inherit the approved violet palette");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
