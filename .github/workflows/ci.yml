@@ -6,6 +6,7 @@ on:
       - feat/rinovyx-core-seller-store-capability-20261216
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
       # Keep the isolated RINOVYX attribution remediation under full database, API, and browser verification.
+      - feat/rinovyx-*
       - fix/rinovyx-*
       - work/rinovyx-*
       - feat/rinovyx-private-product-images-v1-20261213
@@ -45,6 +46,8 @@ on:
       - feat/rinovyx-private-shipping-address-20261217
   pull_request:
     branches:
+      - feat/rinovyx-*
+      - docs/rinovyx-*
       # Draft Core integration PRs target the fix/rinovyx-* candidate lineage; validate the stacked head.
       - integration/rinovyx-v1-technical-candidate-20261213
       - feat/rinovyx-marketing-agent-final-copy-20261214
@@ -80,7 +83,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Keep push and pull-request verification independent; both events target the same assembly head.
+  # Keep push and pull_request runs isolated; a shared cancel-in-progress key can cancel the required PR validation.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -188,13 +191,18 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Provision intended runtime role before migrations
+      - name: Provision least-privilege app and deliberately over-granted runtime fixture
         run: |
           node --input-type=module <<'NODE'
           import { Pool } from 'pg';
           const admin = new Pool({ connectionString: process.env.DATABASE_URL });
           try {
             await admin.query("CREATE ROLE infinyx_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE");
+            await admin.query("CREATE ROLE rinovyx_runtime LOGIN INHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+            await admin.query("GRANT infinyx_app TO rinovyx_runtime");
+            await admin.query("GRANT USAGE ON SCHEMA public TO rinovyx_runtime");
+            await admin.query("ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO rinovyx_runtime");
+            await admin.query("ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO rinovyx_runtime");
           } finally {
             await admin.end();
           }
@@ -362,8 +370,60 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 127 migrations
+      - name: Upgrade historical baseline to current migration set
         run: npm run db:migrate:up
+      - name: Verify universal 7% commission database enforcement
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from 'pg';
+
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+          const client = await pool.connect();
+          const policyVersion = 'rinovyx-flat-7-percent-universal-categories-v3';
+          const expectRejected = async (savepoint, sql, values) => {
+            await client.query(`SAVEPOINT ${savepoint}`);
+            let failure;
+            try { await client.query(sql, values); } catch (error) { failure = error; }
+            await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+            await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+            if (!failure || failure.code !== '23514') {
+              throw new Error(`Expected universal commission guard to reject ${savepoint} with check_violation.`);
+            }
+          };
+
+          await client.query('BEGIN');
+          try {
+            const inserted = await client.query(
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code)
+               VALUES ($1, 'future_category_default_test')
+               RETURNING rate_bps`,
+              [policyVersion]
+            );
+            if (inserted.rows[0]?.rate_bps !== 700) {
+              throw new Error('A future category did not receive the exact 700 bps default.');
+            }
+            await expectRejected(
+              'reject_non_7_percent',
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code, rate_bps)
+               VALUES ($1, 'future_category_bad_rate', 701)`,
+              [policyVersion]
+            );
+            await expectRejected(
+              'reject_legacy_policy_for_future_category',
+              `INSERT INTO public.rinovyx_commission_category_rates
+                 (policy_version, category_code, rate_bps)
+               VALUES ('rinovyx-flat-7-percent-eight-categories-v2', 'future_category_legacy_policy', 700)`,
+              []
+            );
+            console.log('Verified future category default 700 bps; non-700 and legacy-policy inserts are rejected.');
+          } finally {
+            await client.query('ROLLBACK');
+            client.release();
+            await pool.end();
+          }
+          NODE
       - name: Verify forward upgrade and rerun idempotency
         run: |
           node --input-type=module <<'NODE'
@@ -373,7 +433,14 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 127;
+          const currentMigrationNames = readdirSync(path.join(process.cwd(), 'migrations'))
+            .filter((name) => name.endsWith('.cjs'))
+            .map((name) => name.replace(/\.cjs$/, ''))
+            .sort();
+          const expectedCurrentCount = currentMigrationNames.length;
+          if (new Set(currentMigrationNames).size !== expectedCurrentCount) {
+            throw new Error('Current migration source directory contains duplicate migration names.');
+          }
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
@@ -395,6 +462,8 @@ jobs:
           const beforeRerun = await readLedger();
           if (beforeRerun.length !== expectedCurrentCount ||
               new Set(beforeRerun).size !== expectedCurrentCount ||
+              currentMigrationNames.some((name) => !beforeRerun.includes(name)) ||
+              beforeRerun.some((name) => !currentMigrationNames.includes(name)) ||
               historicalNames.some((name) => !beforeRerun.includes(name))) {
             throw new Error(
               `Expected ${expectedCurrentCount} unique current records preserving all historical names; found ${beforeRerun.length}.`

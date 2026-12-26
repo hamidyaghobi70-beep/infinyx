@@ -46,6 +46,19 @@ function privateStagingEnvironment() {
   };
 }
 
+function freeStagingEnvironment() {
+  return {
+    ...privateStagingEnvironment(),
+    RINOVYX_DEPLOYMENT_ENV: "free-staging",
+    AUDIT_DB_PATH: undefined,
+    RINOVYX_AUDIT_STORAGE: "postgres",
+    RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: "false",
+    DATABASE_URL: "postgresql://rinovyx_runtime:runtime-only@db.staging.example.test:5432/rinovyx_stage",
+    PUBLIC_ORIGIN: "https://rinovyx-free-staging.onrender.com",
+    OIDC_REDIRECT_URI: "https://rinovyx-free-staging.onrender.com/auth/callback"
+  };
+}
+
 describe("Private Alpha runtime configuration", () => {
   it("requires an explicitly configured absolute Audit database path", () => {
     expect(() => loadConfig({})).toThrow();
@@ -84,6 +97,13 @@ describe("Private Alpha runtime configuration", () => {
       .toMatchObject({ RINOVYX_AUTHENTICATED_API_ENABLED: true, HOST: "127.0.0.1" });
   });
 
+  it("rejects the privileged Neon migration-only login for authenticated application runtime", () => {
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      DATABASE_URL: "postgres://rinovyx_app:migration-only-test@127.0.0.1:5432/rinovyx_test"
+    })).toThrow(/migration-only/u);
+  });
+
   it("accepts only the explicit, fully configured private staging deployment mode", () => {
     expect(loadConfig(privateStagingEnvironment())).toMatchObject({
       NODE_ENV: "staging",
@@ -92,6 +112,28 @@ describe("Private Alpha runtime configuration", () => {
       HOST: "0.0.0.0",
       AUDIT_DB_PATH: "/data/audit.sqlite"
     });
+  });
+
+  it("accepts a free staging host only with durable PostgreSQL Audit and no in-process deadline worker", () => {
+    expect(loadConfig(freeStagingEnvironment())).toMatchObject({
+      NODE_ENV: "staging",
+      RINOVYX_DEPLOYMENT_ENV: "free-staging",
+      RINOVYX_AUTHENTICATED_API_ENABLED: true,
+      RINOVYX_AUDIT_STORAGE: "postgres",
+      RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: false,
+      HOST: "0.0.0.0"
+    });
+  });
+
+  it("rejects free staging without PostgreSQL Audit or with an in-process deadline worker", () => {
+    expect(() => loadConfig({
+      ...freeStagingEnvironment(),
+      RINOVYX_AUDIT_STORAGE: "sqlite"
+    })).toThrow();
+    expect(() => loadConfig({
+      ...freeStagingEnvironment(),
+      RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: "true"
+    })).toThrow();
   });
 
   it("rejects staging unless authenticated API is explicitly enabled", () => {
@@ -194,6 +236,38 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("accepts two independent dedicated phone OTP HMAC keys", () => {
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: Buffer.alloc(32, 11).toString("base64"),
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: Buffer.alloc(32, 12).toString("base64")
+    })).toMatchObject({ RINOVYX_AUTHENTICATED_API_ENABLED: true });
+  });
+
+  it("requires both phone OTP keys and rejects malformed, undersized or reused keys", () => {
+    const challengeKey = Buffer.alloc(32, 11).toString("base64");
+    const fingerprintKey = Buffer.alloc(32, 12).toString("base64");
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: challengeKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: "invalid",
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: fingerprintKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: challengeKey,
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: challengeKey
+    })).toThrow();
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: Buffer.alloc(16, 11).toString("base64"),
+      RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: fingerprintKey
+    })).toThrow();
+  });
+
   it("accepts a separate financial-worker login only for the same database and rejects the app identity", () => {
     const workerUrl = "postgres://rinovyx_finance_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
     expect(loadConfig({
@@ -213,10 +287,60 @@ describe("Private Alpha runtime configuration", () => {
     })).toThrow();
   });
 
+  it("keeps the Rina prospect worker disabled by default and requires its dedicated database identity", () => {
+    expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: false
+    });
+
+    const workerUrl = "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toMatchObject({
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: true,
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    });
+
+    for (const invalidUrl of [
+      "postgres://rinovyx_test:test-only@127.0.0.1:5432/rinovyx_test",
+      "postgres://other_worker:worker-only-test@127.0.0.1:5432/rinovyx_test",
+      "postgres://rinovyx_rina_worker:worker-only-test@other-db.invalid:5432/rinovyx_test",
+      "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/other_db"
+    ]) {
+      expect(() => loadConfig({
+        ...privateRuntimeEnvironment(),
+        RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+        RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: invalidUrl
+      })).toThrow();
+    }
+  });
+
+  it("rejects a Rina prospect worker URL when disabled or without authenticated runtime", () => {
+    const workerUrl = "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toThrow();
+    expect(() => loadConfig({
+      AUDIT_DB_PATH: auditPath,
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: workerUrl
+    })).toThrow();
+  });
+
   it("keeps Rina conversations disabled unless explicitly enabled", () => {
     expect(loadConfig(privateRuntimeEnvironment())).toMatchObject({
       RINOVYX_RINA_CONVERSATION_ENABLED: false
     });
+  });
+
+  it("does not expose configuration for platform-imposed seller delivery deadlines or breach scoring", () => {
+    const config = loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED: "true"
+    });
+    expect(config).not.toHaveProperty("RINOVYX_SELLER_DELIVERY_BREACH_SCAN_ENABLED");
   });
 
   it("requires complete authenticated provider configuration when Rina conversations are enabled", () => {

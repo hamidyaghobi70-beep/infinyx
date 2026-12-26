@@ -1,3 +1,4 @@
+import { RINOVYX_COMMISSION_POLICY_V10_VERSION } from "./rinovyx-commission-terms.js";
 import { randomUUID } from "node:crypto";
 import type { AuthenticatedPrincipal } from "./authenticated-principal.js";
 import type { CoreModule } from "./contracts.js";
@@ -13,6 +14,8 @@ export interface RinovyxSellerStoreProfile {
   readonly id: string;
   readonly name: string;
   readonly business_description: string | null;
+  readonly business_city: string | null;
+  readonly business_delivery_address_ciphertext: string | null;
   readonly public_business_email: string | null;
   readonly public_business_phone: string | null;
   readonly website_url: string | null;
@@ -61,6 +64,8 @@ export interface RinovyxSellerProductUpdate {
 export type RinovyxSellerStoreProfileUpdateField =
   | "name"
   | "businessDescription"
+  | "businessCity"
+  | "businessDeliveryAddressCiphertext"
   | "publicBusinessEmail"
   | "publicBusinessPhone"
   | "websiteUrl"
@@ -187,7 +192,7 @@ export function createRinovyxSellerStoreCapability(): {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       const context = getTenantTransactionContext(transaction, principal);
       const rows = await transaction.query<RinovyxSellerStoreProfile>(
-        `SELECT id, name, business_description, public_business_email,
+        `SELECT id, name, business_description, business_city, business_delivery_address_ciphertext, public_business_email,
                 public_business_phone, website_url, timezone, currency_code,
                 currency_minor_unit_exponent
            FROM tenants WHERE id = $1`,
@@ -208,13 +213,15 @@ export function createRinovyxSellerStoreCapability(): {
       const columns: Record<RinovyxSellerStoreProfileUpdateField, string> = {
         name: "name",
         businessDescription: "business_description",
+        businessCity: "business_city",
+        businessDeliveryAddressCiphertext: "business_delivery_address_ciphertext",
         publicBusinessEmail: "public_business_email",
         publicBusinessPhone: "public_business_phone",
         websiteUrl: "website_url",
         timezone: "timezone"
       };
       const maximums: Partial<Record<RinovyxSellerStoreProfileUpdateField, number>> = {
-        name: 160, businessDescription: 500, publicBusinessEmail: 254,
+        name: 160, businessDescription: 500, businessCity: 100, businessDeliveryAddressCiphertext: 6000, publicBusinessEmail: 254,
         publicBusinessPhone: 32, websiteUrl: 2048, timezone: 128
       };
       const seen = new Set<RinovyxSellerStoreProfileUpdateField>();
@@ -239,7 +246,7 @@ export function createRinovyxSellerStoreCapability(): {
         }
         seen.add(field);
         values.push(update.value);
-        assignments.push(columns[field] + " = $" + values.length);
+        assignments.push(columns[field] + " = $" + values.length + "::text");
       }
       values.push(context.tenantId);
       const rows = await transaction.query<{ id: string }>(
@@ -299,7 +306,7 @@ export function createRinovyxSellerStoreCapability(): {
       if (!store.currency_code) return "currency_required" as const;
       const acceptances = await transaction.query<{ policy_version: string }>(
         "SELECT policy_version FROM rinovyx_store_commission_policy_acceptances WHERE tenant_id = $1 AND policy_version = $2",
-        [context.tenantId, "pilot-2026-12-v3"]
+        [context.tenantId, RINOVYX_COMMISSION_POLICY_V10_VERSION]
       );
       if (acceptances.length !== 1) return "policy_acceptance_required" as const;
       const products = await transaction.query<{ active_count: number; unclassified_count: number }>(

@@ -9,6 +9,8 @@ describe("platform authorization policy", () => {
   it("recognizes only the explicit platform permission vocabulary", () => {
     expect(isPlatformPermission("platform.finance.payment.verify")).toBe(true);
     expect(isPlatformPermission("platform.customer.case.read")).toBe(true);
+    expect(isPlatformPermission("platform.customer.review.moderate")).toBe(true);
+    expect(isPlatformPermission("platform.finance.refund.complete")).toBe(true);
     expect(isPlatformPermission("platform.purchase.notification.read")).toBe(true);
     expect(isPlatformPermission("commission.payment.verify")).toBe(false);
     expect(isPlatformPermission("platform.superuser")).toBe(false);
@@ -70,6 +72,29 @@ describe("platform authorization policy", () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query.mock.calls[0]?.[0]).toContain("platform_check_permission");
     expect(query.mock.calls[0]?.[1]).toEqual([USER_ID, "platform.purchase.notification.read"]);
+  });
+
+  it("resolves review moderation through the database-backed staff permission check", async () => {
+    const principal = await createTestPrincipal({
+      issuer: "https://issuer.example",
+      audience: "infinyx-api",
+      subject: "review-moderator",
+      userId: USER_ID
+    });
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ decision: "allowed" }] });
+    const result = await authorizePlatformPermission(
+      { query } as unknown as Pick<PoolClient, "query">,
+      principal,
+      "platform.customer.review.moderate"
+    );
+    expect(result).toEqual({
+      allowed: true,
+      permission: "platform.customer.review.moderate"
+    });
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.platform_check_permission($1::uuid, $2) AS decision",
+      [USER_ID, "platform.customer.review.moderate"]
+    );
   });
 
   it("distinguishes inactive staff from a missing permission", async () => {

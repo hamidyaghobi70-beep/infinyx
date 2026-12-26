@@ -1,9 +1,8 @@
 /**
- * Legacy deposit event names are retained for database compatibility. Under the
- * current V1 decision, the buyer-paid 7% deposit remains a refundable liability
- * until successful completion, then offsets the seller's 7% commission. The
- * platform-share recognition event records that commission set-off; receiving
- * the deposit alone never recognizes platform revenue.
+ * The buyer-paid 7% is RINOVYX platform revenue as soon as actual receipt is
+ * verified and the deposit_verified event is committed. Delivery/confirmation
+ * events are operational only. A valid full-deposit refund is a separately
+ * governed reversal; seller-direct 93% never enters RINOVYX custody or books.
  */
 export type RinovyxDepositLedgerEvent =
   | {
@@ -174,6 +173,7 @@ export function reduceRinovyxDepositLedger(
           throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
         }
         bankTransactionIds.add(event.bankTransactionId);
+        recognizedShare = BigInt(event.amountMinorUnits);
         snapshot = {
           ...snapshot,
           verifiedDepositMinorUnits: event.amountMinorUnits,
@@ -182,9 +182,6 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "refund_initiated": {
-        if (recognizedShare > 0n) {
-          throw new RinovyxDepositLedgerError("refund_after_platform_share_requires_reversal");
-        }
         if (snapshot.verifiedDepositMinorUnits === null) {
           throw new RinovyxDepositLedgerError("deposit_not_verified");
         }
@@ -193,6 +190,9 @@ export function reduceRinovyxDepositLedger(
         }
         const available = BigInt(snapshot.verifiedDepositMinorUnits) - refundCompleted - pendingRefundAmount;
         const amount = BigInt(event.amountMinorUnits);
+        if (recognizedShare > 0n && amount !== BigInt(snapshot.verifiedDepositMinorUnits)) {
+          throw new RinovyxDepositLedgerError("refund_after_platform_share_requires_reversal");
+        }
         if (amount > available) throw new RinovyxDepositLedgerError("refund_exceeds_available_deposit");
         pendingRefundReference = event.refundReference;
         pendingRefundAmount = amount;
@@ -240,18 +240,17 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "platform_share_recognized": {
-        if (snapshot.deliveredAt === null) throw new RinovyxDepositLedgerError("delivery_before_verified_deposit");
-        if (snapshot.buyerReceivedAt === null ||
-            new Date(event.occurredAt).getTime() < new Date(snapshot.buyerReceivedAt).getTime()) {
-          throw new RinovyxDepositLedgerError("platform_share_before_buyer_receipt");
+        if (snapshot.verifiedDepositMinorUnits === null || snapshot.depositVerifiedAt === null ||
+            new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
+          throw new RinovyxDepositLedgerError("deposit_not_verified");
         }
         if (pendingRefundReference !== null) throw new RinovyxDepositLedgerError("refund_in_progress");
-        if (recognizedShare > 0n) throw new RinovyxDepositLedgerError("platform_share_already_recognized");
-        const netDeposit = BigInt(snapshot.verifiedDepositMinorUnits!) - refundCompleted;
-        if (BigInt(event.amountMinorUnits) !== netDeposit) {
+        if (recognizedShare === 0n) throw new RinovyxDepositLedgerError("platform_share_amount_mismatch");
+        if (BigInt(event.amountMinorUnits) !== BigInt(snapshot.verifiedDepositMinorUnits)) {
           throw new RinovyxDepositLedgerError("platform_share_amount_mismatch");
         }
-        recognizedShare = netDeposit;
+        // This event is the append-only accounting evidence for revenue that was
+        // recognized at deposit_verified; it does not recognize revenue a second time.
         break;
       }
     }

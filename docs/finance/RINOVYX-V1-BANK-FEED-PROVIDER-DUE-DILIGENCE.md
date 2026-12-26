@@ -12,7 +12,7 @@ RINOVYX V1 no longer uses the earlier model in which the seller independently re
 - The seller receives the remaining merchandise amount directly from the buyer.
 - In a successful transaction, the deposit is retained as settlement of the seller's 7% commission.
 - If the transaction is unsuccessful, the full deposit is refunded to the buyer.
-- The deposit is a refundable liability until delivery and buyer receipt confirmation establish success.
+- The deposit is a refundable customer-fund liability until explicit buyer satisfaction or the server-enforced two-hour response deadline expires without a response/timely objection. The same 7% is then recognized as RINOVYX's seller commission. A timely objection holds settlement; silence is not proof of receipt and does not waive statutory remedies.
 - The account is expected to be in the founder's legal name and reserved exclusively for RINOVYX operations. It is not to be represented as a corporate account unless a legal entity and account structure are actually established.
 
 ## 2. Current implementation
@@ -84,3 +84,8 @@ A provider may be considered only if it can supply:
 5. Security review, Sandbox integration, PostgreSQL idempotency/RLS tests and staging reconciliation/refund acceptance.
 
 **Current decision: NO-GO.** No provider is approved and no real-money checkout or refund execution is active.
+
+
+## Founder-approved no-response settlement and post-sale remedies — 2026-12-20
+
+The 7% deposit is not platform revenue while it remains refundable. Explicit buyer satisfaction, or no buyer response by the server-enforced two-hour deadline after a valid seller delivery notice, releases that liability and recognizes the same 7% as RINOVYX commission. A timely objection holds settlement. The seller's 93% is paid directly by the buyer and remains outside RINOVYX custody. Later valid complaints, returns and warranty claims remain legally actionable; seller-side remedies for the 93% remain the seller's responsibility, while any legally required platform 7% reversal must use the linked immutable accounting path. No-response is not proof of physical receipt or waiver of statutory rights.

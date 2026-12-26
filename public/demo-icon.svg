@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-<title id="title">RINOVYX</title><desc id="desc">Silver white R monogram with refined cyan and silver orbital rings on a deep purple background.</desc>
-<defs><radialGradient id="bg" cx="48%" cy="42%" r="75%"><stop stop-color="#24106c"/><stop offset=".62" stop-color="#10083f"/><stop offset="1" stop-color="#080d2c"/></radialGradient><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#dce4ff"/><stop offset="1" stop-color="#aeb9e9"/></linearGradient><linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7ffff"/><stop offset=".45" stop-color="#12d9ff"/><stop offset="1" stop-color="#367cff"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<title id="title">RINOVYX application icon</title><desc id="desc">A silver-white dimensional R monogram on a deep purple background, without a glowing ring or orbital motif.</desc>
+<defs>
+  <radialGradient id="bg" cx="48%" cy="42%" r="75%"><stop stop-color="#24106c"/><stop offset=".62" stop-color="#10083f"/><stop offset="1" stop-color="#080d2c"/></radialGradient>
+  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#dce4ff"/><stop offset="1" stop-color="#aeb9e9"/></linearGradient>
+</defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<g fill="none" stroke-linecap="round" filter="url(#glow)">
-<path d="M75 250C100 105 265 48 399 126c73 43 90 132 35 210-57 80-177 120-291 82" stroke="#8e63ff" stroke-width="9" opacity=".8"/>
-<path d="M90 328C139 419 311 424 407 326c66-67 58-163-14-213" stroke="url(#silver)" stroke-width="7" opacity=".9"/>
-<path d="M124 321c28-88 118-141 218-128" stroke="url(#cyan)" stroke-width="12"/>
-</g>
 <path d="M166 353V151h111c72 0 112 34 112 91 0 43-25 72-69 84l80 77H302l-68-65h-5v65h-63Zm63-119h47c34 0 51-14 51-41s-17-40-51-40h-47v81Z" fill="url(#silver)" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
-<path d="M112 98h186" stroke="url(#cyan)" stroke-width="8" stroke-linecap="round" opacity=".9"/>
 </svg>

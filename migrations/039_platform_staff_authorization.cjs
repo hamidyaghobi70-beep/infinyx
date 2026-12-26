@@ -114,6 +114,10 @@ exports.up = (pgm) => {
     END;
     $platform_executor_role$;
 
+    -- PostgreSQL 16+ creates the creator's automatic membership with SET FALSE.
+    -- Temporarily enable SET ROLE only for this migration's ownership transfers.
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
     GRANT USAGE, CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
     GRANT SELECT (id, session_security_generation), UPDATE (session_security_generation)
       ON public.users TO infinyx_platform_finance_executor;
@@ -583,8 +587,6 @@ exports.up = (pgm) => {
     ALTER FUNCTION public.platform_list_payment_submissions(uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_get_payment_submission(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
     ALTER FUNCTION public.platform_list_settlements(uuid) OWNER TO infinyx_platform_finance_executor;
-    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
-
     REVOKE ALL ON FUNCTION public.platform_check_permission(uuid, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_record_authorization_denial(uuid, text, text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION public.platform_verify_payment(uuid, uuid) FROM PUBLIC;
@@ -733,9 +735,7 @@ exports.up = (pgm) => {
     END;
     $function$;
 
-    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
-    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
-
+    -- Create triggers while the migration runner still owns the trigger functions.
     CREATE TRIGGER platform_staff_account_session_revocation
       AFTER UPDATE OF status ON public.platform_staff_accounts
       FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
@@ -756,6 +756,17 @@ exports.up = (pgm) => {
       FOR EACH ROW
       EXECUTE FUNCTION public.audit_platform_staff_security_change();
 
+    -- Lock down function execution before transferring ownership to the executor.
+    REVOKE ALL ON FUNCTION public.reject_platform_staff_identity_mutation() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.audit_platform_staff_security_change() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.revoke_platform_staff_sessions() FROM PUBLIC;
+
+    ALTER FUNCTION public.revoke_platform_staff_sessions() OWNER TO infinyx_platform_finance_executor;
+    ALTER FUNCTION public.audit_platform_staff_security_change() OWNER TO infinyx_platform_finance_executor;
+
+    -- Drop the executor's temporary schema CREATE grant only after all ownership transfers.
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+
     REVOKE ALL ON public.platform_staff_accounts,
       public.platform_roles, public.platform_role_permissions,
       public.platform_staff_role_assignments FROM PUBLIC;
@@ -769,9 +780,10 @@ exports.up = (pgm) => {
     ALTER TABLE public.platform_staff_role_assignments ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.platform_staff_role_assignments FORCE ROW LEVEL SECURITY;
 
-    REVOKE ALL ON FUNCTION public.reject_platform_staff_identity_mutation() FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.audit_platform_staff_security_change() FROM PUBLIC;
-    REVOKE ALL ON FUNCTION public.revoke_platform_staff_sessions() FROM PUBLIC;
+    -- Remove the explicit SET-enabled membership only after every schema/table
+    -- operation is complete. PostgreSQL retains the creator's ADMIN-only membership;
+    -- this privileged migration login must never be reused as an application role.
+    REVOKE infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
 

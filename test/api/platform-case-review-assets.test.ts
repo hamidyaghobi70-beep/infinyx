@@ -34,6 +34,7 @@ describe("RINOVYX platform case-review browser assets", () => {
     expect(script.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("sequence!==queueRequest");
+
   });
 
   it("ignores older queue responses when a later manual refresh has already completed", async () => {

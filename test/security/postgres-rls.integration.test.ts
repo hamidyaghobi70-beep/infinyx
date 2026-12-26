@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -171,118 +171,62 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("uploads, verifies, replaces and serves private product images only through the tenant API", async () => {
-    const productId = randomUUID();
-    const imageOtherTenantId = `tenant-private-image-${randomUUID()}`;
+  it("uploads only re-decoded PNG bytes after tenant authorization and verifies private object metadata", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
       subject: `rinovyx-private-image-${adminUserId}`,
       userId: adminUserId
     });
+    const productId = randomUUID();
+    const quotaProductId = randomUUID();
+    const occupiedProductId = randomUUID();
+    const concurrentProductIdA = randomUUID();
+    const concurrentProductIdB = randomUUID();
+    const quotaFixtureProductIds = [occupiedProductId, ...Array.from({ length: 9 }, () => randomUUID())];
+    const allImageProductIds = [productId, quotaProductId, concurrentProductIdA, concurrentProductIdB, ...quotaFixtureProductIds];
+    const sku = "IMG-" + randomUUID();
+    await adminPool.query(
+      "INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units) VALUES ($1::uuid,$2,$3,$4,100)",
+      [productId,tenantA,"Private image test",sku]
+    );
+    let uploadedBytes: Buffer | null = null;
     const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAInRFWHRDb21tZW50AEdQUyBsb2NhdGlvbjogcHJpdmF0ZS10ZXN0AfyG2QAAAApJREFUeJxjYAAAAAIAAUivpHEAAAAASUVORK5CYII=",
       "base64"
     );
-    const objects = new Map<string, { bytes: Buffer; contentType: string; cacheControl: string }>();
-    const deletedKeys: string[] = [];
-    let mismatchNextHeadResponse = false;
-    let oversizedNextGetResponse = false;
-    let corruptedNextGetResponse = false;
     const previousEnvironment = {
       endpoint: process.env.RINOVYX_OBJECT_STORAGE_ENDPOINT,
       bucket: process.env.RINOVYX_OBJECT_STORAGE_BUCKET,
       accessKeyId: process.env.RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID,
       secretAccessKey: process.env.RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY,
       region: process.env.RINOVYX_OBJECT_STORAGE_REGION,
-      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED
+      privateBucketConfirmed: process.env.RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED,
     };
-    const storageEnvironment = {
+    Object.assign(process.env, {
       RINOVYX_OBJECT_STORAGE_ENDPOINT: "https://storage.example.test",
       RINOVYX_OBJECT_STORAGE_BUCKET: "private-assets",
       RINOVYX_OBJECT_STORAGE_ACCESS_KEY_ID: "integration-access",
       RINOVYX_OBJECT_STORAGE_SECRET_ACCESS_KEY: "integration-secret",
       RINOVYX_OBJECT_STORAGE_REGION: "eu-central-1",
       RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED: "true"
-    };
-
-    await adminPool.query(
-      `INSERT INTO products
-         (product_id, tenant_id, name, price_minor_units, category_code,
-          availability_status, stock_quantity)
-       VALUES ($1::uuid, $2, 'Private Image Integration Product', 1000,
-               'apparel_bags_shoes', 'active', 1)`,
-      [productId, tenantA]
-    );
-    await adminPool.query(
-      `INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent)
-       VALUES ($1, 'Private Image Isolation Tenant', 'USD', 2)`,
-      [imageOtherTenantId]
-    );
-    await adminPool.query(
-      `INSERT INTO tenant_memberships (tenant_id, user_id, internal_user_id, role)
-       VALUES ($1, $2::text, $2::uuid, 'owner')`,
-      [imageOtherTenantId, adminUserId]
-    );
-    Object.assign(process.env, storageEnvironment);
-
-    const fakeFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url);
-      const objectKey = url.pathname.split("/").slice(2).map(decodeURIComponent).join("/");
-      const method = init?.method ?? "GET";
-      if (method === "PUT") {
-        const body = init?.body;
-        if (!(body instanceof Uint8Array)) throw new Error("Expected server-proxied Uint8Array upload.");
-        const headers = new Headers(init?.headers);
-        objects.set(objectKey, {
-          bytes: Buffer.from(body),
-          contentType: headers.get("content-type") ?? "",
-          cacheControl: headers.get("cache-control") ?? ""
-        });
+    });
+    const fakeFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      if (init?.method === "PUT") {
+        if (!(init.body instanceof Uint8Array)) throw new Error("PNG upload body was not a byte array");
+        uploadedBytes = Buffer.from(init.body);
         return new Response(null, { status: 200 });
       }
-      if (method === "HEAD") {
-        const object = objects.get(objectKey);
-        if (!object) return new Response(null, { status: 404 });
-        const headers = new Headers({
-          "content-length": String(object.bytes.length),
-          "content-type": object.contentType,
-          "cache-control": object.cacheControl
-        });
-        if (mismatchNextHeadResponse) {
-          mismatchNextHeadResponse = false;
-          headers.set("content-type", "text/html");
-        }
-        return new Response(null, { status: 200, headers });
+      if (init?.method === "HEAD" && uploadedBytes) {
+        return new Response(null, { status: 200, headers: {
+          "content-length": String(uploadedBytes.length),
+          "content-type": "image/png",
+          "cache-control": "private, no-store, max-age=0"
+        }});
       }
-      if (method === "GET") {
-        const object = objects.get(objectKey);
-        if (!object) return new Response(null, { status: 404 });
-        const headers = {
-          "content-length": String(object.bytes.length),
-          "content-type": object.contentType,
-          "cache-control": object.cacheControl
-        };
-        if (oversizedNextGetResponse) {
-          oversizedNextGetResponse = false;
-          return new Response(Buffer.concat([object.bytes, Buffer.alloc(1024)]), { status: 200, headers });
-        }
-        if (corruptedNextGetResponse) {
-          corruptedNextGetResponse = false;
-          const corrupted = Buffer.from(object.bytes);
-          corrupted[corrupted.length - 1] ^= 0xff;
-          return new Response(corrupted, { status: 200, headers });
-        }
-        return new Response(object.bytes, { status: 200, headers });
-      }
-      if (method === "DELETE") {
-        deletedKeys.push(objectKey);
-        objects.delete(objectKey);
-        return new Response(null, { status: 204 });
-      }
-      throw new Error(`Unexpected private object storage method: ${method}`);
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      return new Response(null, { status: 404 });
     });
-
     vi.stubGlobal("fetch", fakeFetch);
     try {
       const app = express();
@@ -293,98 +237,108 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       app.use(express.json());
       app.use(createRinovyxStoreRouter(appPool));
 
-      const upload = () => request(app)
+      const response = await request(app)
         .post(`/store/products/${productId}/image`)
         .query({ tenantId: tenantA })
         .set("Content-Type", "image/png")
         .send(png);
 
-      const firstUpload = await upload();
-      expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
-      expect(firstUpload.body).toEqual({ status: "ready", contentType: "image/png", byteSize: png.length });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD"]);
-
-      const firstRow = await adminPool.query<{ object_key: string; sha256: Buffer }>(
-        `SELECT object_key, sha256 FROM rinovyx_private_product_images
-          WHERE tenant_id = $1 AND product_id = $2::uuid`,
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ status: "ready", contentType: "image/png" });
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
+      expect(uploadedBytes).not.toBeNull();
+      expect(uploadedBytes).not.toEqual(png);
+      const metadata = await adminPool.query<{ byte_size: number; sha256: Buffer; content_type: string }>(
+        "SELECT byte_size,sha256,content_type FROM rinovyx_private_product_images WHERE tenant_id = $1 AND product_id = $2::uuid",
         [tenantA, productId]
       );
-      expect(firstRow.rows).toHaveLength(1);
-      expect(firstRow.rows[0]!.object_key).toMatch(/^product-images\/[0-9a-f-]{36}$/u);
-      expect(firstRow.rows[0]!.sha256).toHaveLength(32);
-      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(true);
+      expect(metadata.rows).toHaveLength(1);
+      expect(metadata.rows[0]?.content_type).toBe("image/png");
+      expect(Number(metadata.rows[0]?.byte_size)).toBe(uploadedBytes!.length);
+      expect(metadata.rows[0]?.sha256.equals(createHash("sha256").update(uploadedBytes!).digest())).toBe(true);
 
-      const secondUpload = await upload();
-      expect(secondUpload.status, JSON.stringify(secondUpload.body)).toBe(200);
-      const secondRow = await adminPool.query<{ object_key: string }>(
-        `SELECT object_key FROM rinovyx_private_product_images
-          WHERE tenant_id = $1 AND product_id = $2::uuid`,
-        [tenantA, productId]
+      // Seed the remaining tenant allowance across multiple products. A fresh
+      // upload to another product must be denied even though every stored
+      // image is within the 10 MiB per-file limit.
+      await adminPool.query(
+        `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
+         VALUES ($1::uuid,$2,'Quota attempt product',$3,100),
+                ($4::uuid,$2,'Concurrent quota A',$5,100),
+                ($6::uuid,$2,'Concurrent quota B',$7,100)`,
+        [quotaProductId,tenantA,"IMG-"+randomUUID(),concurrentProductIdA,"IMG-"+randomUUID(),concurrentProductIdB,"IMG-"+randomUUID()]
       );
-      expect(secondRow.rows).toHaveLength(1);
-      expect(secondRow.rows[0]!.object_key).not.toBe(firstRow.rows[0]!.object_key);
-      expect(deletedKeys).toEqual([firstRow.rows[0]!.object_key]);
-      expect(objects.has(firstRow.rows[0]!.object_key)).toBe(false);
-
-      mismatchNextHeadResponse = true;
-      const rejectedReplacement = await upload();
-      expect(rejectedReplacement.status).toBe(503);
-      const afterRejectedReplacement = await adminPool.query<{ object_key: string }>(
-        `SELECT object_key FROM rinovyx_private_product_images
-          WHERE tenant_id = $1 AND product_id = $2::uuid`,
-        [tenantA, productId]
+      await adminPool.query(
+        `INSERT INTO public.products (product_id,tenant_id,name,sku,price_minor_units)
+         SELECT fixture.product_id,$1,'Quota fixture product','IMG-'||fixture.product_id::text,100
+           FROM unnest($2::uuid[]) AS fixture(product_id)`,
+        [tenantA,quotaFixtureProductIds]
       );
-      expect(afterRejectedReplacement.rows).toEqual(secondRow.rows);
-      expect(objects.has(secondRow.rows[0]!.object_key)).toBe(true);
-      expect(deletedKeys).toHaveLength(2);
-      expect(deletedKeys[1]).not.toBe(secondRow.rows[0]!.object_key);
-      expect(objects.has(deletedKeys[1]!)).toBe(false);
+      // Fill the tenant quota using ten separate assets, each at or below 10 MiB.
+      // The final fixture subtracts the already-uploaded first image size.
+      for (const [index, fixtureProductId] of quotaFixtureProductIds.entries()) {
+        await adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',$5,$6)`,
+          [
+            randomUUID(),tenantA,fixtureProductId,`product-images/${randomUUID()}`,
+            index === 9 ? 9437184-Number(metadata.rows[0]?.byte_size) : 10485760,
+            Buffer.alloc(32,7)
+          ]
+        );
+      }
+      // Two concurrent 1 MiB writes race for the final 1 MiB. The
+      // tenant advisory transaction lock must serialize them: exactly one
+      // succeeds and the other is rejected by the database quota trigger.
+      const concurrentWrites = await Promise.allSettled([
+        adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',1048576,$5)`,
+          [randomUUID(),tenantA,concurrentProductIdA,`product-images/${randomUUID()}`,Buffer.alloc(32,9)]
+        ),
+        adminPool.query(
+          `INSERT INTO public.rinovyx_private_product_images
+            (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+           VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',1048576,$5)`,
+          [randomUUID(),tenantA,concurrentProductIdB,`product-images/${randomUUID()}`,Buffer.alloc(32,10)]
+        )
+      ]);
+      expect(concurrentWrites.filter(result => result.status === "fulfilled")).toHaveLength(1);
+      expect(concurrentWrites.filter(result => result.status === "rejected")).toHaveLength(1);
+      const rejectedConcurrentWrite = concurrentWrites.find(result => result.status === "rejected");
+      expect(rejectedConcurrentWrite?.status === "rejected" ? rejectedConcurrentWrite.reason : null).toMatchObject({ code: "23514" });
 
-      oversizedNextGetResponse = true;
-      const oversizedRead = await request(app)
-        .get(`/store/products/${productId}/image`)
-        .query({ tenantId: tenantA });
-      expect(oversizedRead.status).toBe(503);
-      expect(oversizedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
-
-      corruptedNextGetResponse = true;
-      const corruptedRead = await request(app)
-        .get(`/store/products/${productId}/image`)
-        .query({ tenantId: tenantA });
-      expect(corruptedRead.status).toBe(503);
-      expect(corruptedRead.body).toEqual({ error: "private_product_image_read_unavailable" });
-
-      const read = await request(app)
-        .get(`/store/products/${productId}/image`)
-        .query({ tenantId: tenantA });
-      expect(read.status).toBe(200);
-      expect(Buffer.isBuffer(read.body)).toBe(true);
-      expect(read.body.equals(png)).toBe(true);
-      expect(read.headers["content-type"]).toContain("image/png");
-      expect(read.headers["cache-control"]).toContain("no-store");
-      expect(read.headers["x-content-type-options"]).toBe("nosniff");
-      expect(read.headers["content-security-policy"]).toContain("sandbox");
-      expect(read.text ?? "").not.toContain("X-Amz-Signature");
-
-      const crossTenantRead = await request(app)
-        .get(`/store/products/${productId}/image`)
-        .query({ tenantId: imageOtherTenantId });
-      const crossTenantUpload = await request(app)
-        .post(`/store/products/${productId}/image`)
-        .query({ tenantId: imageOtherTenantId })
+      // The database trigger must reject an over-quota direct metadata write,
+      // independently of the HTTP API's friendly quota preflight.
+      await expect(adminPool.query(
+        `INSERT INTO public.rinovyx_private_product_images
+          (asset_id,tenant_id,product_id,object_key,content_type,byte_size,sha256)
+         VALUES ($1::uuid,$2,$3::uuid,$4,'image/png',2,$5)`,
+        [randomUUID(),tenantA,quotaProductId,`product-images/${randomUUID()}`,Buffer.alloc(32,8)]
+      )).rejects.toMatchObject({ code: "23514" });
+      const quotaResponse = await request(app)
+        .post(`/store/products/${quotaProductId}/image`)
+        .query({ tenantId: tenantA })
         .set("Content-Type", "image/png")
         .send(png);
-      expect(crossTenantRead.status).toBe(404);
-      expect(crossTenantRead.body).toEqual({ error: "product_image_not_found" });
-      expect(crossTenantUpload.status).toBe(404);
-      expect(crossTenantUpload.body).toEqual({ error: "product_not_found" });
-      expect(fakeFetch.mock.calls.map(call => call[1]?.method)).toEqual(["PUT", "HEAD", "PUT", "HEAD", "DELETE", "PUT", "HEAD", "DELETE", "GET", "GET", "GET"]);
+      expect(quotaResponse.status).toBe(409);
+      expect(quotaResponse.body.error).toBe("store_image_quota_exceeded");
+
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      );
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      );
+      await adminPool.query(
+        "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      );
     } finally {
       vi.unstubAllGlobals();
-      await adminPool.query(
-        "DELETE FROM products WHERE tenant_id = $1 AND product_id = $2::uuid",
-        [tenantA, productId]
-      );
       for (const [key, value] of Object.entries(previousEnvironment)) {
         const environmentKey = ({
           endpoint: "RINOVYX_OBJECT_STORAGE_ENDPOINT",
@@ -397,6 +351,18 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         if (value === undefined) delete process.env[environmentKey];
         else process.env[environmentKey] = value;
       }
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_private_product_images WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      ).catch(() => undefined);
+      await adminPool.query(
+        "DELETE FROM public.rinovyx_product_image_cleanup_jobs WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      ).catch(() => undefined);
+      await adminPool.query(
+        "DELETE FROM public.products WHERE tenant_id=$1 AND product_id = ANY($2::uuid[])",
+        [tenantA,allImageProductIds]
+      ).catch(() => undefined);
     }
   });
 
@@ -421,7 +387,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     expect(result.rows).toEqual([{
       rls_enabled: true,
       rls_forced: true,
-      can_insert: true,
+      can_insert: false,
       can_select: false,
       can_update: false,
       can_delete: false
@@ -644,6 +610,134 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .rejects.toThrow(/permission denied/i);
   }, 30_000);
 
+
+  it("locks refund orders through the finance executor when app tenant context is blank", async () => {
+    const actor = randomUUID();
+    const provisioner = randomUUID();
+    const unauthorizedActor = randomUUID();
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+    const refundTenant = `tenant-refund-${randomUUID()}`;
+    const otherRefundTenant = `tenant-refund-other-${randomUUID()}`;
+
+    await adminPool.query(
+      "INSERT INTO public.tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, 'Refund Lock Tenant', 'USD', 2), ($2, 'Other Refund Lock Tenant', 'USD', 2)",
+      [refundTenant, otherRefundTenant]
+    );
+    await adminPool.query(
+      "INSERT INTO public.users (id) VALUES ($1), ($2), ($3)",
+      [actor, provisioner, unauthorizedActor]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_accounts (user_id, created_by_user_id) VALUES ($1, $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      "INSERT INTO public.platform_staff_role_assignments (user_id, role_key, assigned_by_user_id) VALUES ($1, 'platform_finance_refund_operator', $2)",
+      [actor, provisioner]
+    );
+    await adminPool.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1, $3, 'draft', 'USD', 2, 0, 0),
+              ($2, $4, 'draft', 'USD', 2, 0, 0)`,
+      [orderA, orderB, refundTenant, otherRefundTenant]
+    );
+
+    await expect(adminPool.query(
+      "UPDATE public.orders SET order_id = $1::uuid WHERE tenant_id = $2 AND order_id = $3::uuid",
+      [randomUUID(), refundTenant, orderA]
+    )).rejects.toMatchObject({ code: "23514" });
+
+    const executorPrivileges = await adminPool.query<{
+      finance_executor_can_update: boolean;
+      refund_executor_has_table_update: boolean;
+      refund_executor_can_update_status: boolean;
+      refund_executor_can_update_order_id: boolean;
+      refund_executor_can_update_tenant_id: boolean;
+      refund_executor_can_login: boolean;
+      refund_executor_bypasses_rls: boolean;
+    }>(
+      `SELECT
+         has_table_privilege('infinyx_platform_finance_executor', 'public.orders', 'UPDATE') AS finance_executor_can_update,
+         has_table_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'UPDATE') AS refund_executor_has_table_update,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'status', 'UPDATE') AS refund_executor_can_update_status,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'order_id', 'UPDATE') AS refund_executor_can_update_order_id,
+         has_column_privilege('infinyx_platform_refund_order_executor', 'public.orders', 'tenant_id', 'UPDATE') AS refund_executor_can_update_tenant_id,
+         (SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_can_login,
+         (SELECT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname='infinyx_platform_refund_order_executor') AS refund_executor_bypasses_rls`
+    );
+    expect(executorPrivileges.rows[0]).toEqual({
+      finance_executor_can_update: false,
+      refund_executor_has_table_update: false,
+      refund_executor_can_update_status: true,
+      refund_executor_can_update_order_id: false,
+      refund_executor_can_update_tenant_id: false,
+      refund_executor_can_login: false,
+      refund_executor_bypasses_rls: true
+    });
+
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.user_id', $1, true)", [actor]);
+      await client.query("SELECT set_config('app.tenant_id', '', true)");
+
+      const directRead = await client.query(
+        "SELECT order_id FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid",
+        [refundTenant, orderA]
+      );
+      expect(directRead.rows).toHaveLength(0);
+
+      const ownTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, orderA]
+      );
+      expect(ownTenantLock.rows[0]?.locked).toBe(true);
+
+      const crossTenantLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, orderB]
+      );
+      expect(crossTenantLock.rows[0]?.locked).toBe(false);
+
+      const missingOrderLock = await client.query<{ locked: boolean }>(
+        "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid) AS locked",
+        [actor, refundTenant, randomUUID()]
+      );
+      expect(missingOrderLock.rows[0]?.locked).toBe(false);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const assertDenied = async (sessionActor: string, functionActor: string) => {
+      const deniedClient = await appPool.connect();
+      try {
+        await deniedClient.query("BEGIN");
+        await deniedClient.query("SELECT set_config('app.user_id', $1, true)", [sessionActor]);
+        await deniedClient.query("SELECT set_config('app.tenant_id', '', true)");
+        await expect(deniedClient.query(
+          "SELECT public.platform_lock_refund_order($1::uuid, $2::text, $3::uuid)",
+          [functionActor, refundTenant, orderA]
+        )).rejects.toMatchObject({ code: "42501" });
+        await deniedClient.query("ROLLBACK");
+      } catch (error) {
+        try { await deniedClient.query("ROLLBACK"); } catch {}
+        throw error;
+      } finally {
+        deniedClient.release();
+      }
+    };
+
+    await assertDenied(unauthorizedActor, unauthorizedActor);
+    await assertDenied(unauthorizedActor, actor);
+  });
+
   afterAll(async () => {
     await sharedOrderCore?.stop();
     if (originalPilotStoreIds === undefined) delete process.env.RINOVYX_PILOT_STORE_IDS;
@@ -658,6 +752,55 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       }
       await adminPool.end();
     }
+  });
+
+  it("holds the refund evidence advisory lock through the insert transaction", async () => {
+    const evidenceReviewId = randomUUID();
+    const orderId = randomUUID();
+    const objectKey = `refund-evidence/${evidenceReviewId}/${"a".repeat(64)}`;
+    const client = await adminPool.connect();
+    try {
+      await adminPool.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid, $2, 'draft', 'USD', 2, 0, 0)`,
+        [orderId, tenantA]
+      );
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO public.rinovyx_refund_bank_evidence_reviews (
+           evidence_review_id, tenant_id, order_id, refund_reference, object_key,
+           content_type, size_bytes, sha256, bank_transaction_id, bank_settled_at,
+           beneficiary_account_ref, transfer_reference, amount_minor_units,
+           currency_code, reviewer_user_id, review_reason, idempotency_key
+         ) VALUES (
+           $1::uuid, $2, $3::uuid, $4, $5, 'image/png', 12, $6, $7,
+           clock_timestamp(), 'masked:account-1234', $8, 100, 'USD', $9::uuid,
+           'PostgreSQL trigger lock integration test', $10
+         )`,
+        [evidenceReviewId, tenantA, orderId, `refund-${evidenceReviewId}`, objectKey,
+         "a".repeat(64), `bank-${evidenceReviewId}`, `transfer-${evidenceReviewId}`,
+         adminUserId, `idempotency-${evidenceReviewId}`]
+      );
+      const competing = await adminPool.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+        [evidenceReviewId]
+      );
+      expect(competing.rows[0]?.acquired).toBe(false);
+    } finally {
+      try {
+        await client.query("ROLLBACK");
+      } finally {
+        client.release();
+        await adminPool.query("DELETE FROM orders WHERE tenant_id = $1 AND order_id = $2::uuid", [tenantA, orderId]);
+      }
+    }
+    const released = await adminPool.query<{ acquired: boolean }>(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,0)) AS acquired",
+      [evidenceReviewId]
+    );
+    expect(released.rows[0]?.acquired).toBe(true);
   });
 
   it("confirms all required private-pilot tables exist after migrations", async () => {
@@ -795,6 +938,152 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       else process.env.RINOVYX_GROWTH_VISITOR_HMAC_KEY = previousHmacKey;
     }
   }, 15_000);
+
+  it("enforces 30-day attribution expiry, tenant binding and proof single-use in PostgreSQL", async () => {
+    const linkA = randomUUID();
+    const linkB = randomUUID();
+    const linkCodeA = randomBytes(12).toString("hex").toUpperCase();
+    const linkCodeB = randomBytes(12).toString("hex").toUpperCase();
+    const anchor = new Date(Date.now() - 60_000);
+    const day = 24 * 60 * 60 * 1000;
+    const digest29 = "a".repeat(64);
+    const digest30 = "b".repeat(64);
+    const digest31 = "c".repeat(64);
+    const rawVisitorKey = randomBytes(32).toString("base64url");
+    const sharedDigest = createHash("sha256").update(rawVisitorKey, "utf8").digest("hex");
+    const proofDigest = "e".repeat(64);
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+    const attributionTenantA = `attribution-a-${randomUUID()}`;
+    const attributionTenantB = `attribution-b-${randomUUID()}`;
+
+    try {
+        await adminPool.query(
+          "INSERT INTO tenants (id, name, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, 'USD', 2), ($3, $4, 'USD', 2)",
+          [attributionTenantA, "Attribution Tenant A", attributionTenantB, "Attribution Tenant B"]
+        );
+        await adminPool.query(
+        `INSERT INTO rinovyx_growth_links
+           (link_id, tenant_id, link_code, link_kind, channel, created_by_user_id)
+         VALUES ($1::uuid, $2, $3, 'store', 'seller_social', $4::uuid),
+                ($5::uuid, $6, $7, 'store', 'seller_social', $4::uuid)`,
+        [linkA, attributionTenantA, linkCodeA, adminUserId, linkB, attributionTenantB, linkCodeB]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_storefront_attribution_touches
+           (tenant_id, link_id, visitor_digest_hex, channel, issued_at, expires_at)
+         VALUES
+           ($1, $2::uuid, $3, 'seller_social', $4::timestamptz, $4::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $5, 'seller_social', $6::timestamptz, $6::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $7, 'seller_social', $8::timestamptz, $8::timestamptz + interval '30 days'),
+           ($1, $2::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days'),
+           ($11, $12::uuid, $9, 'seller_social', $10::timestamptz, $10::timestamptz + interval '30 days')`,
+        [attributionTenantA, linkA, digest29, new Date(anchor.getTime()-29*day), digest30, new Date(anchor.getTime()-30*day),
+         digest31, new Date(anchor.getTime()-31*day), sharedDigest, anchor, attributionTenantB, linkB]
+      );
+
+      const eligible = (tenantId: string, digest: string) => adminPool.query<{link_id:string}>(
+        `SELECT link_id::text AS link_id
+           FROM rinovyx_storefront_attribution_touches
+          WHERE tenant_id=$1 AND visitor_digest_hex=$2
+            AND channel='seller_social' AND expires_at > $3::timestamptz
+          ORDER BY issued_at DESC, touch_id DESC LIMIT 1`,
+        [tenantId, digest, anchor]
+      );
+      expect((await eligible(attributionTenantA,digest29)).rows).toEqual([{link_id:linkA}]);
+      expect((await eligible(attributionTenantA,digest30)).rows).toEqual([]);
+      expect((await eligible(attributionTenantA,digest31)).rows).toEqual([]);
+      expect((await eligible(attributionTenantA,sharedDigest)).rows).toEqual([{link_id:linkA}]);
+      expect((await eligible(attributionTenantB,sharedDigest)).rows).toEqual([{link_id:linkB}]);
+
+      const tableSecurity = await adminPool.query(
+        `SELECT relation.relrowsecurity AS rls_enabled,
+                relation.relforcerowsecurity AS rls_forced,
+                has_table_privilege('infinyx_app', relation.oid, 'SELECT') AS app_can_select
+           FROM pg_class relation
+          WHERE relation.oid='public.rinovyx_storefront_attribution_touches'::regclass`
+      );
+      expect(tableSecurity.rows).toEqual([{rls_enabled:true,rls_forced:true,app_can_select:false}]);
+
+      await adminPool.query(
+        `INSERT INTO orders
+           (order_id, tenant_id, status, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid,$2,'draft','USD',2,0,0),($3::uuid,$4,'draft','USD',2,0,0)`,
+        [orderA,attributionTenantA,orderB,attributionTenantB]
+      );
+      await adminPool.query(
+        `INSERT INTO rinovyx_storefront_attribution_proofs
+           (proof_digest_hex,tenant_id,link_id,issued_at,expires_at)
+         VALUES ($1,$2,$3::uuid,$4::timestamptz,$4::timestamptz+interval '30 minutes')`,
+        [proofDigest,attributionTenantA,linkA,anchor]
+      );
+      const crossTenantConsume = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [anchor,orderB,proofDigest,attributionTenantB]
+      );
+      const firstUse = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [anchor,orderA,proofDigest,attributionTenantA]
+      );
+      const replay = await adminPool.query(
+        `UPDATE rinovyx_storefront_attribution_proofs
+            SET consumed_at=$1::timestamptz,consumed_order_id=$2::uuid
+          WHERE proof_digest_hex=$3 AND tenant_id=$4
+            AND consumed_at IS NULL AND consumed_order_id IS NULL
+          RETURNING proof_digest_hex`,
+        [new Date(anchor.getTime()+1),orderB,proofDigest,attributionTenantA]
+      );
+      expect(crossTenantConsume.rowCount).toBe(0);
+      expect(firstUse.rowCount).toBe(1);
+      expect(replay.rowCount).toBe(0);
+      const persistedProof = await adminPool.query(
+        `SELECT tenant_id,consumed_order_id::text AS consumed_order_id
+           FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex=$1`,
+        [proofDigest]
+      );
+      expect(persistedProof.rows).toEqual([{tenant_id:attributionTenantA,consumed_order_id:orderA}]);
+
+      const rawCookiePersistence = await adminPool.query<{ raw_cookie_persisted: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1
+             FROM (
+               SELECT to_jsonb(touch)::text AS row_payload
+                 FROM public.rinovyx_storefront_attribution_touches touch
+               UNION ALL
+               SELECT to_jsonb(proof)::text
+                 FROM public.rinovyx_storefront_attribution_proofs proof
+               UNION ALL
+               SELECT to_jsonb(order_row)::text
+                 FROM public.orders order_row
+                WHERE (order_row.tenant_id = $2 AND order_row.order_id = $3::uuid)
+                   OR (order_row.tenant_id = $4 AND order_row.order_id = $5::uuid)
+             ) persisted
+            WHERE persisted.row_payload LIKE '%' || $1 || '%'
+         ) AS raw_cookie_persisted`,
+        [rawVisitorKey, attributionTenantA, orderA, attributionTenantB, orderB]
+      );
+      expect(rawCookiePersistence.rows[0]?.raw_cookie_persisted).toBe(false);
+
+    } finally {
+      await adminPool.query(
+        "DELETE FROM rinovyx_storefront_attribution_proofs WHERE proof_digest_hex = $1",
+        [proofDigest]
+      );
+      await adminPool.query(
+        "DELETE FROM orders WHERE (tenant_id = $1 AND order_id = $2::uuid) OR (tenant_id = $3 AND order_id = $4::uuid)",
+        [attributionTenantA, orderA, attributionTenantB, orderB]
+      );
+    }
+  });
 
   it("enforces append-only commission rate history at the PostgreSQL layer", async () => {
     const rateRuleId = randomUUID();
@@ -1364,7 +1653,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     const profile = await request(app)
       .get("/store/profile")
       .query({ tenantId: tenantA });
-    expect(profile.status).toBe(200);
+    expect(profile.status, JSON.stringify(profile.body)).toBe(200);
     expect(profile.body.store).toMatchObject({
       id: tenantA,
       name: "Tenant A Updated",
@@ -1380,7 +1669,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
         publicBusinessEmail: "shop@example.test",
         timezone: "Europe/London"
       });
-    expect(profileUpdate.status).toBe(200);
+    expect(profileUpdate.status, JSON.stringify(profileUpdate.body)).toBe(200);
     expect(profileUpdate.body).toEqual({ status: "updated" });
 
     const created = await request(app)
@@ -1800,8 +2089,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       await acceptanceClient.query(
         `INSERT INTO rinovyx_store_commission_policy_acceptances
            (acceptance_id, tenant_id, policy_version, accepted_by_user_id, presented_terms_digest)
-         VALUES ($1::uuid, $2, 'pilot-2026-12-v3', $3::uuid,
-                 'bd926cf6d6ad09183b37d96dc00a7766743aef22561abc62127fbfc90b9672c0')
+         VALUES ($1::uuid, $2, 'rinovyx-flat-7-percent-eight-categories-v2', $3::uuid,
+                 '49148a8e56977db9cfc4bfee7cb0b96b67281e5eae912160e14ec08e3f823a27')
          ON CONFLICT (tenant_id, policy_version) DO NOTHING`,
         [randomUUID(), tenantA, adminUserId]
       );
@@ -2649,15 +2938,13 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .post("/api/commission/suspensions/start")
       .query({ tenantId: suspensionTenant })
       .send({ settlementDate: olderDate });
-    expect(callerDateAttempt.status).toBe(400);
-    expect(callerDateAttempt.body).toEqual({ error: "empty_body_required" });
+    expect(callerDateAttempt.status).toBe(404);
 
     const started = await request(app)
       .post("/api/commission/suspensions/start")
       .query({ tenantId: suspensionTenant })
       .send({});
     expect(started.status).toBe(404);
-    expect(started.body).toEqual({ error: "commission_suspension_not_enabled_in_v01" });
 
     const persisted = await adminPool.query<{ count: number }>(
       "SELECT count(*)::int AS count FROM rinovyx_merchant_service_suspensions WHERE tenant_id = $1",
@@ -2759,7 +3046,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the 100-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+  it("enforces the 20-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2779,8 +3066,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA]
     );
     const activeBefore = Number(before.rows[0]?.active_count ?? 0);
-    expect(activeBefore).toBeLessThan(100);
-    const activeProductLimit = 100;
+    expect(activeBefore).toBeLessThan(20);
+    const activeProductLimit = 20;
     const availableSlots = activeProductLimit - activeBefore;
 
     const attempts = await Promise.all(

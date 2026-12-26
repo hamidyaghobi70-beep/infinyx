@@ -5,22 +5,37 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const playwrightModule = process.env.PLAYWRIGHT_MODULE_PATH ?? "playwright";
-const { chromium } = require(playwrightModule);
+const { chromium, webkit } = require(playwrightModule);
+const browserEngineName = process.env.RINOVYX_BROWSER_ENGINE ?? "chromium";
+if (browserEngineName !== "chromium" && browserEngineName !== "webkit") {
+  throw new Error(`Unsupported RINOVYX_BROWSER_ENGINE: ${browserEngineName}`);
+}
+const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
 const sellerPanelCss = await readFile(new URL("../public/rinovyx-seller-panel.css", import.meta.url), "utf8");
+const neonIdentityCss = await readFile(new URL("../public/rinovyx-neon-identity.css", import.meta.url), "utf8");
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
+const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
+const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
+const buyerSavedItemsHtml = await readFile(new URL("../public/buyer-saved-items.html", import.meta.url), "utf8");
+const buyerSavedItemsJs = await readFile(new URL("../public/buyer-saved-items.js", import.meta.url), "utf8");
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
   if (pathname === "/companion.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     response.end(companionJs);
+    return;
+  }
+  if (pathname === "/rinovyx-neon-identity.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(neonIdentityCss);
     return;
   }
   if (pathname === "/rinovyx-seller-panel.css") {
@@ -33,6 +48,16 @@ const server = createServer((request, response) => {
     response.end(marketplaceLogo);
     return;
   }
+  if (pathname === "/buyer-saved-items.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(buyerSavedItemsJs);
+    return;
+  }
+  if (pathname === "/buyer-wallet.js") {
+    response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(buyerWalletJs);
+    return;
+  }
   if (pathname === "/marketplace.js") {
     response.writeHead(200, { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(marketplaceJs);
@@ -43,8 +68,14 @@ const server = createServer((request, response) => {
     response.end(sellerNavigationJs);
     return;
   }
-  const content = pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
+  const content = pathname === "/buyer/saved-items" ? buyerSavedItemsHtml : pathname === "/buyer/wallet" ? buyerWalletHtml : pathname === "/platform/finance" ? financeHtml : pathname === "/companion" ? companionHtml : pathname === "/marketplace" ? marketplaceHtml : html;
   const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
+  if (pathname === "/buyer/saved-items") {
+    headers["referrer-policy"] = "no-referrer";
+    headers["x-content-type-options"] = "nosniff";
+    headers["x-frame-options"] = "DENY";
+    headers["content-security-policy"] = "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'";
+  }
   if (pathname === "/companion") {
     headers["referrer-policy"] = "no-referrer";
     headers["x-content-type-options"] = "nosniff";
@@ -60,7 +91,7 @@ await new Promise((resolve, reject) => {
 const address = server.address();
 if (!address || typeof address === "string") throw new Error("Browser test server did not bind.");
 const origin = `http://127.0.0.1:${address.port}`;
-const browser = await chromium.launch({ headless: true });
+const browser = await browserEngine.launch({ headless: true });
 
 const dashboard = (name = "فروشگاه آزمایشی") => ({
   generatedAt: "2026-12-05T12:00:00.000Z",
@@ -158,6 +189,17 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   let profilePatchStartedResolve;
   const profilePatchStarted = new Promise(resolve => { profilePatchStartedResolve = resolve; });
   const profilePatchGate = new Promise(resolve => { releaseProfilePatch = resolve; });
+  await page.route("**/auth/session", async route => {
+    apiState.sessionRequests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) });
+  });
+  await page.route("**/auth/logout", async route => {
+    const request = route.request();
+    apiState.logoutRequests.push({ method: request.method(), csrf: request.headers()["x-infinyx-csrf"] ?? "" });
+    const valid = request.method() === "POST" && request.headers()["x-infinyx-csrf"] === "browser-test-csrf";
+    await route.fulfill({ status: valid ? 200 : 403, contentType: "application/json", body: JSON.stringify(valid ? { loggedOut: true } : { error: "csrf_rejected" }) });
+  });
   const apiState = {
     csrfToken: "browser-test-csrf",
     sessionRequests: 0,
@@ -168,32 +210,24 @@ async function newPage(workspaceResponse, contextOptions = {}) {
     releaseProfilePatch: () => releaseProfilePatch(),
     products: [], customers: [], followUps: [], orders: [], mutationHeaders: [], marketingDrafts: [], marketingHeaders: [],
     salesSuggestionHeaders: [], salesSuggestions: [], commissionSubmissions: [], onboardingRequests: [],
-    storeProfile: { name: "فروشگاه آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
+    storeProfile: { name: "فروشگاه آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "توضیح آزمایشی", publicBusinessEmail: "hello@example.com", publicBusinessPhone: "+491234567", websiteUrl: "https://example.com", timezone: "Asia/Tehran", currencyCode: "USD" },
     storeProfileUpdates: [],
+    receivingDetails: { configured: false, details: null },
+    receivingDetailUpdates: [],
     members: [
       { role: "admin", status: "active" },
       { role: "editor", status: "active" }
     ],
-    financeQueue: [
-      { paymentSubmissionId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", statementId: "statement-a", amountMinorUnits: "125000", currencyCode: "IRR", paymentReference: "BANK-REF-1", evidenceNote: "رسید آزمایشی اول", submittedByUserId: "seller-a", submittedAt: "2026-12-08T08:00:00.000Z", state: "submitted" },
-      { paymentSubmissionId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", statementId: "statement-b", amountMinorUnits: "7800", currencyCode: "IRR", paymentReference: null, evidenceNote: "رسید آزمایشی دوم", submittedByUserId: "seller-b", submittedAt: "2026-12-08T08:30:00.000Z", state: "submitted" }
+    depositQueue: [
+      { declarationId: "10000000-0000-4000-8000-000000000101", tenantId: "tenant-finance-a", orderId: "order-a", amountMinorUnits: "125000", currencyCode: "IRR", transferReference: "BANK-REF-1", destinationAccountRef: "masked:acct-1234", declaredAt: "2026-12-23T08:00:00.000Z", state: "submitted" },
+      { declarationId: "10000000-0000-4000-8000-000000000102", tenantId: "tenant-finance-b", orderId: "order-b", amountMinorUnits: "7800", currencyCode: "IRR", transferReference: "BANK-REF-2", destinationAccountRef: "masked:acct-5678", declaredAt: "2026-12-23T08:30:00.000Z", state: "submitted" }
     ],
-    financeDetails: {}, financeMutations: [], financeMfaRequired: false, financeAccessDenied: false, financeCapabilities: { canVerify: true, canReject: true }
+    depositDetails: {}, depositMutations: [], financeMfaRequired: false, financeAccessDenied: false,
+    financeCapabilities: { canVerify: true, canReject: true },
+    refundQueue: [{ tenantId: "tenant-refund-a", orderId: "10000000-0000-4000-8000-000000000201", refundReference: "refund-001", amountMinorUnits: "7000", currencyCode: "IRR", initiatedAt: "2026-12-22T08:00:00.000Z", beneficiaryConfirmed: false, evidenceRecorded: false }],
+    refundBeneficiary: null, refundCompleted: false
   };
-  for (const item of apiState.financeQueue) apiState.financeDetails[item.paymentSubmissionId] = { ...item };
-  await page.route("**/auth/session", async route => {
-    apiState.sessionRequests++;
-    await route.fulfill({ status: 200, contentType: "application/json",
-      body: JSON.stringify({ authenticated: true, csrfToken: apiState.csrfToken }) });
-  });
-  await page.route("**/auth/logout", async route => {
-    const request = route.request();
-    apiState.logoutRequests.push({
-      method: request.method(),
-      csrf: request.headers()["x-infinyx-csrf"] ?? ""
-    });
-    await route.fulfill({ status: 204, body: "" });
-  });
+  for (const item of apiState.depositQueue) apiState.depositDetails[item.declarationId] = { ...item };
   await page.route("**/api/platform/finance/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -202,45 +236,68 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "platform_resource_not_found" }) });
       return;
     }
+    if (request.method() === "GET" && suffix === "/refunds") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refunds: apiState.refundQueue }) }); return;
+    }
+    if (request.method() === "GET" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/refund-001") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ refund: {
+        ...apiState.refundQueue[0], beneficiaryAccountRef: apiState.refundBeneficiary?.beneficiaryAccountRef ?? null,
+        confirmationMethod: apiState.refundBeneficiary?.confirmationMethod ?? null,
+        buyerConfirmationRef: apiState.refundBeneficiary?.buyerConfirmationRef ?? null,
+        confirmationReason: apiState.refundBeneficiary?.confirmationReason ?? null, completed: apiState.refundCompleted
+      } }) }); return;
+    }
+    if (request.method() === "POST" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/beneficiary") {
+      const body = request.postDataJSON();
+      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf") {
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) }); return;
+      }
+      apiState.refundBeneficiary = body; apiState.refundQueue[0].beneficiaryConfirmed = true;
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ confirmed: true }) }); return;
+    }
+    if (request.method() === "POST" && suffix === "/refunds/10000000-0000-4000-8000-000000000201/complete") {
+      if (request.headers()["x-infinyx-csrf"] !== "browser-test-csrf" ||
+          request.headers()["x-rinovyx-bank-transaction-id"] !== "bank-refund-001" ||
+          request.headers()["x-rinovyx-refund-amount-minor-units"] !== "7000") {
+        await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "invalid_refund_evidence" }) }); return;
+      }
+      apiState.refundCompleted = true; apiState.refundQueue = [];
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ completed: true }) }); return;
+    }
     if (request.method() === "GET" && suffix === "/capabilities") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiState.financeCapabilities) });
-      return;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(apiState.financeCapabilities) }); return;
     }
-    if (request.method() === "GET" && suffix === "/payment-submissions") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ submissions: apiState.financeQueue }) });
-      return;
+    if (request.method() === "GET" && suffix === "/deposit-declarations") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ declarations: apiState.depositQueue }) }); return;
     }
-    const detailMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)$/u);
-    if (request.method() === "GET" && detailMatch) {
-      const detail = apiState.financeDetails[detailMatch[1]];
-      await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { submission: detail } : { error: "payment_submission_not_found" }) });
-      return;
+    const detailParts = suffix.startsWith("/deposit-declarations/") && !suffix.endsWith("/verify") && !suffix.endsWith("/reject") ? suffix.split("/") : null;
+    if (request.method() === "GET" && detailParts?.length === 3) {
+      const detail = apiState.depositDetails[detailParts[2]];
+      await route.fulfill({ status: detail ? 200 : 404, contentType: "application/json", body: JSON.stringify(detail ? { declaration: detail } : { error: "deposit_declaration_not_found" }) }); return;
     }
-    const mutationMatch = suffix.match(/^\/payment-submissions\/([0-9a-f-]+)\/(verify|reject)$/u);
+    const mutationParts = suffix.split("/");
+    const mutationMatch = mutationParts.length === 4 && mutationParts[1] === "deposit-declarations" && ["verify", "reject"].includes(mutationParts[3]) ? mutationParts : null;
     if (request.method() === "POST" && mutationMatch) {
       const csrf = request.headers()["x-infinyx-csrf"] ?? "";
       const body = request.postDataJSON();
-      apiState.financeMutations.push({ path: suffix, body, csrf });
+      apiState.depositMutations.push({ path: suffix, body, csrf });
       if (csrf !== "browser-test-csrf") {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) });
-        return;
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "csrf_rejected" }) }); return;
       }
       if (apiState.financeMfaRequired) {
-        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) });
-        return;
+        await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "mfa_step_up_required", stepUpPath: "/auth/login?step_up=platform-finance" }) }); return;
       }
-      const detail = apiState.financeDetails[mutationMatch[1]];
+      const detail = apiState.depositDetails[mutationMatch[2]];
       if (!detail || detail.state !== "submitted") {
-        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "payment_submission_not_verifiable" }) });
-        return;
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "deposit_declaration_not_actionable" }) }); return;
       }
-      if (mutationMatch[2] === "verify") {
+      if (mutationMatch[3] === "verify") {
         detail.state = "verified";
-        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false, statementId: detail.statementId }) });
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[2]);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verified: true, idempotent: false }) });
       } else {
         detail.state = "rejected"; detail.rejectionReason = body.reason;
-        apiState.financeQueue = apiState.financeQueue.filter(item => item.paymentSubmissionId !== mutationMatch[1]);
+        apiState.depositQueue = apiState.depositQueue.filter(item => item.declarationId !== mutationMatch[2]);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ rejected: true, idempotent: false }) });
       }
       return;
@@ -344,7 +401,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   await page.route("**/api/store/**", async route => {
     const request = route.request();
     const method = request.method();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/\/+$/u, "") || "/";
     let status = 200;
     let payload = {};
     if (method !== "GET") {
@@ -356,7 +413,24 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
-    if (status === 200 && path === "/api/store/profile") {
+    if (status === 200 && path === "/api/store/receiving-details") {
+      if (method === "GET") payload = apiState.receivingDetails;
+      else if (method === "PATCH") {
+        const body = request.postDataJSON();
+        apiState.receivingDetailUpdates.push(body);
+        apiState.receivingDetails = {
+          configured: true,
+          details: {
+            method: body.method,
+            cardLastFour: typeof body.cardNumber === "string" ? body.cardNumber.replace(/\D/gu, "").slice(-4) || null : null,
+            ibanLastFour: typeof body.iban === "string" ? body.iban.replace(/\D/gu, "").slice(-4) || null : null,
+            version: String(apiState.receivingDetailUpdates.length),
+            changedAt: "2026-12-23T12:00:00.000Z"
+          }
+        };
+        payload = { status: "saved", method: body.method, cardLastFour: apiState.receivingDetails.details.cardLastFour, ibanLastFour: apiState.receivingDetails.details.ibanLastFour, version: String(apiState.receivingDetailUpdates.length) };
+      } else { status = 405; }
+    } else if (status === 200 && path === "/api/store/profile") {
       if (method === "GET") payload = { store: apiState.storeProfile };
       else if (method === "PATCH") {
         if (apiState.holdNextProfilePatch) {
@@ -453,7 +527,7 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       body: JSON.stringify({ members: apiState.members })
     });
   });
-  await page.route("**/api/workspaces", async route => {
+  await page.route("**/api/workspaces**", async route => {
     await route.fulfill({
       status: currentWorkspaceResponse.status,
       contentType: "application/json",
@@ -477,6 +551,16 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   return { context, page, apiState, setDashboardFailure: value => { dashboardFailure = value; }, getDashboardRequests: () => dashboardRequests };
 }
 
+async function openSellerRoom(page, roomId) {
+  const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
+  const link = navigation.locator('a[href="#' + roomId + '"]');
+  if (!(await link.isVisible())) {
+    await page.locator(".seller-mobile-menu").click();
+  }
+  await link.click();
+  await page.locator("#" + roomId).waitFor({ state: "visible" });
+}
+
 try {
   // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
   {
@@ -484,7 +568,7 @@ try {
       { tenantId: "tenant-logout", name: "فروشگاه خروج", role: "owner" }
     ] } });
     await test.page.goto(origin);
-    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#auth-entry").isHidden(), true);
     assert.equal(await test.page.locator("#logout-action").isVisible(), true);
     await test.page.locator("#logout-action").click();
@@ -510,7 +594,32 @@ try {
     assert.equal(await page.locator("#workspace-select").isEnabled(), true);
     assert.equal(test.getDashboardRequests(), 0);
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    const sellerRooms = ["room-dashboard", "room-store", "room-customers", "room-orders", "room-growth", "room-finance", "room-account"];
+    assert.equal(await page.locator(".seller-room-link").count(), sellerRooms.length, "seller navigation must expose exactly seven dedicated rooms");
+    for (const roomId of sellerRooms) {
+      await openSellerRoom(page, roomId);
+      assert.equal(await page.locator(".seller-room-panel:visible").count(), 1, "only " + roomId + " may be visible at a time");
+      assert.equal(await page.locator("#" + roomId).isVisible(), true);
+    }
+    const sellerTheme = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const body = getComputedStyle(document.body);
+      return {
+        background: body.backgroundColor,
+        foreground: body.color,
+        purple: root.getPropertyValue("--rvx-purple").trim(),
+        red: root.getPropertyValue("--rvx-red").trim(),
+        blue: root.getPropertyValue("--rvx-blue").trim(),
+        violet: root.getPropertyValue("--rvx-violet").trim()
+      };
+    });
+    assert.equal(sellerTheme.background, "rgb(5, 4, 7)");
+    assert.equal(sellerTheme.foreground, "rgb(251, 249, 255)");
+    assert.equal(sellerTheme.purple, "#8b5cf6");
+    assert.equal(sellerTheme.red, "#fb365f");
+    assert.equal(sellerTheme.blue, "#3b82f6");
+    assert.equal(sellerTheme.violet, "#c026d3");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -522,17 +631,15 @@ try {
     assert.equal(await page.locator("#recorded-totals").textContent(), "USD 1234.56");
     assert.match(await page.locator("#recent-orders").textContent(), /39\.90/u);
     assert.match(await page.locator("#upcoming-followups").textContent(), /مشتری فروشگاه ب/u);
-    await page.locator("#commission-statement-list").waitFor();
-    assert.doesNotMatch(await page.locator("#commission-statement-list").textContent(), /در انتظار تسویه|مبلغ قابل پرداخت/u);
-    assert.equal(await page.locator("#commission-statement-list").getByRole("button", { name: "ثبت درخواست بررسی واریز" }).count(), 0,
-      "the buyer-paid deposit offsets the seller's 7% commission; no second seller remittance is requested");
-    assert.equal(test.apiState.commissionSubmissions.length, 0);
+    assert.equal(await page.locator("#commission-statement-list").count(), 0,
+      "the retired seller commission statement workflow is not rendered in the V1 seller dashboard");
 
     // Dashboard loading and the permission-derived button state are asynchronous.
     await page.waitForFunction(() => {
       const button = document.querySelector("#product-submit");
       return button instanceof HTMLButtonElement && !button.disabled;
     });
+    await openSellerRoom(page, "room-store");
     // The V1 seller catalogue exposes exactly the eight approved top-level categories.
     const categoryOptions = await page.locator("#product-form [name=categoryCode] option").evaluateAll(options =>
       options.map(option => ({ value: option.value, label: option.textContent?.trim() }))
@@ -556,9 +663,11 @@ try {
     await page.locator("#product-form [name=categoryCode]").selectOption("apparel_bags_shoes");
     await page.locator("#product-form button[type=submit]").click();
     await page.getByText("با موفقیت ثبت شد.").first().waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
     assert.equal(test.apiState.products.length, 1);
 
+    await openSellerRoom(page, "room-growth");
     await page.waitForFunction(() => {
       const button = document.querySelector("#marketing-generate");
       return button instanceof HTMLButtonElement && !button.disabled;
@@ -580,6 +689,7 @@ try {
 
 
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-form [name=recordType]").selectOption("lead");
     await page.locator("#customer-form [name=name]").fill("سرنخ آزمایشی");
     await page.locator("#customer-form [name=source]").selectOption("instagram");
@@ -594,6 +704,7 @@ try {
     await page.locator("#followup-list").getByText("تماس فردا").waitFor();
     assert.equal(test.apiState.followUps.length, 1);
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-form [name=customerId]").selectOption(test.apiState.customers[0].customerId);
     await page.locator("#order-form [name=productId]").selectOption(test.apiState.products[0].productId);
     await page.locator("#order-form [name=quantity]").fill("2");
@@ -613,6 +724,7 @@ try {
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
 
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("ویرایش مشخصات محصول").click();
     await page.locator("#product-list [name=name]").fill("محصول ویرایش‌شده");
     await page.locator("#product-list [name=sku]").fill("SKU-EDITED");
@@ -628,6 +740,7 @@ try {
     assert.ok(test.apiState.mutationHeaders.every(value => value === "browser-test-csrf"));
 
     // The public storefront profile is editable from the seller workspace and saved through the authenticated API.
+    await openSellerRoom(page, "room-store");
     assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#store-profile-form [name=businessDescription]").inputValue(), "توضیح آزمایشی");
     await page.locator("#store-profile-form [name=name]").fill("فروشگاه هنری آزمایشی");
@@ -635,14 +748,37 @@ try {
     await page.locator("#store-profile-form button[type=submit]").click();
     await page.getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.", { exact: true }).waitFor();
     assert.deepEqual(test.apiState.storeProfileUpdates.at(-1), {
-      name: "فروشگاه هنری آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی"
+      name: "فروشگاه هنری آزمایشی", businessCity: "تهران", businessDeliveryAddress: "نشانی خصوصی آزمایشی", businessDescription: "محصولات دست‌ساز و خانگی"
     });
     assert.equal(test.apiState.mutationHeaders.length, 7);
+    await openSellerRoom(page, "room-finance");
+
+    // Seller direct-payment instructions are editable only by a settings manager;
+    // full bank identifiers are sent only on the explicit save and never returned to the UI.
+    assert.equal(await page.locator("#seller-receiving-form [name=method]").inputValue(), "cash_on_handoff");
+    assert.equal(await page.locator("#seller-receiving-form [name=accountHolderName]").isHidden(), true);
+    await page.locator("#seller-receiving-form [name=method]").selectOption("card_to_card");
+    assert.equal(await page.locator("#seller-receiving-form [name=accountHolderName]").isVisible(), true);
+    await page.locator("#seller-receiving-form [name=accountHolderName]").fill("فروشنده آزمایشی");
+    await page.locator("#seller-receiving-form [name=cardNumber]").fill("6037999309248265");
+    await page.locator("#seller-receiving-save").click();
+    await page.getByText("چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد.", { exact: true }).waitFor();
+    assert.deepEqual(test.apiState.receivingDetailUpdates.at(-1), {
+      method: "card_to_card", accountHolderName: "فروشنده آزمایشی", cardNumber: "6037999309248265"
+    });
+    assert.equal(await page.locator("#seller-receiving-status").textContent(), "چطور پولت رو می‌گیری؟ مستقیم با موفقیت ذخیره شد.");
+    assert.match(await page.locator("#seller-receiving-current").textContent(), /پایان کارت: ۸۲۶۵|پایان کارت: 8265/u);
+    assert.doesNotMatch(await page.locator("#seller-receiving-status").textContent(), /6037999309248265/u);
+    assert.equal(await page.locator("#seller-receiving-form [name=cardNumber]").inputValue(), "",
+      "full bank identifiers must not be reloaded into the browser after saving");
+    assert.equal(test.apiState.mutationHeaders.at(-1), "browser-test-csrf");
+    assert.equal(test.apiState.mutationHeaders.length, 8);
 
     // A failed workspace switch clears the previous Store's sensitive dashboard values.
     test.setDashboardFailure("tenant-a");
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.getByText("دریافت داشبورد انجام نشد").waitFor();
+    await openSellerRoom(page, "room-dashboard");
+    await page.getByText("نتونستیم اطلاعات فروشگاهت رو بگیریم").waitFor();
     assert.equal(await page.locator("#metric-customers").textContent(), "—");
     assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "");
     assert.equal(await page.locator("#store-profile-form [name=businessDescription]").inputValue(), "");
@@ -654,7 +790,7 @@ try {
     await page.locator("#retry-load").click();
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     await page.setViewportSize({ width: 375, height: 812 });
     const dimensions = await page.evaluate(() => {
       const viewport = document.documentElement.clientWidth;
@@ -697,7 +833,7 @@ try {
       { tenantId: "tenant-a", name: "فروشگاه یکتا", role: "owner" }
     ] } });
     await test.page.goto(origin);
-    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-a");
     assert.equal(await test.page.locator("#seller-quickstart").isHidden(), true);
     await test.context.close();
@@ -720,20 +856,23 @@ try {
       { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
     ];
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.locator("#product-list").getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.locator("#customer-list").getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
+    await page.locator("#customer-list").getByText("مشتری احتمالی یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -742,6 +881,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -770,7 +910,8 @@ try {
       { tenantId: "tenant-viewer", name: "فروشگاه فقط‌خواندنی", role: "viewer" }
     ] } });
     await test.page.goto(origin);
-    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(test.page, "room-store");
     await test.page.locator("#product-list").waitFor();
     assert.equal(await test.page.locator("#product-submit").isDisabled(), true);
     assert.equal(await test.page.locator("#customer-form button[type=submit]").isDisabled(), true);
@@ -797,20 +938,23 @@ try {
       { orderId: "order-2", status: "draft", currencyCode: "USD", total: "25.00" }
     ];
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-store");
     await page.locator("#product-list").getByText("محصول آزمایشی").waitFor();
 
     await page.locator("#product-list").getByRole("button", { name: "بایگانی" }).click();
     await page.getByText("محصولی ثبت نشده است").waitFor();
     assert.equal(apiState.products.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#customer-list").getByRole("button", { name: "تبدیل به مشتری" }).click();
     await page.locator("#customer-list").getByText("سرنخ آزمایشی").waitFor();
     assert.equal(apiState.customers[0].recordType, "customer");
     await page.locator("#customer-list").getByRole("button", { name: "بایگانی" }).click();
-    await page.getByText("فرصت خرید و فروش یا مشتری ثبت نشده است").waitFor();
+    await page.getByText("مشتری احتمالی یا مشتری ثبت نشده است").waitFor();
     assert.equal(apiState.customers.length, 0);
 
+    await openSellerRoom(page, "room-customers");
     await page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).first().click();
     await page.locator("#followup-list").getByText("پیگیری تکمیل").waitFor({ state: "detached" });
     await page.locator("#followup-list").getByText("پیگیری لغو").waitFor();
@@ -819,6 +963,7 @@ try {
     await page.getByText("پیگیری بازی وجود ندارد").waitFor();
     assert.equal(apiState.followUps[1].status, "cancelled");
 
+    await openSellerRoom(page, "room-orders");
     await page.locator("#order-list").getByRole("button", { name: "تأیید سفارش" }).first().click();
     await page.locator("#order-list").getByRole("button", { name: "شروع آماده‌سازی" }).waitFor();
     assert.equal(apiState.orders[0].status, "confirmed");
@@ -853,7 +998,7 @@ try {
     await test.page.locator("#workspace-create-form [name=timezone]").selectOption("Asia/Tehran");
     await test.page.locator("#workspace-create-form [name=currencyCode]").fill("IRR");
     await test.page.locator("#workspace-create-form button[type=submit]").click();
-    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await test.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await test.page.locator("#workspace-select").inputValue(), "tenant-created");
     assert.equal(await test.page.locator("#workspace-onboarding").isHidden(), true);
     assert.deepEqual(test.apiState.onboardingRequests, [{
@@ -863,11 +1008,11 @@ try {
     await test.context.close();
   }
 
-  // Finance staff use a dedicated page; it is never linked or embedded in the seller workspace.
+  // Platform finance staff verify buyer deposit declarations; legacy seller payment submissions are absent.
   {
     const seller = await newPage({ status: 200, body: { workspaces: [{ tenantId: "tenant-seller", name: "فروشگاه فروشنده", role: "owner" }] } });
     await seller.page.goto(origin);
-    await seller.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await seller.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await seller.page.locator('a[href="/platform/finance"]').count(), 0);
     assert.equal(await seller.page.locator("#platform-finance").count(), 0);
     await seller.context.close();
@@ -875,61 +1020,60 @@ try {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     const { page, apiState } = test;
     await page.goto(origin + "/platform/finance");
-    await page.getByText("صف درخواست‌های در انتظار بررسی").waitFor();
-    await page.getByText("125000 IRR").waitFor();
-    await page.locator("#queue").getByRole("button").first().click();
-    await page.getByText("رسید آزمایشی اول").waitFor();
+    await page.getByText("بررسی درخواست‌های واریز").waitFor();
+    await page.locator("#deposit-queue").getByRole("button").first().click();
+    await page.getByText("تأیید و ثبت واریز").waitFor();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
-    await page.getByText("1 درخواست در صف بررسی است.").waitFor();
-    await page.locator("#queue").getByRole("button").first().click();
-    await page.getByRole("button", { name: "رد درخواست" }).click();
-    await page.locator("#rejection-reason").fill("رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await page.getByRole("button", { name: "تأیید و ثبت واریز" }).click();
+    await page.getByText("تأیید دستی ثبت شد و رویداد مالی ایجاد شد.").waitFor();
+    assert.equal(apiState.depositMutations[0].path.endsWith("/verify"), true);
+    assert.equal(apiState.depositMutations[0].csrf, "browser-test-csrf");
+
+    await page.locator("#deposit-queue").getByRole("button").first().click();
+    await page.getByRole("button", { name: "رد اعلام واریز" }).click();
+    await page.locator("#deposit-rejection-reason").fill("شماره پیگیری با گردش حساب مقصد تطبیق ندارد");
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "ثبت رد درخواست" }).click();
-    await page.getByText("0 درخواست در صف بررسی است.").waitFor();
-    assert.deepEqual(apiState.financeMutations.map(item => item.path.split("/").at(-1)), ["verify", "reject"]);
-    assert.equal(apiState.financeMutations[0].csrf, "browser-test-csrf");
-    assert.equal(apiState.financeMutations[1].csrf, "browser-test-csrf");
-    assert.deepEqual(apiState.financeMutations[0].body, {});
-    assert.equal(apiState.financeMutations[1].body.reason, "رسید بانکی با مبلغ صورتحساب تطبیق ندارد");
+    await page.getByRole("button", { name: "ثبت رد اعلام واریز" }).click();
+    await page.getByText("رد اعلام واریز و علت آن ثبت شد.").waitFor();
+    assert.equal(apiState.depositMutations[1].path.endsWith("/reject"), true);
+    assert.equal(apiState.depositMutations[1].body.reason, "شماره پیگیری با گردش حساب مقصد تطبیق ندارد");
+    assert.equal(apiState.depositMutations[1].csrf, "browser-test-csrf");
     await test.context.close();
   }
 
-  // Read-only platform finance roles see the queue but never receive action controls.
+  // Read-only platform finance roles see deposit declarations but never receive action controls.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeCapabilities = { canVerify: false, canReject: false };
     await test.page.goto(origin + "/platform/finance");
-    await test.page.locator("#queue").getByRole("button").first().click();
-    await test.page.getByText("این حساب فقط مجوز مشاهده دارد").waitFor();
-    assert.equal(await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).count(), 0);
-    assert.equal(await test.page.getByRole("button", { name: "رد درخواست" }).count(), 0);
+    await test.page.locator("#deposit-queue").getByRole("button").first().click();
+    await test.page.getByText("این حساب مجوز تأیید یا رد اعلام واریز را ندارد.").waitFor();
+    assert.equal(await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).count(), 0);
+    assert.equal(await test.page.getByRole("button", { name: "رد اعلام واریز" }).count(), 0);
     await test.context.close();
   }
 
-  // The finance API's step-up response sends the operator through fresh MFA before a mutation can proceed.
+  // Step-up MFA is required before a platform deposit-verification mutation.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeMfaRequired = true;
     await test.page.goto(origin + "/platform/finance");
-    await test.page.getByText("125000 IRR").waitFor();
-    await test.page.locator("#queue").getByRole("button").first().click();
-    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).waitFor();
+    await test.page.locator("#deposit-queue").getByRole("button").first().click();
+    await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).waitFor();
     test.page.once("dialog", dialog => dialog.accept());
-    await test.page.getByRole("button", { name: "تأیید و ثبت در دفتر مالی" }).click();
+    await test.page.getByRole("button", { name: "تأیید و ثبت واریز" }).click();
     await test.page.waitForURL("**/auth/login?step_up=platform-finance");
-    assert.equal(test.apiState.financeMutations.length, 1);
+    assert.equal(test.apiState.depositMutations.length, 1);
     await test.context.close();
   }
 
-  // Platform staff without finance-read permission fail closed and receive no queue data.
+  // Platform staff without finance-read permission fail closed and receive no deposit queue data.
   {
     const test = await newPage({ status: 200, body: { workspaces: [] } });
     test.apiState.financeAccessDenied = true;
     await test.page.goto(origin + "/platform/finance");
-    await test.page.getByText("دسترسی به پنل مالی برای این حساب مجاز نیست.").waitFor();
-    assert.equal(await test.page.locator("#queue .item").count(), 0);
+    await test.page.getByText("دسترسی به صف اعلام واریز برای این حساب مجاز نیست.").waitFor();
+    assert.equal(await test.page.locator("#deposit-queue .item").count(), 0);
     await test.context.close();
   }
 
@@ -959,7 +1103,7 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.ok(await page.locator(".context-help-trigger:visible").count() > 0,
       "visible contextual help triggers must be attached to seller sections");
     await page.locator("#seller-help-open").click();
@@ -996,17 +1140,36 @@ try {
     ] } });
     const { page, apiState } = test;
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     await page.locator(".seller-nav-group").first().waitFor();
-    assert.equal(await page.locator(".seller-nav-group").count(), 5);
-    await page.locator("#seller-account-settings").waitFor();
+    assert.equal(await page.locator(".seller-nav-group").count(), 7);
+    assert.equal(await page.locator(".seller-room-panel").count(), 7);
+    await page.locator("#seller-account-settings").waitFor({ state: "attached" });
     assert.equal(await page.locator("#seller-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
-    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).count());
-    assert.ok(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /تنظیمات حساب/ }).count());
-    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /محصولات/ }).click();
-    await page.waitForURL("**/#product-workflow");
-    assert.equal(await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).locator('a[href="#product-workflow"]').getAttribute("aria-current"), "location");
+    assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1,
+      "exactly one seller room must be visible at a time");
+    const navigation = page.getByRole("navigation", { name: "بخش‌های فروشگاهت" });
+    for (const roomName of [/میزکار/u, /ویترین و محصولات/u, /مشتری‌ها و پیگیری/u,
+      /سفارش‌ها/u, /رشد و بازاریابی/u, /مالی و سهم رینوویکس/u, /حساب و تنظیمات/u]) {
+      assert.equal(await navigation.getByRole("link", { name: roomName }).count(), 1,
+        "every focused work area must have one navigation entry");
+    }
+    await navigation.getByRole("link", { name: /ویترین و محصولات/u }).click();
+    await page.waitForURL("**/#room-store");
+    await page.locator("#room-store:not([hidden])").waitFor();
+    await page.locator("#room-dashboard").waitFor({ state: "attached" });
+    assert.equal(await page.locator("#room-dashboard").getAttribute("hidden"), "");
+    assert.equal(await navigation.locator('a[href="#room-store"]').getAttribute("aria-current"), "page");
+    await openSellerRoom(page, "room-finance");
+    assert.equal(await page.locator("#seller-receiving-panel").count(), 1,
+      "the existing seller receiving-method form must be placed in the finance room");
+    assert.equal(await page.locator("#seller-receiving-panel #seller-receiving-form").count(), 1,
+      "the finance room must retain exactly one canonical receiving-method form");
+    assert.equal(await page.locator("#seller-receiving-details-form").isVisible(), false,
+      "the duplicate generated receiving-method form must not be visible");
+    assert.equal(await page.locator("#seller-deposit-terms").isVisible(), false,
+      "the duplicate generated commission-terms panel must not be visible");
     await page.setViewportSize({ width: 375, height: 812 });
     const menu = page.locator(".seller-mobile-menu");
     await menu.waitFor({ state: "visible" });
@@ -1018,11 +1181,15 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("seller-mobile-menu")), true,
       "closing the mobile seller navigation must restore focus to its toggle");
     await menu.click();
-    await page.getByRole("navigation", { name: "مسیرهای پنل فروشندگان" }).getByRole("link", { name: /سفارش‌ها/ }).click();
+    await page.getByRole("navigation", { name: "بخش‌های فروشگاهت" }).getByRole("link", { name: /سفارش‌ها/u }).click();
     assert.equal(await page.locator("#seller-primary-nav").evaluate(node => node.classList.contains("is-open")), false);
-    assert.equal(await page.locator('#seller-primary-nav a[href="#order-workflow"]').getAttribute("aria-current"), "location");
+    await page.waitForURL("**/#room-orders");
+    await page.locator("#room-orders:not([hidden])").waitFor();
+    await page.locator("#seller-reviews").waitFor({ state: "visible" });
+    assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
     assert.match(await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(), /عضو · نامشخص/u,
       "unrecognized member role/status values must use safe fallback labels");
@@ -1038,16 +1205,18 @@ try {
     test.apiState.storeProfile.timezone = null;
     const { page, apiState } = test;
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
     assert.equal(await page.locator("#seller-profile-form [name=timezone]").inputValue(), "Europe/Berlin",
       "an empty stored timezone must default to the validated browser IANA timezone");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.storeProfileUpdates.length, 1);
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
@@ -1058,7 +1227,7 @@ try {
     assert.equal(await page.locator("#seller-members-list .seller-member-row").first().getByRole("button").count(), 0);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").nth(1).getByRole("button").count(), 0,
       "member lifecycle actions must remain hidden until every member has a verified seller-facing identity");
-    assert.match(await page.locator("#seller-members-status").textContent(), /نام معتبر هر عضو/u);
+    assert.match(await page.locator("#seller-members-status").textContent(), /فعلاً امکان مدیریت اعضا فعال نیست/u);
     await test.context.close();
   }
 
@@ -1070,16 +1239,19 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await openSellerRoom(page, "room-account");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await page.locator("#seller-profile-status").getByText("ذخیره انجام نشد", { exact: false }).waitFor();
     assert.equal(apiState.sessionRequests, 2,
       "workspace bootstrap and the independent settings client each obtain their own session token");
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
     await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه با موفقیت ذخیره شد.").waitFor();
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
     assert.equal(apiState.sessionRequests, 3,
       "the next write must fetch a fresh CSRF token after a 401 response");
     assert.equal(apiState.storeProfileUpdates.length, 1);
@@ -1096,13 +1268,15 @@ try {
     await page.goto(origin);
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
+    await openSellerRoom(page, "room-account");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.holdNextProfilePatch = true;
+    await openSellerRoom(page, "room-account");
     await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
     await page.locator("#seller-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#seller-profile-status").getByText("فقط برای مشاهده").waitFor();
+    await page.locator("#seller-profile-status").getByText("می‌تونی اطلاعات رو ببینی؛ برای تغییرش باید مدیر یا مالک فروشگاه باشی.").waitFor();
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
     apiState.releaseProfilePatch();
     await page.waitForTimeout(100);
@@ -1120,12 +1294,14 @@ try {
     ] } });
     const { page } = test;
     await page.goto(origin);
-    await page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
+    await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
     assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-form [name=method]").isDisabled(), true);
+    assert.equal(await page.locator("#seller-receiving-save").isDisabled(), true);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
     assert.equal(await page.locator("#seller-members-list button").count(), 0);
-    assert.match(await page.locator("#seller-members-status").textContent(), /فقط برای مشاهده/u);
+    assert.match(await page.locator("#seller-members-status").textContent(), /فهرست اعضا رو ببینی/u);
     await test.context.close();
   }
 
@@ -1139,10 +1315,12 @@ try {
     manager.apiState.followUps = [{ followUpId: "manager-follow", customerId: "manager-customer", title: "پیگیری مدیر", dueAt: "2026-12-10T10:00:00Z", status: "open" }];
     manager.apiState.orders = [{ orderId: "manager-order", status: "draft", currencyCode: "USD", total: "10.00" }];
     await manager.page.goto(origin);
-    await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.equal(await manager.page.locator("#followup-list").getByRole("button").count(), 0);
+    await manager.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await manager.page.locator("#followup-list").getByText("پیگیری مدیر").waitFor({ state: "attached" });
+    assert.equal(await manager.page.locator("#followup-list button").count(), 0);
+    await openSellerRoom(manager.page, "room-orders");
     assert.equal(await manager.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 1);
-    assert.equal(await manager.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await manager.page.locator("#seller-assistant").count(), 0);
     assert.equal(await manager.page.locator("#rina-chat-send").isDisabled(), false);
     assert.equal(await manager.page.locator("#sales-suggest-button").count(), 0);
     await manager.context.close();
@@ -1155,10 +1333,11 @@ try {
     editor.apiState.followUps = [{ followUpId: "editor-follow", customerId: "editor-customer", title: "پیگیری ویرایشگر", dueAt: "2026-12-10T10:00:00Z", status: "open" }];
     editor.apiState.orders = [{ orderId: "editor-order", status: "draft", currencyCode: "USD", total: "10.00" }];
     await editor.page.goto(origin);
-    await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.equal(await editor.page.locator("#followup-list").getByRole("button", { name: "انجام شد" }).count(), 1);
+    await editor.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    await editor.page.locator("#followup-list").getByText("پیگیری ویرایشگر").waitFor({ state: "attached" });
+    assert.equal(await editor.page.locator("#followup-list button").filter({ hasText: "انجام شد" }).count(), 1);
     assert.equal(await editor.page.locator("#order-list").getByRole("button", { name: "لغو سفارش" }).count(), 0);
-    assert.equal(await editor.page.locator("#seller-assistant-send").isDisabled(), false);
+    assert.equal(await editor.page.locator("#seller-assistant").count(), 0);
     assert.equal(await editor.page.locator("#rina-chat-send").isDisabled(), false);
     await editor.context.close();
 
@@ -1166,8 +1345,8 @@ try {
       { tenantId: "tenant-restricted", name: "فروشگاه محدود", role: "manager", capabilities: { canReadMarketing: false, canManageMarketing: false } }
     ] } });
     await restricted.page.goto(origin);
-    await restricted.page.locator("#notice-title").getByText("اطلاعات فروشگاه بارگذاری شد", { exact: true }).waitFor();
-    assert.equal(await restricted.page.locator("#seller-assistant-send").isDisabled(), true);
+    await restricted.page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
+    assert.equal(await restricted.page.locator("#seller-assistant").count(), 0);
     assert.equal(await restricted.page.locator("#rina-chat-send").isDisabled(), true);
     await restricted.context.close();
   }
@@ -1253,18 +1432,30 @@ try {
     const page = await context.newPage();
     const catalogueRequests = [];
     const buyerRequests = [];
+    const saveRequests = [];
     const productId = "00000000-0000-4000-8000-000000000002";
-    await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
+    await page.route("**/auth/session", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" }) }));
+    await page.route("**/api/buyer/saved-items/sellers/*", async route => {
+      const request = route.request();
+      saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
+    });
+    await page.route("**/api/buyer/saved-items/products/*", async route => {
+      const request = route.request();
+      saveRequests.push({ method: request.method(), headers: request.headers(), url: request.url() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "saved" }) });
+    });
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       catalogueRequests.push({ url: route.request().url(), headers: route.request().headers() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         items: [
           { productId, storeSlug: "atelier", storeName: "کارگاه آتلیه", name: "شمع دست‌ساز", description: "شمع معطر دست‌ساز", categoryCode: "handicrafts_art", priceMinorUnits: "1200000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "atelier", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_grocery", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "atelier", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "atelier", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "atelier", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "beauty_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
-          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "atelier", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_grocery", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
+          { productId: "00000000-0000-4000-8000-000000000003", storeSlug: "mazzehaye-khune", storeName: "مزه‌های خونه", name: "مربای بهارنارنج خونگی", description: "مربای خونگی با عطر بهارنارنج", categoryCode: "food_grocery", priceMinorUnits: "280000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000004", storeSlug: "dastdoozak", storeName: "دست‌دوزک", name: "کیف پارچه‌ای دست‌دوز", description: "کیف سبک و رنگی، دوخته‌شده با دست", categoryCode: "apparel_bags_shoes", priceMinorUnits: "850000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000005", storeSlug: "ranginkaman", storeName: "رنگین‌کمان", name: "گوشواره رنگی", description: "یه جفت گوشواره سبک و خوش‌رنگ", categoryCode: "jewelry_accessories", priceMinorUnits: "390000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000006", storeSlug: "saboonak", storeName: "صابونک", name: "صابون دست‌ساز", description: "صابون دست‌ساز با رایحه ملایم", categoryCode: "beauty_personal_care", priceMinorUnits: "190000", currencyCode: "IRR", currencyMinorUnitExponent: 0 },
+          { productId: "00000000-0000-4000-8000-000000000007", storeSlug: "khonehpaz", storeName: "خونه‌پز", name: "کوکی خونگی", description: "کوکی تازه و خونگی", categoryCode: "food_grocery", priceMinorUnits: "220000", currencyCode: "IRR", currencyMinorUnitExponent: 0 }
         ],
         total: 1, limit: 12, offset: 0, categories: ["handicrafts_art"]
       }) });
@@ -1282,30 +1473,41 @@ try {
     await page.route("**/api/public/marketplace/stores/**/image", route => route.fulfill({ status: 404, body: "" }));
     await page.goto(origin + "/marketplace");
     await page.getByRole("heading", { name: "بازارچه دوست‌داشتنی رینوویکس" }).waitFor();
-    await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر غرفه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
-    await page.getByRole("heading", { name: "دستیار هوشمند خریدار" }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "علاقه‌مندی‌های من" }).isVisible(), true, "saved-items entry point must remain visible on mobile");
+    await page.getByText("اینجا ویترین کسب‌وکارهای کوچک و خانگی کنار هم دیده می‌شن؛ هر فروشگاه با سلیقه و داستان خودش. با گشت‌وگذار توی این بازارچه، از سازنده‌ها و فروشنده‌های مستقل حمایت کن.", { exact: true }).waitFor();
+    assert.equal(await page.locator("#buyer-assistant").isVisible(), false, "buyer assistant must remain hidden until V2");
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
+    const saveButton = page.locator("#marketplace-products .product").first().locator("button.save-product");
+    await saveButton.click();
+    await page.waitForFunction(() => document.querySelector("#marketplace-products button.save-product")?.textContent === "ذخیره شد ✓");
+    assert.equal(saveRequests.length, 1);
+    assert.equal(saveRequests[0].method, "POST");
+    assert.equal(saveRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.ok(saveRequests[0].url.endsWith("/" + productId));
+    const followButton = page.locator("#marketplace-shops .shop").first().locator("button.save-seller");
+    await followButton.click();
+    await page.waitForFunction(() => document.querySelector("#marketplace-shops button.save-seller")?.textContent === "دنبال شد ✓");
+    assert.equal(saveRequests.length, 2);
+    assert.equal(saveRequests[1].method, "POST");
+    assert.equal(saveRequests[1].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.ok(saveRequests[1].url.endsWith("/atelier"));
+
     assert.equal(await page.locator("#marketplace-products .product").first().locator("a.more").getAttribute("href"),
       "https://atelier.rinovyx.test/products/" + productId, "product discovery must use the configured marketplace domain");
-    assert.equal(await page.locator("#marketplace-shops .shop").first().getAttribute("href"),
+    assert.equal(await page.locator("#marketplace-shops .shop .shop-link").first().getAttribute("href"),
       "https://atelier.rinovyx.test", "shop discovery must use the configured marketplace domain");
+    assert.equal(await page.locator("#marketplace-shops .shop").count(), 6,
+      "marketplace discovery must surface distinct sellers, not just the originating storefront");
+    assert.equal(await page.locator("#marketplace-shops .shop .shop-link").nth(1).getAttribute("href"),
+      "https://mazzehaye-khune.rinovyx.test", "buyers must be able to discover and visit a different seller");
     assert.equal(new URL(catalogueRequests[0].url).searchParams.get("limit"), "12");
     assert.equal(await page.locator("html").getAttribute("lang"), "fa");
     assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
-    await page.locator("#buyer-chat-input").fill("یک شمع معطر می‌خوام");
-    await page.locator("#buyer-chat-send").click();
-    await page.getByText("یک شمع دست‌ساز از فروشگاه آتلیه پیدا کردم.", { exact: true }).waitFor();
-    assert.equal(buyerRequests.length, 1);
-    assert.equal(buyerRequests[0].method, "POST");
-    assert.equal(buyerRequests[0].body.message, "یک شمع معطر می‌خوام");
-    assert.equal(await page.locator("#buyer-chat-products a.more").getAttribute("href"),
-      "https://atelier.rinovyx.test/products/" + productId, "buyer-assistant recommendations must use the configured marketplace domain");
-    assert.equal(Object.hasOwn(buyerRequests[0].body, "tenantId"), false,
-      "buyer assistant requests must not accept or send a tenant selector");
+    assert.equal(buyerRequests.length, 0, "V1 must not send buyer-assistant requests");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       "marketplace must not overflow a narrow mobile viewport");
     assert.equal(await page.locator("#marketplace-products .product").count(), 6,
@@ -1340,7 +1542,7 @@ try {
       categoryCode: "handicrafts_art", priceMinorUnits: "1000",
       currencyCode: "EUR", currencyMinorUnitExponent: 2
     });
-    await page.route("**/api/public/marketplace/config", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" }) }));
     await page.route("**/api/public/marketplace/catalogue**", async route => {
       const url = new URL(route.request().url());
       const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -1359,7 +1561,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("#marketplace-products .product").length === 24);
     await page.waitForFunction(() => document.querySelectorAll("#marketplace-shops .shop").length === 3);
     assert.deepEqual(catalogueOffsets, [0, 12], "browser pagination must request the first and second product pages exactly once");
-    assert.deepEqual(await page.locator("#marketplace-shops .shop").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
+    assert.deepEqual(await page.locator("#marketplace-shops .shop .shop-link").evaluateAll(links => links.map(link => link.getAttribute("href"))), [
       "https://seller-a.rinovyx.test", "https://seller-b.rinovyx.test", "https://seller-c.rinovyx.test"
     ], "shops from the first page must remain visible and duplicate shops must not be repeated");
     await context.close();
@@ -1385,23 +1587,198 @@ try {
     });
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاه بارگذاری شد").waitFor();
-    await page.locator("#seller-assistant-input").fill("چه محصولاتی در فروشگاهم ثبت شده؟");
-    await page.locator("#seller-assistant-form button[type=submit]").click();
-    await page.getByText("فقط پروفایل و کاتالوگ همین فروشگاه را می‌خوانم؛ برای تغییرات از پنل اقدام کن.", { exact: true }).waitFor();
+    await openSellerRoom(page, "room-account");
+    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
+    assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
+    await openSellerRoom(page, "room-growth");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
     await page.locator("#rina-chat-form button[type=submit]").click();
     await page.getByText("پیشنهاد بازاریابی آماده شد؛ این متن فقط پیش‌نویس است و چیزی منتشر نشده.", { exact: true }).waitFor();
-    assert.equal(conversations.length, 2);
-    assert.equal(conversations[0].body.assistantRole, "seller");
-    assert.equal(conversations[1].body.assistantRole, undefined);
+    assert.equal(conversations.length, 1);
+    assert.equal(conversations[0].body.assistantRole, undefined);
     assert.ok(conversations.every(item => item.method === "POST" && item.headers["idempotency-key"]),
       "assistant conversations must use POST and an idempotency key");
     assert.ok(conversations.every(item => new URL(item.url).searchParams.get("tenantId") === "tenant-rinovyx-e2e"));
     await test.context.close();
   }
 
-  console.log("RINOVYX browser E2E passed: marketplace catalogue, public storefront profile editing, buyer assistant, seller read-only assistant, Rina draft-only conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
+  // Buyer wallet: authenticated balance/history and one-time guest-order claim stay same-origin and CSRF-protected.
+  {
+    const test = await newPage({ status: 200, body: { workspaces: [] } });
+    const { page } = test;
+    const claimRequests = [];
+    const quoteRequests = [];
+    await page.route("**/api/buyer/wallet", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ wallet: {
+        currencyCode: "IRR", currencyMinorUnitExponent: 0, status: "active",
+        totalGrantedMinorUnits: "12345", totalRedeemedMinorUnits: "0",
+        reservedMinorUnits: "0", availableMinorUnits: "12345",
+        walletVersion: 1, createdAt: "2026-12-24T10:00:00.000Z"
+      } })
+    }));
+    await page.route("**/api/buyer/wallet/entries**", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ entries: [{
+        entryId: "wallet-entry-1", type: "credit_granted", amountMinorUnits: "12345",
+        currencyCode: "IRR", sourceType: "platform_fee_refund",
+        sourceReference: "wallet-credit-approval:test", createdAt: "2026-12-24T10:00:00.000Z"
+      }] })
+    }));
+    await page.route("**/api/buyer/orders/*/fee-checkout-quote", async route => {
+      quoteRequests.push({ method: route.request().method(), url: route.request().url() });
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ quote: {
+          grossFeeMinorUnits: "70000",
+          maxCreditApplicableMinorUnits: "12345",
+          remainingFeeIfAppliedMinorUnits: "57655"
+        } })
+      });
+    });
+    await page.route("**/api/buyer/orders/*/claim", async route => {
+      const request = route.request();
+      claimRequests.push({ method: request.method(), body: request.postDataJSON(), headers: request.headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "claimed" }) });
+    });
+    await page.goto(origin + "/buyer/wallet");
+    await page.getByRole("heading", { name: "کیف پول اعتباری" }).waitFor();
+    await page.getByText("۱٬۲۳۴.۵", { exact: true }).waitFor();
+    await page.getByText("اعتبار کارمزد افزوده شد", { exact: true }).waitFor();
+    assert.match(await page.locator(".disclaimer").innerText(), /پول نقد یا سپرده بانکی نیست/u);
+    await page.locator("#claim-order-id").fill("00000000-0000-4000-8000-000000000099");
+    await page.locator("#claim-token").fill("ab".repeat(32));
+    await page.locator("#claim-submit").click();
+    await page.getByText("سفارش با موفقیت به حساب شما متصل شد.", { exact: true }).waitFor();
+    await page.locator("#fee-quote-panel").waitFor({ state: "visible" });
+    assert.match(await page.locator("#fee-quote-status").innerText(), /هنوز رزرو یا مصرف نشده/u);
+    assert.match(await page.locator("#fee-quote-gross").innerText(), /تومان/u);
+    assert.match(await page.locator("#fee-quote-credit").innerText(), /تومان/u);
+    assert.match(await page.locator("#fee-quote-remaining").innerText(), /تومان/u);
+    assert.equal(quoteRequests.length, 1);
+    assert.equal(quoteRequests[0].method, "GET");
+    assert.ok(quoteRequests[0].url.endsWith("/00000000-0000-4000-8000-000000000099/fee-checkout-quote"));
+
+    assert.equal(await page.locator("#claim-token").inputValue(), "", "buyer bearer token must be cleared after use");
+    assert.equal(claimRequests.length, 1);
+    assert.equal(claimRequests[0].method, "POST");
+    assert.equal(claimRequests[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    assert.equal(claimRequests[0].body.deliveryConfirmationToken, "ab".repeat(32));
+    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    await test.context.close();
+  }
+
+  // Buyer saved items: cross-seller references render safely and removal is authenticated and CSRF-protected.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const productId = "00000000-0000-4000-8000-000000000099";
+    const tenantId = "store_alpha";
+    const mutations = [];
+    const preferenceMutations = [];
+    const savedSearchId = "00000000-0000-4000-8000-000000000088";
+    let savedSearches = [];
+    let preferences = { personalizationEnabled: false, interestCategories: [] };
+    let listCalls = 0;
+    await page.route("**/auth/session", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ authenticated: true, csrfToken: "browser-test-csrf" })
+    }));
+    await page.route(/\/api\/public\/marketplace\/config(?:\?.*)?$/, route => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify({ baseDomain: "rinovyx.test" })
+    }));
+    await page.route("**/api/buyer/saved-searches", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          status: 200, contentType: "application/json",
+          body: JSON.stringify({ searches: savedSearches, limit: 50 })
+        });
+        return;
+      }
+      const body = route.request().postDataJSON();
+      savedSearches = [{
+        searchId: savedSearchId, query: body.query,
+        categoryCode: body.categoryCode, createdAt: new Date().toISOString()
+      }];
+      mutations.push({ method: "POST", headers: route.request().headers(), body });
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ kind: "saved", searchId: savedSearchId })
+      });
+    });
+    await page.route("**/api/buyer/saved-searches/*", async route => {
+      mutations.push({ method: "DELETE", headers: route.request().headers() });
+      savedSearches = [];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
+    });
+    await page.route("**/api/buyer/preferences", async route => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+        return;
+      }
+      preferences = route.request().postDataJSON();
+      preferenceMutations.push({ method: "PUT", headers: route.request().headers(), body: preferences });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(preferences) });
+    });
+    await page.route("**/api/buyer/saved-items", route => {
+      listCalls++;
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({
+          products: listCalls === 1 ? [{
+            productId, tenantId, name: "<img src=x onerror=alert(1)>",
+            description: "محصول ذخیره‌شده", priceMinorUnits: "12345",
+            currencyCode: "IRR", currencyMinorUnitExponent: 0,
+            storeSlug: "atelier", storeName: "کارگاه آتلیه"
+          }] : [],
+          sellers: [{ tenantId, storeSlug: "atelier", storeName: "کارگاه آتلیه" }],
+          limit: 50
+        })
+      });
+    });
+    await page.route("**/api/buyer/saved-items/products/*", async route => {
+      mutations.push({ method: route.request().method(), headers: route.request().headers() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ kind: "removed" }) });
+    });
+    await page.goto(origin + "/buyer/saved-items");
+    await page.getByRole("heading", { name: "علاقه‌مندی‌ها و جست‌وجوهای من 💜" }).waitFor();
+    await page.getByText("<img src=x onerror=alert(1)>", { exact: true }).waitFor();
+    assert.equal(await page.locator("#saved-products img").count(), 0, "saved product text must never be interpreted as HTML");
+    assert.equal(await page.locator("#saved-products .open").getAttribute("href"),
+      "https://atelier.rinovyx.test/products/" + productId);
+    await page.getByRole("button", { name: "حذف از علاقه‌مندی‌ها" }).click();
+    await page.getByText("هنوز محصولی ذخیره نکرده‌ای.", { exact: false }).waitFor();
+    assert.equal(mutations.length, 1);
+    assert.equal(mutations[0].method, "DELETE");
+    assert.equal(mutations[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+
+    await page.locator("#saved-search-query").fill("کیف چرمی");
+    await page.locator("#saved-search-category").selectOption("apparel_bags_shoes");
+    await page.getByRole("button", { name: "ذخیره جست‌وجو" }).click();
+    await page.locator("#saved-searches .search-row").waitFor();
+    assert.equal(await page.locator("#saved-searches .search-row .open").getAttribute("href"),
+      "/marketplace?q=" + encodeURIComponent("کیف چرمی") + "&category=apparel_bags_shoes");
+    await page.locator("#saved-searches .remove").click();
+    await page.getByText("هنوز جست‌وجویی ذخیره نکرده‌ای.", { exact: false }).waitFor();
+    assert.ok(mutations.some(item => item.method === "POST" && item.headers["x-infinyx-csrf"] === "browser-test-csrf"));
+    assert.ok(mutations.some(item => item.method === "DELETE" && item.headers["x-infinyx-csrf"] === "browser-test-csrf"));
+
+    await page.locator("#personalization-enabled").check();
+    await page.locator('input[name="interestCategories"][value="books_stationery"]').check();
+    await page.getByRole("button", { name: "ذخیره ترجیحات" }).click();
+    await page.getByText("ترجیحات پیشنهادها ذخیره شد.", { exact: true }).waitFor();
+    assert.deepEqual(preferences, {
+      personalizationEnabled: true,
+      interestCategories: ["books_stationery"]
+    });
+    assert.equal(preferenceMutations.length, 1);
+    assert.equal(preferenceMutations[0].method, "PUT");
+    assert.equal(preferenceMutations[0].headers["x-infinyx-csrf"], "browser-test-csrf");
+    await context.close();
+  }
+
+  console.log("RINOVYX browser E2E passed: marketplace catalogue, buyer saved products and sellers, saved searches and explicit buyer preferences, saved-items page, buyer wallet and secure order claim, public storefront profile editing, Rina-only marketing conversation, companion chat, CSRF, safe text rendering, mobile layout, seller workspace, buyer-deposit checkout disclosures, platform finance controls, MFA step-up, permission-denied and responsive RTL states.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));

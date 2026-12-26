@@ -6,34 +6,14 @@ import { app, createApiApp } from "../../src/api/app.js";
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
-  it("serves the Ario and Rina companion page with restrictive browser security", async () => {
+  it("does not expose the deferred companion UI in the V1 runtime", async () => {
     const [page, script] = await Promise.all([
       request(app).get("/companion"),
       request(app).get("/companion.js")
     ]);
-    expect(page.status).toBe(200);
-    expect(page.headers["content-type"]).toContain("text/html");
-    expect(page.headers["cache-control"]).toBe("no-store");
-    expect(page.headers["referrer-policy"]).toBe("no-referrer");
-    expect(page.headers["x-content-type-options"]).toBe("nosniff");
-    expect(page.headers["content-security-policy"]).toContain("script-src 'self'");
-    expect(page.text).toContain("هم‌صحبت روزمره‌ات را انتخاب کن");
-    expect(page.text).toContain('data-character="ario"');
-    expect(page.text).toContain('data-character="rina"');
-    expect(page.text).toContain('src="/companion.js"');
-    expect(page.text).not.toContain("<script>");
-    expect(page.text).not.toContain("localStorage");
-    expect(page.text).not.toContain("sessionStorage");
-    expect(script.status).toBe(200);
-    expect(script.headers["content-type"]).toContain("javascript");
-    expect(script.headers["cache-control"]).toBe("no-store");
-    expect(script.headers["x-content-type-options"]).toBe("nosniff");
-    expect(() => new Script(script.text)).not.toThrow();
-    expect(script.text).toContain("/auth/session");
-    expect(script.text).toContain("/api/companion/turn");
-    expect(script.text).toContain("X-Infinyx-CSRF");
+    expect(page.status).toBe(404);
+    expect(script.status).toBe(404);
   });
-
   it("serves the read-only platform case review page with restrictive browser security", async () => {
     const [page, script] = await Promise.all([
       request(app).get("/platform/customer-cases"),
@@ -107,6 +87,37 @@ describe("HTTP foundation", () => {
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
   });
 
+  it("serves the buyer credit wallet with strict browser protections and an external client script", async () => {
+    const [page, script] = await Promise.all([
+      request(app).get("/buyer/wallet"),
+      request(app).get("/buyer-wallet.js")
+    ]);
+    expect(page.status).toBe(200);
+    expect(page.headers["content-type"]).toContain("text/html");
+    expect(page.headers["cache-control"]).toBe("no-store");
+    expect(page.headers["referrer-policy"]).toBe("no-referrer");
+    expect(page.headers["x-content-type-options"]).toBe("nosniff");
+    expect(page.headers["x-frame-options"]).toBe("DENY");
+    expect(page.headers["content-security-policy"]).toContain("connect-src 'self'");
+    expect(page.text).toContain("کیف پول اعتباری");
+    expect(page.text).toContain("پول نقد یا سپرده بانکی نیست");
+    expect(page.text).toContain('src="/buyer-wallet.js"');
+    expect(page.text).not.toContain("<script>");
+    expect(page.text).not.toContain("localStorage");
+    expect(page.text).not.toContain("sessionStorage");
+    expect(script.status).toBe(200);
+    expect(script.headers["content-type"]).toContain("javascript");
+    expect(script.headers["cache-control"]).toBe("no-store");
+    expect(script.headers["referrer-policy"]).toBe("no-referrer");
+    expect(() => new Script(script.text)).not.toThrow();
+    expect(script.text).toContain("/auth/session");
+    expect(script.text).toContain("x-infinyx-csrf");
+    expect(script.text).toContain("/buyer/wallet/entries?limit=50");
+    expect(script.text).toContain("/buyer/orders/");
+    expect(script.text).not.toContain("localStorage");
+    expect(script.text).not.toContain("sessionStorage");
+  });
+
   it("serves the public Persian marketplace at the root path with browser security headers", async () => {
     const response = await request(app).get("/");
 
@@ -125,11 +136,12 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("/assets/rinovyx-official-logo.webp");
     expect(response.text).toContain("مربا و خوراکی خونگی");
     expect(response.text).toContain("شیرینی و نون خونگی");
-    expect(response.text).toContain("منم غرفه دارم");
+    expect(response.text).toContain("منم فروشگاه دارم");
     expect(response.text).toContain("یه عنوان و متن خوشگل‌تر");
     expect(response.text).toContain("متن رو خودت می‌بینی و هر وقت خواستی");
     expect(response.text).not.toContain("عکس محصولتو مرتب و خوش‌رنگ می‌کنه");
     expect(response.text).toContain('href="/seller"');
+    expect(response.text).toContain('href="/buyer/wallet">کیف پول اعتباری</a>');
     expect(response.text).not.toContain("قیمت ساختگی");
     expect(response.headers["x-powered-by"]).toBeUndefined();
   });
@@ -158,7 +170,7 @@ describe("HTTP foundation", () => {
       request(app).get("/marketplace")
     ]);
     expect(seller.status).toBe(200);
-    expect(seller.text).toContain("داشبورد فروشگاه");
+    expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
     expect(seller.text).toContain('id="auth-entry"');
     expect(marketplace.status).toBe(200);
     expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
@@ -180,11 +192,18 @@ describe("HTTP foundation", () => {
     expect(unconfigured.status).toBe(503);
     expect(login.status).toBe(200);
     expect(login.headers["cache-control"]).toBe("no-store");
+    expect(login.headers["referrer-policy"]).toBe("no-referrer");
+    expect(login.headers["x-content-type-options"]).toBe("nosniff");
+    expect(login.headers["x-frame-options"]).toBe("DENY");
+    expect(login.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(login.text).toContain('action="/auth/login"');
     expect(unauthorizedPage.status).toBe(302);
     expect(unauthorizedPage.headers.location).toBe("/login");
     expect(unauthorizedRoot.status).toBe(302);
     expect(health.status).toBe(200);
+    expect(health.headers["strict-transport-security"]).toBeUndefined();
+    const secureHealth = await request(demoApp).get("/health").set("X-Forwarded-Proto", "https");
+    expect(secureHealth.headers["strict-transport-security"]).toBe("max-age=31536000");
   });
 
   it("authenticates with a secure session cookie and protects all demo routes", async () => {
@@ -263,7 +282,7 @@ describe("HTTP foundation", () => {
     expect(icon.headers["content-type"]).toContain("image/svg+xml");
     expect(icon.headers["cache-control"]).toBe("no-store");
     expect(icon.body.toString("utf8")).toContain("#24106c");
-    expect(icon.body.toString("utf8")).toContain("#12d9ff");
+    expect(icon.body.toString("utf8")).toContain("#dce4ff");
     expect(touchIcon.status).toBe(200);
     expect(touchIcon.headers["content-type"]).toContain("image/png");
     expect(touchIcon.headers["cache-control"]).toBe("no-store");
@@ -289,6 +308,11 @@ describe("HTTP foundation", () => {
       demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes",
       demoOnly: true
     });
+    const financeLoginPage = await request(financeApp).get("/finance/login");
+    expect(financeLoginPage.status).toBe(200);
+    expect(financeLoginPage.headers["x-frame-options"]).toBe("DENY");
+    expect(financeLoginPage.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+
     const unauthorized = await request(financeApp).get("/platform/finance");
     expect(unauthorized.status).toBe(302);
     expect(unauthorized.headers.location).toBe("/finance/login");

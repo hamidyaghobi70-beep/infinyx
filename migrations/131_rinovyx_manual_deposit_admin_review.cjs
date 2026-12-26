@@ -353,6 +353,12 @@ exports.up = pgm => pgm.sql(`
     BEFORE UPDATE OR DELETE ON public.rinovyx_deposit_declaration_reviews
     FOR EACH ROW EXECUTE FUNCTION public.reject_rinovyx_deposit_declaration_review_mutation();
 
+  -- Migration 039 removes SET ROLE membership after establishing the finance executor.
+  -- Re-enable it only while creating the four SECURITY DEFINER entry points below.
+  GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+  GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+  SET LOCAL ROLE infinyx_platform_finance_executor;
+
   CREATE FUNCTION public.platform_list_deposit_payment_declarations(
     p_actor_user_id uuid,
     p_limit integer DEFAULT 100
@@ -640,10 +646,6 @@ exports.up = pgm => pgm.sql(`
   END;
   $function$;
 
-  ALTER FUNCTION public.platform_list_deposit_payment_declarations(uuid, integer) OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.platform_get_deposit_payment_declaration(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.platform_verify_deposit_payment_declaration(uuid, uuid) OWNER TO infinyx_platform_finance_executor;
-  ALTER FUNCTION public.platform_reject_deposit_payment_declaration(uuid, uuid, text) OWNER TO infinyx_platform_finance_executor;
   REVOKE ALL ON FUNCTION public.reject_rinovyx_deposit_declaration_review_mutation() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_list_deposit_payment_declarations(uuid, integer) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.platform_get_deposit_payment_declaration(uuid, uuid) FROM PUBLIC;
@@ -653,6 +655,10 @@ exports.up = pgm => pgm.sql(`
   GRANT EXECUTE ON FUNCTION public.platform_get_deposit_payment_declaration(uuid, uuid) TO infinyx_app;
   GRANT EXECUTE ON FUNCTION public.platform_verify_deposit_payment_declaration(uuid, uuid) TO infinyx_app;
   GRANT EXECUTE ON FUNCTION public.platform_reject_deposit_payment_declaration(uuid, uuid, text) TO infinyx_app;
+
+  RESET ROLE;
+  REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+  REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {

@@ -450,3 +450,71 @@ All five active implementation PRs target `integration/rinovyx-v1-technical-cand
 Recommended controlled integration order: #233 → #234 → #235 → #238, with #237 handled as a separate marketing integration after checking its single shared test file. Preserve the current standalone green commits as immutable evidence, then synchronize each subsequent branch to the updated integration candidate and resolve shared files explicitly. Re-run the complete CI and browser E2E matrix on the combined candidate. Do not fast-forward or merge any implementation PR solely because its standalone checks are green.
 
 This audit is a dependency map, not an integration or merge operation. No branch was force-updated, no PR was merged, and no production or shared database was changed.
+
+
+## PostgreSQL 17 full-chain rehearsal and cross-platform validation — 2026-12-25
+
+### Exact candidate
+
+- Branch: `integration/rinovyx-v1-staged-finance-20261222`
+- Exact verified candidate head: `9e59ccabf990ba6a66150dde9fd4046ca7d1de0c`
+- Active candidate PR: #365 — https://github.com/hamidyaghobi70-beep/infinyx/pull/365
+- PR #365 remains Draft and unmerged. This validation does not authorize merge or deployment.
+
+### Completed engineering corrections
+
+- Corrected PostgreSQL ownership transitions for SECURITY DEFINER functions across the finance, buyer-wallet, fee-checkout, review, order-claim, seller-acceptance and product-image-cleanup migrations. Where a function is owned by a dedicated executor, ACL changes and function comments now execute under that owner; temporary SET-role/schema privileges are reset and revoked after use.
+- Added temporary, narrowly scoped EXECUTE grants to the migration session only where PostgreSQL requires permission to attach a trigger to a function whose PUBLIC execution has been revoked. Those grants are revoked immediately after trigger creation.
+- Changed product-image-cleanup executor/worker role provisioning to create-only, fail-closed behavior. The migration no longer attempts ALTER ROLE on SUPERUSER attributes, and it refuses to adopt pre-existing roles with unknown attributes.
+- Completed seller fee-checkout acceptance permissions with column-level reads only for the ledger evidence and tenant membership fields required by the function/trigger. PostgreSQL RLS integration tests now pass.
+
+### Verified automated evidence on exact candidate head
+
+- PostgreSQL 17 full migration rehearsal — run `51712174610`: **success**. The complete 187-migration chain applied under the isolated least-privilege migration runner; connection identity verification, exact ordered migration ledger verification and rerun idempotency all succeeded.
+- CI — run `51712174709`: **all 9 jobs succeeded**, including Node 22/24 suites, Ubuntu/macOS/Windows coverage, PostgreSQL RLS integration, historical migration upgrade, Keycloak OIDC/PostgreSQL BFF interoperability and dependency security audit.
+- Browser E2E — run `51712174618`: **both jobs succeeded**, RTL browser coverage and WebKit/Safari-engine coverage.
+- Core Engine v1 — run `51712181300`: **Ubuntu, Windows and macOS all succeeded**.
+- Authenticated-principal security tests — run `51712181355`: **success**.
+
+### Environment and release boundaries
+
+- The PostgreSQL 17 migration rehearsal used disposable CI containers. It did not apply migrations to Neon staging or Production.
+- Neon staging migration ledger remains untouched by this rehearsal. The guarded Neon workflow uses the existing elevated `rinovyx_app` LOGIN only as a migration credential; it is not the runtime identity. A pre-migration step now provisions/verifies `infinyx_app` as a NOLOGIN privilege-group role. A separate low-privilege runtime LOGIN (proposed `rinovyx_runtime`) is still required before deploying the application. The disposable CI runner `rinovyx_migrator` is not present on Neon and is not the identity used by the current Neon workflow. Do not use `rinovyx_app` as the runtime application identity.
+- A previously exposed Neon database credential must be treated as compromised and rotated if that has not already been completed. Do not place the raw credential in chat, logs or source control.
+- No production migration, merge, deployment, live payment, bank connection or real-money transaction was performed.
+- Automated green checks are not a substitute for the required independent DeepSeek security review, legal/tax sign-off, production secret/key rotation and operational readiness checks.
+
+### Remaining release blockers
+
+1. Reconcile Neon staging roles and workflow secret configuration, then run a separately authorized staging rehearsal; do not apply migrations to the existing staging branch until role identity and least privilege are proven.
+2. Confirm rotation of the previously exposed Neon credential without disclosing it.
+3. Complete independent DeepSeek review of security-sensitive changes and resolve any findings with evidence-based tests.
+4. Finalize legal treatment of fee recognition, cancellations, non-delivery, valid disputes and statutory refunds before enabling any real-money path.
+5. Complete production encryption-key provisioning/rotation, backup/restore, monitoring, incident response, support/complaints and legal acceptance gates.
+
+
+
+### Read-only Neon staging identity audit — 2026-12-25
+
+A separate read-only query was run after the isolated PostgreSQL rehearsal; no Neon settings, roles, secrets or data were changed.
+
+- Project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`.
+- `current_user = session_user = rinovyx_app`.
+- `public.pgmigrations` contains 0 rows; no application migration has been applied to this Neon staging database.
+- `rinovyx_migrator` is absent.
+- `rinovyx_app` is a LOGIN role with `CREATEROLE`, `CREATEDB` and `BYPASSRLS`, and is a member of Neon-managed `neon_superuser`. It must not be used as the production/runtime application identity.
+- Staging remains blocked until a dedicated, least-privilege migration/runtime role arrangement and the matching GitHub Actions secret are deliberately configured and independently verified. Do not create or alter Neon roles, rotate credentials or apply migrations as part of this read-only audit.
+
+
+### Neon migration guard hardening — 2026-12-25
+
+- The guarded Neon workflow now requires both the repository variable `RINOVYX_ENABLE_NEON_STAGING_MIGRATIONS=true` and the exact manual confirmation `RUN-RINOVYX-NEON-STAGING-MIGRATIONS`; the push-trigger path also requires its dedicated trigger file and commit marker.
+- Before applying any migration, the workflow provisions `infinyx_app` only if absent, verifies that it is NOLOGIN, non-superuser, non-CREATEROLE, non-CREATEDB, non-BYPASSRLS and has no inherited role memberships, and fails closed rather than altering an existing role.
+- A static security test now covers the manual gate, repository-variable gate, migration-only credential boundary, role provisioning order and fail-closed checks.
+- These are workflow/code/documentation changes only. The Neon workflow was not dispatched, the enable variable was not changed, no Neon role or secret was modified, and no Neon migration was applied.
+
+
+### Independent review preparation — 2026-12-25
+
+- Prepared `docs/audits/RINOVYX-DEEPSEEK-SECURITY-REVIEW-PACKET.md` for the required independent DeepSeek review. It includes the current candidate scope, security-sensitive migrations, role/RLS questions, financial invariants, automated evidence and a required findings format.
+- DeepSeek review has **not** been performed or received yet. No claim of independent approval is made.

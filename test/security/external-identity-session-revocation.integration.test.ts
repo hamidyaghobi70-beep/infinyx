@@ -55,6 +55,142 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     expect(privilege.rows[0]?.can_execute).toBe(false);
   });
 
+  it("keeps revocation completion helpers behind a dedicated least-privilege executor", async () => {
+    const runtime = await appPool.query<{
+      current_user: string;
+      identity_completion_execute: boolean;
+      account_completion_execute: boolean;
+    }>(`
+      SELECT current_user,
+             has_function_privilege(current_user,
+               'public.complete_identity_session_revocation(uuid,uuid)', 'EXECUTE') AS identity_completion_execute,
+             has_function_privilege(current_user,
+               'public.complete_user_account_session_revocation(uuid,uuid)', 'EXECUTE') AS account_completion_execute
+    `);
+    expect(runtime.rows[0]?.identity_completion_execute).toBe(false);
+    expect(runtime.rows[0]?.account_completion_execute).toBe(false);
+
+    const functions = await adminPool.query<{
+      proname: string;
+      owner: string;
+      app_execute: boolean;
+      executor_execute: boolean;
+    }>(`
+      SELECT p.proname,
+             pg_get_userbyid(p.proowner) AS owner,
+             has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_execute,
+             has_function_privilege('infinyx_session_revocation_executor', p.oid, 'EXECUTE') AS executor_execute
+        FROM pg_catalog.pg_proc p
+       WHERE p.oid IN (
+         'public.complete_identity_session_revocation(uuid,uuid)'::regprocedure,
+         'public.complete_user_account_session_revocation(uuid,uuid)'::regprocedure
+       )
+       ORDER BY p.proname
+    `);
+    expect(functions.rows).toEqual([
+      {
+        proname: "complete_identity_session_revocation",
+        owner: "infinyx_session_revocation_executor",
+        app_execute: false,
+        executor_execute: true
+      },
+      {
+        proname: "complete_user_account_session_revocation",
+        owner: "infinyx_session_revocation_executor",
+        app_execute: false,
+        executor_execute: true
+      }
+    ]);
+
+    const role = await adminPool.query<{
+      can_login: boolean;
+      is_superuser: boolean;
+      can_create_db: boolean;
+      can_create_role: boolean;
+      can_replicate: boolean;
+      bypasses_rls: boolean;
+      has_create_schema: boolean;
+      inherits_app: boolean;
+      inherits_migration_login: boolean;
+    }>(`
+      SELECT r.rolcanlogin AS can_login,
+             r.rolsuper AS is_superuser,
+             r.rolcreatedb AS can_create_db,
+             r.rolcreaterole AS can_create_role,
+             r.rolreplication AS can_replicate,
+             r.rolbypassrls AS bypasses_rls,
+             has_schema_privilege(r.rolname, 'public', 'CREATE') AS has_create_schema,
+             pg_has_role(r.rolname, 'infinyx_app', 'USAGE') AS inherits_app,
+             CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_app')
+               THEN pg_has_role(r.rolname, 'rinovyx_app', 'USAGE') ELSE false END AS inherits_migration_login
+        FROM pg_catalog.pg_roles r
+       WHERE r.rolname = 'infinyx_session_revocation_executor'
+    `);
+    expect(role.rows[0]).toEqual({
+      can_login: false,
+      is_superuser: false,
+      can_create_db: false,
+      can_create_role: false,
+      can_replicate: false,
+      bypasses_rls: false,
+      has_create_schema: false,
+      inherits_app: false,
+      inherits_migration_login: false
+    });
+
+    const grants = await adminPool.query<{
+      web_sessions_table_select: boolean;
+      web_sessions_table_update: boolean;
+      web_sessions_user_id_select: boolean;
+      web_sessions_revoked_at_select: boolean;
+      web_sessions_revoked_at_update: boolean;
+      identity_outbox_table_select: boolean;
+      identity_outbox_table_update: boolean;
+      identity_outbox_requested_at_select: boolean;
+      identity_outbox_attempts_select: boolean;
+      identity_outbox_completed_at_update: boolean;
+      account_outbox_table_select: boolean;
+      account_outbox_table_update: boolean;
+      account_outbox_requested_at_select: boolean;
+      account_outbox_attempts_select: boolean;
+      account_outbox_completed_at_update: boolean;
+    }>(`
+      SELECT
+        has_table_privilege('infinyx_session_revocation_executor','public.web_sessions','SELECT') AS web_sessions_table_select,
+        has_table_privilege('infinyx_session_revocation_executor','public.web_sessions','UPDATE') AS web_sessions_table_update,
+        has_column_privilege('infinyx_session_revocation_executor','public.web_sessions','user_id','SELECT') AS web_sessions_user_id_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.web_sessions','revoked_at','SELECT') AS web_sessions_revoked_at_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.web_sessions','revoked_at','UPDATE') AS web_sessions_revoked_at_update,
+        has_table_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','SELECT') AS identity_outbox_table_select,
+        has_table_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','UPDATE') AS identity_outbox_table_update,
+        has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','requested_at','SELECT') AS identity_outbox_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','attempts','SELECT') AS identity_outbox_attempts_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','completed_at','UPDATE') AS identity_outbox_completed_at_update,
+        has_table_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','SELECT') AS account_outbox_table_select,
+        has_table_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','UPDATE') AS account_outbox_table_update,
+        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','requested_at','SELECT') AS account_outbox_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','attempts','SELECT') AS account_outbox_attempts_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','completed_at','UPDATE') AS account_outbox_completed_at_update
+    `);
+    expect(grants.rows[0]).toEqual({
+      web_sessions_table_select: false,
+      web_sessions_table_update: false,
+      web_sessions_user_id_select: true,
+      web_sessions_revoked_at_select: true,
+      web_sessions_revoked_at_update: true,
+      identity_outbox_table_select: false,
+      identity_outbox_table_update: false,
+      identity_outbox_requested_at_select: true,
+      identity_outbox_attempts_select: true,
+      identity_outbox_completed_at_update: true,
+      account_outbox_table_select: false,
+      account_outbox_table_update: false,
+      account_outbox_requested_at_select: true,
+      account_outbox_attempts_select: true,
+      account_outbox_completed_at_update: true
+    });
+  });
+
   it("revokes sessions on suspend and keeps them revoked after reactivation", async () => {
     const userId = randomUUID();
     const issuer = `https://lifecycle-${randomUUID()}.example.test`;

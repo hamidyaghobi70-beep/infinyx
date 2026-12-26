@@ -8,7 +8,7 @@
 
 The current platform permission vocabulary contains finance, access-administration and security-audit permissions, but no customer-case review permission. The platform roles likewise contain no case-review role. Seller-side case routes are tenant-authorized with `order.read` and `order.update`; a seller can close a case using `closed_no_order_change`, which records a seller response but does not adjudicate a delivery objection or resolve the delivery-confirmation workflow.
 
-The case schema stores structured case type/reason/state, seller and buyer response codes, timestamps, and append-only case events. It does not provide a platform adjudication record or a platform resolution transition. The delivery workflow and financial ledger independently prevent release of platform share before explicit buyer confirmation.
+The case schema stores structured case type/reason/state, seller and buyer response codes, timestamps, and append-only case events. It does not provide a platform adjudication record or a platform resolution transition. The delivery workflow and financial ledger independently prevent release of platform share before explicit buyer satisfaction or the server-enforced two-hour no-response deadline. A timely objection holds settlement; timeout is not proof of receipt and does not waive statutory remedies.
 
 ## 2. Narrow capability to add
 

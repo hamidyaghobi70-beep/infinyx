@@ -5,7 +5,7 @@ const ENVELOPE_VERSION = "v1";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
-export type BuyerContactFieldPurpose = "name" | "email" | "phone" | "notes" | "address" | "postalCode";
+export type BuyerContactFieldPurpose = "name" | "email" | "phone" | "notes" | "address" | "sellerDeliveryAddress" | "postalCode";
 
 export class BuyerContactEncryptionConfigurationError extends Error {
   constructor(message = "Buyer contact encryption is not configured.") {

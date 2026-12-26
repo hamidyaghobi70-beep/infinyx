@@ -6,6 +6,9 @@
 **Target branch:** `feature/rinovyx-hybrid-revenue-architecture`  
 **Release status:** HOLD
 
+> **RINOVYX V1 controlling finance override — 2026-12-23:** The seller-paid commission receivable, assessment, statement, payment-submission, daily settlement, suspension, dispute and adjustment model described in the historical commission sections and route inventories below is superseded and is not part of the active product. The active model is a 7% buyer-paid platform deposit: after actual receipt is verified, the full 7% is RINOVYX revenue; the seller independently receives the remaining 93% directly from the buyer. RINOVYX does not receive or settle the seller's 93%, nor manage seller-side shipping or fulfilment terms. Platform finance is limited to buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. The old commission/dispute/adjustment/suspension routers and worker are unmounted or deleted; migration 158 revokes application execution on legacy seller-remittance functions and table privileges. Historical migration files and audit descriptions remain only to preserve upgrade history; they are not current implementation instructions. For current behavior, use `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and the canonical 2026-12-20 decision register with the 2026-12-23 founder override.
+
+
 ## 1. Purpose
 
 Define a safe evolution path for the shared tenant transaction boundary in `src/persistence/tenant-transaction.ts`. The design addresses typed internal database failure classification, explicit transaction isolation, bounded whole-transaction retries, and ambiguous commit outcomes.

@@ -18,7 +18,9 @@ The current Founder-approved catalog version `2026-12-10.2` sets six plan identi
 
 ## 2. Evidence and classification
 
-The authenticated API composition in `src/api/rinovyx-authenticated-router.ts` mounts tenant, workspace, dashboard, store, customer, follow-up, order, marketing, marketing-agent, analytics-agent, sales-assistant, commission, suspension, dispute, adjustment, and platform-finance routers. It does not mount a subscription router.
+The authenticated API composition mounts tenant, workspace, dashboard, store, customer, follow-up, order, marketing, marketing-agent, analytics-agent, sales-assistant, the current commission-policy acceptance router, and platform-finance router. Seller-paid commission assessment, receivables, statements, settlement, suspension, dispute and adjustment routers are retired and are not mounted. It does not mount a subscription router.
+
+**Controlling RINOVYX V1 finance boundary (2026-12-23):** buyer pays a 7% platform deposit; after actual receipt is verified, the full 7% is RINOVYX revenue. Seller independently receives the remaining 93% from the buyer. RINOVYX does not collect seller remittances or manage seller shipping/fulfilment costs. Platform finance is limited to buyer-deposit verification and governed platform-share refunds/reversals. Historical seller-remittance schema/migrations are retained only as immutable upgrade history and are not an active product model.
 
 The current plan catalog and entitlement evaluator are source-level foundations only. The evaluator is not observed in the authenticated route composition. Accordingly, every feature key below is a proposed mapping identifier, not an active runtime gate.
 
@@ -45,10 +47,8 @@ Classifications:
 | `rinovyx-marketing-agent-router.ts` | Marketing-agent assistance | `ai.marketing.assist` | PLAN CANDIDATE / RELEASE HOLD | Provider execution, unit cost, human approval and quotas unresolved |
 | `rinovyx-analytics-agent-router.ts` | AI-assisted analytics | `ai.analytics.assist` | PLAN CANDIDATE / RELEASE HOLD | Data scope, provider cost and output safety unresolved |
 | `rinovyx-sales-assistant-router.ts` | Sales-assistant / reply suggestions | `ai.sales.reply_suggest` | PLAN CANDIDATE / RELEASE HOLD | Draft-only and seller approval boundary must remain explicit |
-| `rinovyx-commission-router.ts` | Commission statements, assessment and payment attestation workflows | `commission.workspace.access` | COMMISSION DOMAIN | Governed by Commission Agreement and commission permissions, not subscription plan |
-| `rinovyx-suspension-router.ts` | Commission-debt service suspension and recovery | `commission.suspension.manage` | COMMISSION DOMAIN / RELEASE HOLD | Separate from subscription expiry or subscription suspension |
-| `rinovyx-dispute-router.ts` | Commission disputes | `commission.disputes.manage` | COMMISSION DOMAIN | Separate commission permission and workflow |
-| `rinovyx-adjustment-router.ts` | Commission adjustments | `commission.adjustments.manage` | COMMISSION DOMAIN / PLATFORM CONTROL | Separate authorization; never a plan entitlement |
+| `rinovyx-commission-router.ts` | Read and accept the current 7% buyer-paid platform policy | `platform.commission-policy.accept` | PLATFORM / SELLER CONTRACT | Policy acceptance only; no seller receivable or remittance workflow |
+| `platform-finance-router.ts` mounted under `/platform` | Verify buyer deposit declarations and review platform-share refunds | No tenant plan key | PLATFORM INTERNAL | Staff permission, MFA, audit and platform finance controls only |
 | `platform-finance-router.ts` mounted under `/platform` | Platform finance operations | No tenant plan key | PLATFORM INTERNAL | Staff permission, MFA and platform finance controls only |
 
 ## 4. Product capability interpretation
@@ -73,9 +73,9 @@ AI feature access must be split from AI usage capacity. A future entitlement mod
 
 No provider call, automated customer message, ad publication, or autonomous action is authorized by this matrix.
 
-### 4.4 Commission capabilities
+### 4.4 Platform commission policy
 
-Commission routes must not be placed into subscription tiers as if commission obligations were a paid subscription feature. Their access is controlled by tenant membership, commission-specific permissions, Commission Agreement state, and separate platform/finance authorization. A plan may not silently discount, waive, or alter commission.
+The active V1 policy is a flat 7% buyer-paid platform deposit. Once actual receipt is verified, the full amount is recognized as RINOVYX revenue. The seller receives the remaining 93% directly from the buyer and is solely responsible for seller-side commercial arrangements. There is no seller commission receivable, seller payment-submission, daily settlement, commission debt, suspension, dispute or adjustment workflow in the active V1 product. A valid refund of the platform share is handled as a separately authorized and audited revenue reversal.
 
 ## 5. Enforcement contract required before implementation
 
@@ -97,7 +97,7 @@ A feature gate must not replace the existing authorization permission check. Bot
 The following are not included as store plan entitlements:
 - authentication, membership validation, tenant isolation, security audit, account recovery and minimum financial-record access;
 - platform finance operations, staff administration, catalog publication and privileged reconciliation;
-- commission rates, commission assessment, commission payment, disputes, adjustments and commission-debt suspension;
+- seller-paid commission assessment, receivables, remittances, daily settlements, commission-debt suspension, seller commission disputes and seller commission adjustments (retired from active V1);
 - payment custody, wallet/stored value, provider checkout or payouts;
 - autonomous Instagram messaging, scraping or unreviewed external actions;
 - features that are not implemented and release-verified.

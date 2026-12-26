@@ -31,7 +31,7 @@ function readTurnBody(request: Request): CompanionTurnInput | null {
 }
 
 /**
- * Authenticated, local-only V1 companion endpoint.
+ * Deferred V2 companion endpoint. It is intentionally not mounted in the V1 runtime.
  * It deliberately has no database, memory, model-provider, or outbound-network dependency.
  * The parent authenticated API must mount this router behind session authentication and CSRF.
  * Legacy "ario" requests are accepted as an alias; responses use canonical "hamid".

@@ -1,5 +1,8 @@
 > **SUPERSEDED — HISTORICAL DESIGN ONLY (2026-12-20).** This runtime API describes the earlier seller-remitted commission and manual finance-review model. It is not the current RINOVYX V1 payment contract. Current V1 uses a refundable buyer-paid 7% deposit to RINOVYX; the remaining 93% is paid directly to the seller; the deposit settles the seller's flat 7% commission only after buyer confirmation or expiry of the 2-hour objection window without a timely objection. A timely objection pauses settlement. Use `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` and `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md` as current references. Do not activate old endpoints for deposit orders.
 
+> **SUPERSEDED — historical reference only (2026-12-23).** This document describes the retired seller-paid commission / receivable / statement / settlement / suspension / dispute / adjustment model. It is not an active V1 product or implementation contract. The controlling model is the buyer-paid 7% platform deposit, recognized as RINOVYX revenue only after actual receipt is verified and `deposit_verified` is committed; the seller independently receives the remaining 93% directly from the buyer. Current finance operations are buyer-deposit verification and separately authorized platform-share refunds/revenue reversals. Do not revive the seller-remittance model from this historical document. See `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md` and `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`.
+
+
 # RINOVYX Settlement Runtime API — R0.1
 
 **Status:** SUPERSEDED — historical API specification; not current V1  

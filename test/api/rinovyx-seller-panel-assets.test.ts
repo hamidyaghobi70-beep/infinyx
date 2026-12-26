@@ -9,6 +9,76 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('href="/rinovyx-seller-panel.css"');
     expect(page.text).toContain('src="/rinovyx-seller-navigation.js"');
+    expect(page.text).toContain('item.orderOrigin==="storefront"?"مبلغ کالا: ":"مبلغ سفارش: "');
+  });
+
+
+  it("shows a fail-closed seller contract panel and wires OTP-bound acceptance", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="seller-deposit-contract-panel"');
+    expect(page.text).toContain('id="seller-deposit-contract-status"');
+    expect(page.text).toContain('id="seller-deposit-contract-confirm"');
+    expect(page.text).toContain('id="seller-deposit-contract-accept"');
+    expect(page.text).toContain('api("/seller/deposit-terms"+query)');
+    expect(page.text).toContain('api("/seller/deposit-terms/accept?tenantId="');
+    expect(page.text).toContain("verifiedPhoneOtpPhone");
+    expect(page.text).toContain("sellerDepositTerms=null");
+    expect(page.text).toContain("activePhoneOtpEventId=null");
+    expect(page.text).toContain("seller_deposit_contract_not_published");
+    expect(page.text).toContain("پذیرش قرارداد تا ثبت احراز هویت مستقل فروشنده فعال نمی‌شود.");
+  });
+
+  it("passes order read and update capabilities to the seller navigation layer", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false"');
+    expect(page.text).toContain('option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false"');
+  });
+
+  it("renders the seller review inbox and one-time public response controls", async () => {
+    const response = await request(app).get("/rinovyx-seller-navigation.js");
+    expect(response.status).toBe(200);
+    expect(() => new Script(response.text)).not.toThrow();
+    expect(response.text).toContain('id = "seller-reviews"');
+    expect(response.text).toContain('"/store/reviews?tenantId="');
+    expect(response.text).toContain('"/respond?tenantId="');
+    expect(response.text).toContain("review.sellerResponse");
+    expect(response.text).toContain('if (!hasWorkspaceCapability("canReadOrders"))');
+    expect(response.text).toContain('else if (hasWorkspaceCapability("canUpdateOrders"))');
+    expect(response.text).toContain('sellerReviewsList?.replaceChildren(create("div", "empty", "برای مشاهده نظرها، ابتدا یک فروشگاه انتخاب کنید."))');
+    expect(response.text).toContain("ثبت پاسخ");
+    expect(response.text).toContain("فقط سفارش‌هایی که خریدار دریافت کالا را صریحاً تأیید کرده باشد");
+  });
+
+  it("passes order read/update capabilities into the seller navigation workspace context", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('option.dataset.canReadOrders = item.capabilities?.canReadOrders === true ? "true" : "false"');
+    expect(page.text).toContain('option.dataset.canUpdateOrders = item.capabilities?.canUpdateOrders === true ? "true" : "false"');
+  });
+
+  it("renders one accessible marketplace entry card at the bottom of the seller panel", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    const card = page.text.indexOf('id="seller-marketplace-entry"');
+    const footer = page.text.indexOf('<footer class="footer">');
+    expect(card).toBeGreaterThan(-1);
+    expect(footer).toBeGreaterThan(card);
+    expect(page.text).toContain('href="/marketplace" aria-label="ورود به بازارچه رینوویکس"');
+    expect(page.text).toContain('src="/assets/rinovyx-official-logo.webp"');
+    expect(page.text).toContain("بازارچه رینوویکس");
+    expect(page.text).toContain("کسب‌وکارهای دوست‌داشتنی، کنار هم.");
+    expect(page.text.match(/id="seller-marketplace-entry"/g)).toHaveLength(1);
+  });
+
+  it("shows the immediate RINOVYX deposit revenue model without seller delivery deadlines", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
+    expect(page.text).not.toContain("پس از تحویل موفق، بابت کمیسیون فروشنده منظور می‌شود");
+    expect(page.text).not.toContain("مهلت تحویل فروشنده");
   });
 
   it("provides an authenticated logout control wired to the OIDC BFF CSRF boundary", async () => {
@@ -75,10 +145,12 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(script.status).toBe(200);
     expect(() => new Script(script.text)).not.toThrow();
     expect(script.text).toContain("paginationRetryRequired=true");
-    expect(script.text).toContain("بارگذاری دوباره محصولات");
+    expect(script.text).toContain("دوباره تلاش کن");
     expect(script.text).toContain("!paginationRetryRequired&&offset+limit<total");
     expect(script.text).toContain("!loading&&!paginationRetryRequired&&offset+limit<total&&pagination.getBoundingClientRect()");
     expect(script.text).toContain("offset=Math.max(0,offset-limit)");
+    expect(script.text).toContain("loadStoreReviewSummary");
+    expect(script.text).toContain("/api/public/storefront/reviews/");
   });
 
   it("retains unique shops across real pagination, resets on search, and retries a failed next page", async () => {
@@ -139,6 +211,12 @@ describe("RINOVYX seller panel presentation assets", () => {
       AbortController,
       URLSearchParams,
       fetch: (url: string) => {
+        if (url.includes("/api/public/storefront/reviews/")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ aggregate: { averageOverall: 4.7, reviewCount: 5 }, reviews: [] })
+          });
+        }
         requests.push(url);
         const next = queue.shift();
         if (!next) return Promise.reject(new Error("unexpected request"));
@@ -161,47 +239,48 @@ describe("RINOVYX seller panel presentation assets", () => {
     new Script(response.text).runInNewContext(context);
     await settle();
     const initialRetry = elements["marketplace-pagination"].children[0];
-    expect(initialRetry.textContent).toBe("بارگذاری دوباره بازارچه");
+    expect(initialRetry.textContent).toBe("دوباره تلاش کن");
     expect(elements["marketplace-pagination"].hidden).toBe(false);
 
     queue.push({ ok: true, data: page([product("store-a", "01"), product("store-b", "02")]) });
     initialRetry.listeners.click();
     await settle();
     expect(new URL(requests[2], "https://rinovyx.test").searchParams.get("offset")).toBe("0");
-    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-a.rinovyx.test", "https://store-b.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-A"), expect.stringContaining("STORE-B")
     ]);
+    expect(elements["marketplace-products"].children[0]?.textContent).toContain("امتیاز خریداران");
 
     queue.push({ ok: true, data: page([product("store-b", "03"), product("store-c", "04")]) });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
     expect(new URL(requests[3], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
-    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-a.rinovyx.test", "https://store-b.rinovyx.test", "https://store-c.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-A"), expect.stringContaining("STORE-B"), expect.stringContaining("STORE-C")
     ]);
 
     queue.push({ ok: true, data: page([product("store-d", "05")]) });
     elements["marketplace-search"].listeners.submit({ preventDefault() {} });
     await settle();
-    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-D")
     ]);
 
     queue.push({ ok: false });
     observeCallback?.([{ isIntersecting: true }]);
     await settle();
-    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-D")
     ]);
     const retry = elements["marketplace-pagination"].children[0];
-    expect(retry.textContent).toBe("بارگذاری دوباره محصولات");
+    expect(retry.textContent).toBe("دوباره تلاش کن");
 
     queue.push({ ok: true, data: page([product("store-e", "06")]) });
     retry.listeners.click();
     await settle();
     expect(new URL(requests[6], "https://rinovyx.test").searchParams.get("offset")).toBe("12");
-    expect(elements["marketplace-shops"].children.map((item) => item.href)).toEqual([
-      "https://store-d.rinovyx.test", "https://store-e.rinovyx.test"
+    expect(elements["marketplace-shops"].children.map((card) => card.textContent)).toEqual([
+      expect.stringContaining("STORE-D"), expect.stringContaining("STORE-E")
     ]);
   });
 
@@ -211,11 +290,23 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.headers["content-type"]).toContain("application/javascript");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
     expect(() => new Script(response.text)).not.toThrow();
-    expect(response.text).toContain("مدیریت فروشگاه");
-    expect(response.text).toContain("رشد کسب‌وکار");
+    expect(response.text).toContain("roomDefinitions");
+    expect(response.text).toContain("seller-room-panel");
+    expect(response.text).toContain("sectionRoom");
+    for (const room of [
+      "room-dashboard", "room-store", "room-customers", "room-orders",
+      "room-growth", "room-finance", "room-account"
+    ]) expect(response.text).toContain(room);
+    expect(response.text).toContain("میزکار");
+    expect(response.text).toContain("ویترین و محصولات");
+    expect(response.text).toContain("مشتری‌ها و پیگیری");
+    expect(response.text).toContain("سفارش‌ها");
+    expect(response.text).toContain("رشد و بازاریابی");
+    expect(response.text).toContain("مالی و سهم رینوویکس");
+    expect(response.text).toContain("حساب و تنظیمات");
     expect(response.text).toContain("aria-current");
-    expect(response.text).toContain("IntersectionObserver");
     expect(response.text).toContain("detectedTimezone");
+    expect(response.text).not.toContain("IntersectionObserver");
     expect(response.text).toContain("event.key !== \"Escape\"");
     expect(response.text).toContain("Object.hasOwn(roles, member.role)");
     expect(response.text).not.toContain("innerHTML");
@@ -229,6 +320,15 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(profileBody?.[1]).not.toContain("currencyCode");
     expect(response.text).toContain("currencyField.readOnly = true");
     expect(response.text).toContain("currencyCode: store.currencyCode");
+  });
+
+  it("does not expose retired platform delivery-deadline extension controls", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).not.toContain('label:"درخواست تمدید مهلت تحویل"');
+    expect(page.text).not.toContain("/delivery-deadline-extension?tenantId=");
+    expect(page.text).not.toContain("extensionHours:extensionHours");
+    expect(page.text).not.toContain("درخواست تمدید در انتظار پاسخ خریدار");
   });
 
   it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
@@ -251,13 +351,13 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-eight-categories-v1"');
-    expect(navigation.text).toContain("بیعانه خرید و کمیسیون ثابت ۷٪");
-    expect(navigation.text).toContain("خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد");
-    expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
+    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v5"');
+    expect(navigation.text).toContain("سهم رینوویکس ۷٪ مبلغ کالاست");
+    expect(navigation.text).toContain("۹۳٪ باقی‌مونده رو مستقیم از خریدار می‌گیری");
+    expect(navigation.text).toContain("اول باید هویتت تأیید و متن نهایی از نظر حقوقی بررسی بشه");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
-    expect(navigation.text).toContain("مشاهده این پیش‌نویس به معنی پذیرش قرارداد نیست");
-    expect(navigation.text).toContain("شرایط بیعانه و کمیسیون فروشنده");
+    expect(navigation.text).toContain("دیدن این پیش‌نویس به معنی قبول قرارداد نیست");
+    expect(navigation.text).toContain("قرارداد و کارمزد");
     expect(navigation.text).not.toContain("کارمزد خدمات ثابت ۷٪");
     expect(navigation.text).not.toContain("rinovyx-service-fee-7-percent-v1");
     expect(navigation.text).not.toContain('depositTermsButton.disabled = false');
@@ -267,8 +367,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="order-shipping-panel"');
-    expect(page.text).toContain("لینک اصلی فروشگاه با کانال شبکه‌های اجتماعی فروشنده");
-    expect(page.text).toContain("لینک رهگیری‌شده «شبکه‌های اجتماعی فروشنده»");
+    expect(page.text).toContain('option value="store">لینک اصلی فروشگاه');
+    expect(page.text).toContain('option value="seller_social">اینستاگرام و شبکه‌های اجتماعی');
     expect(page.text).toContain("اطلاعات ارسال");
     expect(page.text).toContain('if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push');
     expect(page.text).not.toContain('if(canUpdateOrders && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال"');
@@ -283,37 +383,31 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
-    expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
-    expect(page.text).toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
+    expect(page.text).not.toContain('id="commission-payment-form"');
+    expect(page.text).not.toContain('id="commission-statement-list"');
+    expect(page.text).not.toContain("/commission/statements");
+    expect(page.text).not.toContain("/commission/receivables");
+    expect(page.text).toContain("بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود");
+    expect(page.text).toContain("مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد");
+    expect(page.text).toContain("حقوق قانونی خریدار");
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
-  it("exposes the three required V1 assistants and exactly eight product categories", async () => {
+  it("exposes only Rina as the V1 assistant and exactly eight product categories", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('href="#seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant"');
-    expect(page.text).toContain('id="seller-assistant-form"');
-    expect(page.text).toContain('id="seller-reply-form"');
-    expect(page.text).toContain('id="seller-reply-product"');
-    expect(page.text).toContain('products.map(item => ({ id: item.productId, name: item.name }))');
-    expect(page.text).toContain('hasSelectedCapability("canSuggestSalesReplies")');
-    expect(page.text).toContain('api("/marketing/agent/reply-suggestion?tenantId="');
-    expect(page.text).toContain("suggestion.externalMessageSent !== false");
-    expect(page.text).toContain("این فقط پیش‌نویس است؛ پیام برای مشتری ارسال نشده است.");
-    expect(page.text).toContain('assistantRole: "seller"');
+    expect(page.text).not.toContain('href="#seller-assistant"');
+    expect(page.text).not.toContain('id="seller-assistant"');
     expect(page.text).toContain("function clearTenantAssistantUi()");
     expect(page.text).toContain("tenantContextGeneration += 1");
-    expect(page.text).toContain("sellerAssistantConversationId = null");
     expect(page.text).toContain("rinaConversationId = null");
-    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(2);
-    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(4);
+    expect(page.text.match(/const conversationGeneration = tenantContextGeneration;/g) ?? []).toHaveLength(1);
+    expect(page.text.match(/conversationGeneration !== tenantContextGeneration \|\| tenantId !== selectedTenantId/g) ?? []).toHaveLength(2);
     expect(page.text).toContain('id="marketing-agent"');
     expect(page.text).toContain('href="#marketing-agent"');
     const marketplace = await request(app).get("/marketplace");
     expect(marketplace.status).toBe(200);
-    expect(marketplace.text).toContain('id="buyer-assistant"');
+    expect(marketplace.text).not.toContain('id="buyer-assistant"');
     for (const code of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor",
       "handicrafts_art", "beauty_personal_care", "food_grocery",
@@ -323,10 +417,22 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('value="tools_equipment_parts"');
   });
 
+  it("lets sellers independently select Rina's two prospect discovery tracks", async () => {
+    const page = await request(app).get("/seller");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="rina-prospect-mode-related"');
+    expect(page.text).toContain('id="rina-prospect-mode-intent"');
+    expect(page.text).toContain("relatedInput.checked=savedModes.includes(\"related_pages\")");
+    expect(page.text).toContain("intentInput.checked=savedModes.includes(\"buyer_intent\")");
+    expect(page.text).toContain("discoveryModes");
+    expect(page.text).toContain("حداقل یکی از دو مسیر شکار را انتخاب کن");
+    expect(page.text).not.toContain('discoveryModes:["related_pages","buyer_intent"]');
+  });
+
   it("exposes Rina as the V1 marketing assistant with chat and product-copy tools", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("رینا؛ دستیار بازاریابی محصول");
+    expect(page.text).toContain("رینا؛ بازاریابی");
     expect(page.text).toContain('id="rina-chat-form"');
     expect(page.text).toContain('id="rina-chat-input"');
     expect(page.text).toContain('id="marketing-agent-form"');

@@ -3,14 +3,18 @@ import { z } from "zod";
 
 const environmentSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "staging", "production"]).default("development"),
-  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging"]).default("local"),
+  RINOVYX_DEPLOYMENT_ENV: z.enum(["local", "private-staging", "free-staging"]).default("local"),
   HOST: z.string().min(1).default("127.0.0.1"),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path"),
+  AUDIT_DB_PATH: z.string().min(1).refine(isAbsolute, "AUDIT_DB_PATH must be an absolute path").optional(),
+  RINOVYX_AUDIT_STORAGE: z.enum(["sqlite", "postgres"]).default("sqlite"),
+  RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED: z.enum(["true", "false"]).default("true").transform(value => value === "true"),
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_RINA_PROSPECT_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
   DATABASE_SSL_CA: z.string().min(1).max(64 * 1024).optional(),
   DATABASE_SSL_SERVERNAME: z.string().min(1).max(253).optional(),
@@ -26,6 +30,8 @@ const environmentSchema = z.object({
   SESSION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   TRANSACTION_ENCRYPTION_KEY_BASE64: z.string().optional(),
   RATE_LIMIT_HASH_KEY_BASE64: z.string().optional(),
+  RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64: z.string().optional(),
+  RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64: z.string().optional(),
   RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY: z.string().optional(),
   RINOVYX_RINA_CONVERSATION_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_RINA_PROVIDER_BASE_URL: z.string().min(1).max(2048).optional(),
@@ -63,6 +69,51 @@ const environmentSchema = z.object({
     }
   }
 
+  if (config.RINOVYX_RINA_PROSPECT_WORKER_ENABLED) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED || !config.DATABASE_URL ||
+        config.NODE_ENV === "production") {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_RINA_PROSPECT_WORKER_ENABLED"],
+        message: "Rina prospect worker requires the non-production authenticated RINOVYX runtime."
+      });
+    }
+    if (!config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+        message: "A dedicated Rina worker database login is required when the worker is enabled."
+      });
+    } else if (config.DATABASE_URL) {
+      try {
+        const appDatabase = new URL(config.DATABASE_URL);
+        const workerDatabase = new URL(config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL);
+        if (!["postgres:", "postgresql:"].includes(workerDatabase.protocol) ||
+            !workerDatabase.hostname || !workerDatabase.password ||
+            workerDatabase.hostname !== appDatabase.hostname ||
+            workerDatabase.port !== appDatabase.port ||
+            workerDatabase.pathname !== appDatabase.pathname ||
+            workerDatabase.username !== "rinovyx_rina_worker" ||
+            workerDatabase.username === appDatabase.username ||
+            [...workerDatabase.searchParams.keys()].some(key => key.toLowerCase().startsWith("ssl"))) {
+          throw new Error("Invalid dedicated Rina worker database identity.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+          message: "Rina worker URL must target the same PostgreSQL database using the dedicated rinovyx_rina_worker login and must not override TLS options."
+        });
+      }
+    }
+  } else if (config.RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL"],
+      message: "A Rina worker database URL cannot be configured while the worker is disabled."
+    });
+  }
+
   // Production remains loopback-only. Private Staging has its own explicit
   // deployment mode and does not weaken any Production validation.
   if (config.NODE_ENV === "production" &&
@@ -74,43 +125,85 @@ const environmentSchema = z.object({
     });
   }
 
-  if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging") {
+  if (config.RINOVYX_AUDIT_STORAGE === "sqlite" && !config.AUDIT_DB_PATH) {
+    context.addIssue({
+      code: "custom",
+      path: ["AUDIT_DB_PATH"],
+      message: "An absolute AUDIT_DB_PATH is required when SQLite Audit storage is selected."
+    });
+  }
+  if (config.RINOVYX_AUDIT_STORAGE === "postgres" && !config.RINOVYX_AUTHENTICATED_API_ENABLED) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_AUDIT_STORAGE"],
+      message: "PostgreSQL Audit storage requires the authenticated PostgreSQL runtime."
+    });
+  }
+
+  if (config.RINOVYX_DEPLOYMENT_ENV === "private-staging" ||
+      config.RINOVYX_DEPLOYMENT_ENV === "free-staging") {
+    const isFreeStaging = config.RINOVYX_DEPLOYMENT_ENV === "free-staging";
     if (config.NODE_ENV !== "staging") {
       context.addIssue({
         code: "custom",
         path: ["NODE_ENV"],
-        message: "Private Staging requires NODE_ENV=staging; Production settings remain isolated."
+        message: "Staging deployment modes require NODE_ENV=staging; Production settings remain isolated."
       });
     }
     if (config.HOST !== "0.0.0.0") {
       context.addIssue({
         code: "custom",
         path: ["HOST"],
-        message: "Private Staging must bind to 0.0.0.0 for the platform ingress."
+        message: "Staging deployment modes must bind to 0.0.0.0 for platform ingress."
       });
     }
     if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) {
       context.addIssue({
         code: "custom",
         path: ["RINOVYX_AUTHENTICATED_API_ENABLED"],
-        message: "Private Staging requires the authenticated RINOVYX API."
+        message: "Staging deployment modes require the authenticated RINOVYX API."
       });
     }
-    const auditRelativePath = posix.relative("/data", posix.resolve(config.AUDIT_DB_PATH));
-    if (!auditRelativePath || auditRelativePath === "." ||
-        auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
-      context.addIssue({
-        code: "custom",
-        path: ["AUDIT_DB_PATH"],
-        message: "Private Staging Audit database must be stored under the persistent /data mount."
-      });
+    if (isFreeStaging) {
+      if (config.RINOVYX_AUDIT_STORAGE !== "postgres") {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_AUDIT_STORAGE"],
+          message: "Free Staging has no persistent disk and therefore requires PostgreSQL Audit storage."
+        });
+      }
+      if (config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED) {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED"],
+          message: "In-process deadline workers must remain disabled on a sleep-capable free web service; use a verified scheduled trigger."
+        });
+      }
+    } else {
+      if (config.RINOVYX_AUDIT_STORAGE !== "sqlite" || !config.AUDIT_DB_PATH) {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_AUDIT_STORAGE"],
+          message: "Private Staging retains its dedicated SQLite Audit database on the persistent /data mount."
+        });
+      } else {
+        const auditRelativePath = posix.relative("/data", posix.resolve(config.AUDIT_DB_PATH));
+        if (!auditRelativePath || auditRelativePath === "." ||
+            auditRelativePath.startsWith("..") || isAbsolute(auditRelativePath)) {
+          context.addIssue({
+            code: "custom",
+            path: ["AUDIT_DB_PATH"],
+            message: "Private Staging Audit database must be stored under the persistent /data mount."
+          });
+        }
+      }
     }
     if (config.DATABASE_SSL === "disable" || !config.DATABASE_SSL_CA ||
         !config.DATABASE_SSL_SERVERNAME) {
       context.addIssue({
         code: "custom",
         path: ["DATABASE_SSL"],
-        message: "Private Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
+        message: "Staging requires PostgreSQL TLS with an explicit CA and DNS server name."
       });
     }
   }
@@ -157,6 +250,38 @@ const environmentSchema = z.object({
 
   if (!config.RINOVYX_AUTHENTICATED_API_ENABLED) return;
 
+  // Neon migration credentials are intentionally privileged and must never be
+  // accepted as the authenticated application's runtime database identity.
+  if (config.DATABASE_URL) {
+    try {
+      const databaseUsername = decodeURIComponent(new URL(config.DATABASE_URL).username).toLowerCase();
+      if (databaseUsername === "rinovyx_app") {
+        context.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "The rinovyx_app identity is migration-only and cannot be used by the authenticated application runtime."
+        });
+      }
+    } catch {
+      // Connection-string syntax is validated by the PostgreSQL pool boundary.
+    }
+  }
+
+  if (config.RINOVYX_AUDIT_STORAGE === "postgres" && config.DATABASE_URL) {
+    try {
+      const databaseUsername = decodeURIComponent(new URL(config.DATABASE_URL).username).toLowerCase();
+      if (databaseUsername !== "rinovyx_runtime") {
+        context.addIssue({
+          code: "custom",
+          path: ["DATABASE_URL"],
+          message: "PostgreSQL Audit storage requires the dedicated rinovyx_runtime login."
+        });
+      }
+    } catch {
+      // Connection-string syntax is validated by the PostgreSQL pool boundary.
+    }
+  }
+
   if (config.NODE_ENV === "production") {
     context.addIssue({
       code: "custom",
@@ -164,12 +289,12 @@ const environmentSchema = z.object({
       message: "Authenticated RINOVYX runtime activation is restricted to non-production environments."
     });
   }
-  if (config.RINOVYX_DEPLOYMENT_ENV !== "private-staging" &&
+  if (!["private-staging", "free-staging"].includes(config.RINOVYX_DEPLOYMENT_ENV) &&
       !["127.0.0.1", "::1", "localhost"].includes(config.HOST)) {
     context.addIssue({
       code: "custom",
       path: ["HOST"],
-      message: "Private authenticated runtime must bind to loopback unless explicit Private Staging mode is selected."
+      message: "Authenticated runtime must bind to loopback unless an explicit staging deployment mode is selected."
     });
   }
 
@@ -217,24 +342,56 @@ const environmentSchema = z.object({
     }
   }
 
+  const otpKeyNames = [
+    "RINOVYX_PHONE_OTP_CHALLENGE_HMAC_KEY_BASE64",
+    "RINOVYX_PHONE_OTP_PHONE_FINGERPRINT_HMAC_KEY_BASE64"
+  ] as const;
+  const configuredOtpKeys = otpKeyNames.map(key => config[key]);
+  if (configuredOtpKeys.some(value => value !== undefined) &&
+      configuredOtpKeys.some(value => value === undefined || value.length === 0)) {
+    for (const key of otpKeyNames) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Both dedicated phone OTP HMAC keys must be configured together."
+      });
+    }
+  }
+  for (const key of otpKeyNames) {
+    const value = config[key];
+    if (value === undefined) continue;
+    const decoded = Buffer.from(value, "base64");
+    if (!/^[A-Za-z0-9+/]{43}=$/.test(value) ||
+        decoded.length !== 32 ||
+        decoded.toString("base64") !== value) {
+      context.addIssue({
+        code: "custom",
+        path: [key],
+        message: "Phone OTP key must be canonical base64 encoding of exactly 32 bytes."
+      });
+    }
+  }
+
   const configuredKeys = [
     config.SESSION_ENCRYPTION_KEY_BASE64,
     config.TRANSACTION_ENCRYPTION_KEY_BASE64,
     config.RATE_LIMIT_HASH_KEY_BASE64,
-    config.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY
-  ];
-  if (configuredKeys.every((value) => typeof value === "string") &&
-      new Set(configuredKeys).size !== configuredKeys.length) {
+    config.RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY,
+    ...configuredOtpKeys
+  ].filter((value): value is string => typeof value === "string");
+  if (new Set(configuredKeys).size !== configuredKeys.length) {
     for (const key of [
       "SESSION_ENCRYPTION_KEY_BASE64",
       "TRANSACTION_ENCRYPTION_KEY_BASE64",
       "RATE_LIMIT_HASH_KEY_BASE64",
-      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY"
+      "RINOVYX_BUYER_CONTACT_ENCRYPTION_KEY",
+      ...otpKeyNames
     ] as const) {
+      if (config[key] === undefined) continue;
       context.addIssue({
         code: "custom",
         path: [key],
-        message: "Session, transaction, rate-limit and buyer-contact keys must be independent values."
+        message: "Session, transaction, rate-limit, buyer-contact and phone OTP keys must be independent values."
       });
     }
   }

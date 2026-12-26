@@ -6,7 +6,6 @@ import { markDurableAiProviderUsageDispatched, markDurableAiProviderUsageUnknown
 import type { Pool } from "pg";
 import { getAuthenticatedPrincipal, type AuthenticatedPrincipal } from "../core/authenticated-principal.js";
 import { createRinovyxRinaToolRegistry } from "../core/rinovyx-rina-tool-registry.js";
-import { RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT } from "../core/rinovyx-rina-conversation-runtime.js";
 import { RinovyxRinaConversationCapabilityUnavailableError, type RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
 import { createPostgresRinovyxRinaConversationStore } from "../persistence/postgres-rinovyx-rina-conversation-store.js";
 import { createPostgresRinovyxRinaCatalog } from "../persistence/postgres-rinovyx-rina-catalog.js";
@@ -20,6 +19,7 @@ import { MerchantSuspendedError, TenantAuthorizationError, TenantPersistenceErro
 import { PostgresSecurityAuditSink } from "../security/postgres-security-audit-sink.js";
 import { runAuthorizedTenantOperation } from "../security/authorized-tenant-operation.js";
 import { recordSecurityAuditEvent } from "../security/security-audit.js";
+import { createPostgresRinovyxRinaLeadQueue } from "../persistence/postgres-rinovyx-rina-lead-queue.js";
 
 interface ProductContextRow {
   readonly store_name: string;
@@ -315,16 +315,16 @@ export function createRinovyxMarketingAgentRouter(
     if (Object.keys(input).some(key => !["conversationId", "message", "assistantRole"].includes(key)) ||
         typeof input.conversationId !== "string" || !UUID.test(input.conversationId) ||
         typeof input.message !== "string" || !input.message.trim() || input.message.length > 4_000 ||
-        (input.assistantRole !== undefined && input.assistantRole !== "marketing" && input.assistantRole !== "seller") ||
+        (input.assistantRole !== undefined && input.assistantRole !== "marketing") ||
         /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(input.message)) {
       response.status(400).json({ error: "invalid_rina_conversation_fields" });
       return;
     }
     const conversationId = input.conversationId;
     const message = input.message;
-    const assistantRole = input.assistantRole === "seller" ? "seller" : "marketing";
-    const accessPermission = assistantRole === "seller" ? "marketing.read" : "marketing.manage";
-    const systemPrompt = assistantRole === "seller" ? RINOVYX_SELLER_ASSISTANT_SYSTEM_PROMPT : undefined;
+    const assistantRole = "marketing" as const;
+    const accessPermission = "marketing.manage" as const;
+    const systemPrompt = undefined;
 
     const idempotencyKey = request.header("Idempotency-Key") ?? null;
     if (idempotencyKey === null) {
@@ -642,6 +642,138 @@ export function createRinovyxMarketingAgentRouter(
     }).catch(error => fail(response, error));
   });
 
+
+  // Seller consent is explicit and disabled by default. This preference controls
+  // eligibility only; it does not activate sources or imply a live search.
+  router.get("/marketing/agent/prospect-preferences", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.read",
+      audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          enabled: boolean;
+          discovery_modes: string[];
+        }>(
+          `SELECT enabled, discovery_modes
+             FROM public.rinovyx_rina_prospect_preferences
+            WHERE tenant_id = $1 AND user_id = $2::uuid
+            LIMIT 1`,
+          [tenantId, principal.userId]
+        );
+        return rows[0] ?? { enabled: false, discovery_modes: ["related_pages", "buyer_intent"] };
+      }
+    }).then(preferences => response.status(200).json({
+      enabled: preferences.enabled,
+      discoveryModes: preferences.discovery_modes
+    })).catch(error => fail(response, error));
+  });
+
+  router.put("/marketing/agent/prospect-preferences", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const body: unknown = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      response.status(400).json({ error: "invalid_prospect_preferences" }); return;
+    }
+    const input = body as Record<string, unknown>;
+    const allowedKeys = new Set(["enabled", "discoveryModes"]);
+    const modes = input.discoveryModes === undefined
+      ? ["related_pages", "buyer_intent"]
+      : input.discoveryModes;
+    if (Object.keys(input).some(key => !allowedKeys.has(key)) ||
+        typeof input.enabled !== "boolean" ||
+        !Array.isArray(modes) || modes.length < 1 || modes.length > 2 ||
+        modes.some(mode => mode !== "related_pages" && mode !== "buyer_intent") ||
+        new Set(modes).size !== modes.length) {
+      response.status(400).json({ error: "invalid_prospect_preferences" }); return;
+    }
+    const correlationId = randomUUID();
+    void runAuthorizedTenantOperation({
+      pool: tenantPool,
+      principal,
+      tenantId,
+      resourceTenantId: tenantId,
+      permission: "marketing.manage",
+      audit: { sink: auditSink, correlationId },
+      execute: async transaction => {
+        const rows = await transaction.query<{
+          enabled: boolean;
+          discovery_modes: string[];
+        }>(
+          `INSERT INTO public.rinovyx_rina_prospect_preferences
+             (tenant_id,user_id,enabled,discovery_modes)
+           VALUES ($1,$2::uuid,$3,$4::text[])
+           ON CONFLICT (tenant_id,user_id) DO UPDATE
+             SET enabled = EXCLUDED.enabled,
+                 discovery_modes = EXCLUDED.discovery_modes,
+                 updated_at = clock_timestamp()
+           RETURNING enabled, discovery_modes`,
+          [tenantId, principal.userId, input.enabled, modes]
+        );
+        await recordSecurityAuditEvent(auditSink, {
+          type: "privileged.action",
+          outcome: "succeeded",
+          correlationId,
+          actorUserId: principal.userId,
+          tenantId,
+          resourceType: "rinovyx.rina.prospect_preferences",
+          resourceId: principal.userId
+        }, transaction);
+        const saved = rows[0];
+        if (!saved) throw new Error("Rina prospect preferences were not persisted.");
+        return saved;
+      }
+    }).then(preferences => response.status(200).json({
+      saved: true,
+      enabled: preferences.enabled,
+      discoveryModes: preferences.discovery_modes
+    })).catch(error => fail(response, error));
+  });
+
+  // Seller-facing Rina prospect review queue. Discovery ingestion is intentionally
+  // worker-only; these routes expose only tenant-scoped public evidence pointers.
+  router.get("/marketing/agent/leads", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const rawLimit = request.query.limit;
+    if (rawLimit !== undefined && (typeof rawLimit !== "string" || !/^\d{1,2}$/u.test(rawLimit))) {
+      response.status(400).json({ error: "invalid_limit" }); return;
+    }
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
+    void queue.listPending({ tenantId, subjectId: principal.userId }, rawLimit === undefined ? 30 : Number(rawLimit))
+      .then(leads => response.status(200).json({ leads, count: leads.length }))
+      .catch(error => fail(response, error));
+  });
+
+  router.post("/marketing/agent/leads/:leadId/review", (request: Request, response: Response): void => {
+    const principal = getAuthenticatedPrincipal(request);
+    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
+    const tenantId = tenantSelector(request, response);
+    if (!tenantId) return;
+    const leadId = request.params.leadId;
+    const body: unknown = request.body;
+    if (typeof leadId !== "string" || !UUID.test(leadId) || !body || typeof body !== "object" || Array.isArray(body) ||
+        !["approved", "rejected"].includes(String((body as Record<string, unknown>).decision))) {
+      response.status(400).json({ error: "invalid_lead_review" }); return;
+    }
+    const queue = createPostgresRinovyxRinaLeadQueue({ pool, principal, auditSink, correlationId: randomUUID() });
+    void queue.review({ tenantId, subjectId: principal.userId, leadId }, (body as { decision: "approved" | "rejected" }).decision)
+      .then(updated => response.status(updated ? 200 : 404).json(updated ? { reviewed: true, crmCustomerId: updated.crmCustomerId } : { error: "lead_not_found" }))
+      .catch(error => fail(response, error));
+  });
 
   // V1 deliberately excludes campaign-to-order attribution and performance claims.
   router.get("/marketing/agent/performance", (request: Request, response: Response): void => {

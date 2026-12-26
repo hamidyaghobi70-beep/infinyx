@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { createRinovyxAuthenticatedApiRouter } from "../../src/api/rinovyx-authenticated-router.js";
 
 describe("RINOVYX authenticated API router", () => {
-  it("composes the approved manual MVP endpoints under the protected /api mount", () => {
+  it("composes only the current buyer-paid platform finance and active seller endpoints", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
@@ -15,26 +15,49 @@ describe("RINOVYX authenticated API router", () => {
       }));
 
     expect(routes).toEqual([
-      { path: "/finance/commission-reviews", methods: ["get"] },
-      { path: "/finance/settlements", methods: ["get"] },
       { path: "/finance/capabilities", methods: ["get"] },
       { path: "/finance/deposit-declarations", methods: ["get"] },
       { path: "/finance/deposit-declarations/:declarationId", methods: ["get"] },
       { path: "/finance/deposit-declarations/:declarationId/verify", methods: ["post"] },
       { path: "/finance/deposit-declarations/:declarationId/reject", methods: ["post"] },
-      { path: "/finance/payment-submissions", methods: ["get"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId", methods: ["get"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
-      { path: "/finance/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
+      { path: "/finance/buyer-wallet-credit-approvals", methods: ["post"] },
+      { path: "/finance/refunds", methods: ["get"] },
+      { path: "/finance/refunds/:orderId/:refundReference", methods: ["get"] },
+      { path: "/finance/refunds/:orderId/:refundReference/evidence", methods: ["get"] },
+      { path: "/finance/refunds/:orderId/beneficiary", methods: ["post"] },
+      { path: "/finance/refunds/:orderId/complete", methods: ["post"] },
+      { path: "/finance/buyer-fee-cash-declarations", methods: ["get"] },
+      { path: "/finance/buyer-fee-cash-declarations/:declarationId/verify", methods: ["post"] },
+      { path: "/finance/buyer-fee-cash-declarations/:declarationId/reject", methods: ["post"] },
+      { path: "/seller-identity-verifications", methods: ["post"] },
       { path: "/customer-cases", methods: ["get"] },
       { path: "/customer-cases/:caseId", methods: ["get"] },
       { path: "/purchase-notifications", methods: ["get"] },
       { path: "/purchase-notifications/:notificationId/read", methods: ["post"] },
-      { path: "/companion/turn", methods: ["post"] },
+      { path: "/customer-reviews", methods: ["get"] },
+      { path: "/customer-reviews/:reviewId/moderate", methods: ["post"] },
       { path: "/tenant", methods: ["post"] },
       { path: "/tenant/profile", methods: ["get"] },
       { path: "/tenant/members", methods: ["get"] },
       { path: "/tenant/members/:membershipId/status", methods: ["patch"] },
+      { path: "/buyer/orders/:orderId/claim", methods: ["post"] },
+      { path: "/buyer/orders/:orderId/fee-checkout-quote", methods: ["get"] },
+      { path: "/buyer/orders/:orderId/fee-checkouts", methods: ["post"] },
+      { path: "/buyer/fee-checkouts/:checkoutId/cash-declarations", methods: ["post"] },
+      { path: "/buyer/fee-checkouts/:checkoutId/capture", methods: ["post"] },
+      { path: "/buyer/wallet", methods: ["get"] },
+      { path: "/buyer/wallet/credit-offers", methods: ["get"] },
+      { path: "/buyer/wallet/entries", methods: ["get"] },
+      { path: "/buyer/saved-items", methods: ["get"] },
+      { path: "/buyer/saved-items/products/:productId", methods: ["post"] },
+      { path: "/buyer/saved-items/products/:productId", methods: ["delete"] },
+      { path: "/buyer/saved-items/sellers/:tenantId", methods: ["post"] },
+      { path: "/buyer/saved-items/sellers/:tenantId", methods: ["delete"] },
+      { path: "/buyer/preferences", methods: ["get"] },
+      { path: "/buyer/preferences", methods: ["put"] },
+      { path: "/buyer/saved-searches", methods: ["get"] },
+      { path: "/buyer/saved-searches", methods: ["post"] },
+      { path: "/buyer/saved-searches/:searchId", methods: ["delete"] },
       { path: "/workspaces", methods: ["get"] },
       { path: "/workspaces/:tenantId/dashboard", methods: ["get"] },
       { path: "/store/dashboard", methods: ["get"] },
@@ -63,6 +86,7 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/orders/:orderId/fulfillment", methods: ["get"] },
       { path: "/store/orders/:orderId/fulfillment/advance", methods: ["post"] },
       { path: "/store/orders/:orderId/delivery-notice", methods: ["post"] },
+      { path: "/store/orders/:orderId/delivery-deadline-extension", methods: ["post"] },
       { path: "/store/customers", methods: ["get"] },
       { path: "/store/customers", methods: ["post"] },
       { path: "/store/customers/:customerId", methods: ["patch"] },
@@ -83,52 +107,49 @@ describe("RINOVYX authenticated API router", () => {
       { path: "/store/orders/:orderId/cancel", methods: ["post"] },
       { path: "/store/orders/:orderId/customer-cases", methods: ["get"] },
       { path: "/store/orders/:orderId/customer-cases/:caseId/respond", methods: ["post"] },
-      { path: "/marketing/campaigns", methods: ["get"] },
-      { path: "/marketing/campaigns", methods: ["post"] },
-      { path: "/marketing/campaigns/:campaignId", methods: ["patch"] },
-      { path: "/marketing/campaigns/:campaignId/generate-draft", methods: ["post"] },
+      { path: "/store/reviews", methods: ["get"] },
+      { path: "/store/reviews/:reviewId/respond", methods: ["post"] },
       { path: "/marketing/agent/catalog-search", methods: ["get"] },
       { path: "/marketing/agent/catalog/:productId", methods: ["get"] },
       { path: "/marketing/agent/conversation", methods: ["post"] },
       { path: "/marketing/agent/draft", methods: ["post"] },
+      { path: "/marketing/agent/prospect-preferences", methods: ["get"] },
+      { path: "/marketing/agent/prospect-preferences", methods: ["put"] },
+      { path: "/marketing/agent/leads", methods: ["get"] },
+      { path: "/marketing/agent/leads/:leadId/review", methods: ["post"] },
       { path: "/marketing/agent/performance", methods: ["get"] },
-      { path: "/marketing/agent/reply-suggestion", methods: ["post"] },
       { path: "/commission/policy", methods: ["get"] },
       { path: "/commission/policy/accept", methods: ["post"] },
-      { path: "/commission/rates", methods: ["post"] },
-      { path: "/commission/statements", methods: ["get"] },
-      { path: "/commission/receivables", methods: ["get"] },
-      { path: "/commission/orders/:orderId/assess", methods: ["post"] },
-      { path: "/commission/settlements/close", methods: ["post"] },
-      { path: "/commission/statements/:statementId/payment-submissions", methods: ["post"] },
-      { path: "/commission/payment-submissions/:paymentSubmissionId/verify", methods: ["post"] },
-      { path: "/commission/payment-submissions/:paymentSubmissionId/reject", methods: ["post"] },
-      { path: "/commission/suspensions/start", methods: ["post"] },
-      { path: "/commission/suspensions/reactivate", methods: ["post"] },
-      { path: "/commission/disputes", methods: ["get"] },
-      { path: "/commission/assessments/:assessmentId/disputes", methods: ["post"] },
-      { path: "/commission/disputes/:disputeId/review", methods: ["post"] },
-      { path: "/commission/adjustments", methods: ["get"] },
-      { path: "/commission/disputes/:disputeId/adjustments", methods: ["post"] },
-      { path: "/commission/adjustments/:adjustmentId/approve", methods: ["post"] },
-      { path: "/commission/adjustments/:adjustmentId/post", methods: ["post"] }
+      { path: "/seller/deposit-terms", methods: ["get"] },
+      { path: "/seller/deposit-terms/accept", methods: ["post"] },
     ]);
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/settlements" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/commission-reviews" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/commission/receivables" }));
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/commission/rates" }));
+    expect(routes.some(route => String(route.path).startsWith("/commission/orders/"))).toBe(false);
+    expect(routes).not.toContainEqual(expect.objectContaining({ path: "/finance/payment-submissions" }));
+    expect(routes.some(route => String(route.path).startsWith("/commission/disputes"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/adjustments"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/suspensions"))).toBe(false);
+    expect(routes.some(route => String(route.path).startsWith("/commission/statements"))).toBe(false);
   });
 
-  it("exposes the marketing and seller assistant APIs without deferred analytics or recovery agents", () => {
+  it("exposes the Rina marketing assistant without deferred buyer and seller assistants", () => {
     const pool = { connect() {}, query() {} } as unknown as Pool;
     const router = createRinovyxAuthenticatedApiRouter(pool);
     const mounted = router.stack.flatMap(layer => layer.handle.stack ?? []);
     const paths = mounted.filter(layer => layer.route).map(layer => layer.route.path);
 
+    expect(paths).not.toContain("/companion/turn");
     expect(paths).toContain("/marketing/agent/draft");
-    expect(paths).not.toContain("/marketing/agent/leads");
-    expect(paths).not.toContain("/marketing/agent/leads/:leadId/review");
+    expect(paths).toContain("/marketing/agent/leads");
+    expect(paths).toContain("/marketing/agent/leads/:leadId/review");
     expect(paths).toContain("/marketing/agent/conversation");
     expect(paths).toContain("/marketing/agent/performance");
     expect(paths).not.toContain("/marketing/agent/analysis/summary");
     expect(paths).not.toContain("/marketing/agent/recovery/suggest");
-    expect(paths).toContain("/marketing/agent/reply-suggestion");
+    expect(paths).not.toContain("/marketing/agent/reply-suggestion");
     expect(paths).not.toContain("/analytics/agent/summary");
     expect(paths).not.toContain("/sales/assistant/reply-suggestion");
   });

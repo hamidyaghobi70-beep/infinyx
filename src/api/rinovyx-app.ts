@@ -4,9 +4,8 @@ import type { AuthenticatedApiAppOptions } from "./authenticated-app.js";
 import { createAuthenticatedApiApp } from "./authenticated-app.js";
 import { createRinovyxAuthenticatedApiRouter } from "./rinovyx-authenticated-router.js";
 import { createRinovyxPublicStorefrontRouter } from "./rinovyx-public-storefront-router.js";
-import { createRinovyxBuyerAssistantRouter } from "./rinovyx-buyer-assistant-router.js";
-import type { RinovyxRinaLanguageProvider } from "../core/rinovyx-rina-conversation-runtime.js";
 import { createRinovyxBuyerOrderCaseRouter } from "./rinovyx-buyer-order-case-router.js";
+import { createRinovyxPublicReviewRouter } from "./rinovyx-review-router.js";
 import { createRinovyxPublicAgenticApi } from "./rinovyx-public-agentic-api-router.js";
 import { createRinovyxAgenticApiKeyManagementRouter } from "./rinovyx-agentic-api-key-management-router.js";
 import type { RinovyxSellerStoreCapabilityPort } from "../core/rinovyx-seller-store-capability.js";
@@ -17,6 +16,7 @@ import type { RinovyxOrderInventoryCapabilityPort } from "../core/rinovyx-order-
 import type { RinovyxOrderStateTransitionCapabilityPort } from "../core/rinovyx-order-state-transition-capability.js";
 import type { RinovyxMarketingAgentCapabilityPort } from "../core/rinovyx-marketing-agent-capability.js";
 import type { RinovyxRinaConversationCapabilityPort } from "../core/rinovyx-rina-conversation-capability.js";
+import type { RinovyxPhoneOtpSecrets, RinovyxSmsProvider } from "../core/rinovyx-phone-otp.js";
 
 export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions, "router" | "agenticPublicApi"> & {
   /** External bearer-key API remains off unless an operator explicitly opts in. */
@@ -38,8 +38,10 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
   readonly marketingAgentCapability?: RinovyxMarketingAgentCapabilityPort;
   /** Core-lifecycle-owned Rina multi-turn conversation capability. */
   readonly rinaConversationCapability?: RinovyxRinaConversationCapabilityPort;
-  /** Reuses the opt-in local provider for the public-catalogue-only buyer assistant. */
-  readonly buyerAssistantProvider?: RinovyxRinaLanguageProvider;
+  /** Optional provider-neutral SMS delivery port; omitted until a provider is configured. */
+  readonly phoneOtpProvider?: RinovyxSmsProvider;
+  /** Dedicated OTP HMAC keys; never reuse session or rate-limit keys. */
+  readonly phoneOtpSecrets?: RinovyxPhoneOtpSecrets;
 };
 
 /**
@@ -53,12 +55,9 @@ export type RinovyxAuthenticatedApiAppOptions = Omit<AuthenticatedApiAppOptions,
 export async function createRinovyxAuthenticatedApiApp(
   options: RinovyxAuthenticatedApiAppOptions
 ): Promise<Express> {
-  const companionRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-companion");
-  const buyerAssistantRateLimitStore = new PostgresRateLimitStore(options.pool, options.rateLimitHashKey, "rinovyx-buyer-assistant");
   const router = createRinovyxAuthenticatedApiRouter(
     options.pool,
     options.oidc.platformFinanceMfaPolicy,
-    companionRateLimitStore,
     options.sellerStoreCapability,
     options.orderReadCapability,
     options.orderDraftCapability,
@@ -66,7 +65,12 @@ export async function createRinovyxAuthenticatedApiApp(
     options.orderInventoryCapability,
     options.marketingAgentCapability,
     options.orderStateTransitionCapability,
-    options.rinaConversationCapability
+    options.rinaConversationCapability,
+    {
+      ...(options.phoneOtpProvider ? { provider: options.phoneOtpProvider } : {}),
+      ...(options.phoneOtpSecrets ? { secrets: options.phoneOtpSecrets } : {}),
+      rateLimitHashKey: options.rateLimitHashKey
+    }
   );
   router.use(createRinovyxAgenticApiKeyManagementRouter(options.pool));
   const publicRouter = Router();
@@ -77,8 +81,12 @@ export async function createRinovyxAuthenticatedApiApp(
       `rinovyx-public-${namespace}`
     )
   }));
-  publicRouter.use(createRinovyxBuyerAssistantRouter(options.pool, options.buyerAssistantProvider, buyerAssistantRateLimitStore));
   publicRouter.use(createRinovyxBuyerOrderCaseRouter(options.pool));
+  publicRouter.use(createRinovyxPublicReviewRouter(options.pool, {
+    rateLimitStoreFactory: namespace => new PostgresRateLimitStore(
+      options.pool, options.rateLimitHashKey, `rinovyx-public-${namespace}`
+    )
+  }));
   const agenticPublicApi = options.publicAgenticApiEnabled === true
     ? createRinovyxPublicAgenticApi(options.pool, options.rateLimitHashKey)
     : undefined;

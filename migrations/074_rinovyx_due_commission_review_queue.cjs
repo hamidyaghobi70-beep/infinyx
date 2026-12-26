@@ -7,12 +7,23 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => {
   pgm.sql(`
+    -- This migration runs after 039 has removed the temporary SET membership.
+    -- Re-enable SET ROLE only for this ownership transfer; do not inherit finance privileges.
+    GRANT infinyx_platform_finance_executor TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
     GRANT SELECT (job_id, tenant_id, receipt_id, due_at, state, last_error_code, created_at)
       ON public.rinovyx_commission_suspension_outbox TO infinyx_platform_finance_executor;
     GRANT SELECT (receipt_id, tenant_id, order_id, amount_minor_units, currency_code, received_at)
       ON public.rinovyx_order_payment_receipts TO infinyx_platform_finance_executor;
     GRANT SELECT (tenant_id, order_id, status)
       ON public.orders TO infinyx_platform_finance_executor;
+
+    -- Grant schema creation only for the function-creation window. Migration 039
+    -- intentionally removed this privilege from the executor after prior ownership transfers.
+    GRANT CREATE ON SCHEMA public TO infinyx_platform_finance_executor;
+
+    -- Create the SECURITY DEFINER function while acting as its intended owner.
+    SET LOCAL ROLE infinyx_platform_finance_executor;
 
     CREATE FUNCTION public.platform_list_due_commission_reviews(p_actor_user_id uuid)
     RETURNS jsonb
@@ -73,10 +84,13 @@ exports.up = pgm => {
     END;
     $function$;
 
-    ALTER FUNCTION public.platform_list_due_commission_reviews(uuid)
-      OWNER TO infinyx_platform_finance_executor;
     REVOKE ALL ON FUNCTION public.platform_list_due_commission_reviews(uuid) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION public.platform_list_due_commission_reviews(uuid) TO infinyx_app;
+
+    -- Return to the dedicated migration login, then remove both temporary privileges.
+    RESET ROLE;
+    REVOKE CREATE ON SCHEMA public FROM infinyx_platform_finance_executor;
+    REVOKE SET OPTION FOR infinyx_platform_finance_executor FROM CURRENT_USER;
   `);
 };
 

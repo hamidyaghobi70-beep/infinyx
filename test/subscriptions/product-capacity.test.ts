@@ -8,19 +8,21 @@ import {
 } from "../../src/subscriptions/product-capacity.js";
 
 describe("RINOVYX V1.0 pilot product capacity", () => {
-  it("allows up to fifty active products by default", () => {
-    expect(getActiveProductLimit("store-a", undefined)).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
-    expect(getActiveProductLimit("store-a", "")).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
+  it("limits every store to fifteen active products by default", () => {
+    expect(DEFAULT_ACTIVE_PRODUCT_LIMIT).toBe(15);
+    expect(getActiveProductLimit("store-a", undefined)).toBe(15);
+    expect(getActiveProductLimit("store-a", "")).toBe(15);
   });
 
-  it("grants up to one hundred active products only to explicitly allowlisted pilot stores", () => {
+  it("grants up to twenty active products only to explicitly allowlisted pilot stores", () => {
     const ids = Array.from({ length: MAX_PILOT_STORES }, (_, index) => `store-${index + 1}`);
     const config = ids.join(",");
 
     for (const id of ids) {
-      expect(getActiveProductLimit(id, config)).toBe(PILOT_ACTIVE_PRODUCT_LIMIT);
+      expect(getActiveProductLimit(id, config)).toBe(20);
+      expect(PILOT_ACTIVE_PRODUCT_LIMIT).toBe(20);
     }
-    expect(getActiveProductLimit("store-11", config)).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
+    expect(getActiveProductLimit("store-6", config)).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
     expect(getActiveProductLimit("unlisted-store", config)).toBe(DEFAULT_ACTIVE_PRODUCT_LIMIT);
   });
 
