@@ -1,0 +1,151 @@
+/* RINOVYX art direction layer — original vector artwork + one consistent lilac system.
+   Presentation only: no API, workflow, permissions, payment, or data behavior changes. */
+:root{
+ --rvx-canvas:#F7F1FF;--rvx-canvas-soft:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-soft:#F3EAFE;
+ --rvx-ink:#2D1748;--rvx-ink-strong:#452064;--rvx-muted:#76628B;--rvx-line:#E5D8F5;
+ --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;
+ --rvx-champagne:#D8BD83;--rvx-shadow:0 14px 36px rgba(74,34,112,.10);
+ --rvx-glow:0 0 26px rgba(139,53,214,.18);
+ color-scheme:light;
+}
+html{scroll-behavior:smooth;scroll-padding-top:88px}
+body{
+ color:var(--rvx-ink)!important;
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.20),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.55),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-soft) 58%,#F2E9FC)!important;
+ font-family:Tahoma,"Segoe UI",sans-serif;
+}
+body :is(h1,h2,h3,h4,h5,.title,.heading,.section-title){color:var(--rvx-ink-strong)!important;text-shadow:none!important}
+body :is(p,li,label,small,.muted,.subtitle,.description,.hint,.helper-text,.meta,.footnote){color:var(--rvx-muted)}
+body :is(a){text-underline-offset:3px}
+body :is(button,input,select,textarea){font:inherit}
+body :is(input,select,textarea,.field,.form-control){
+ color:var(--rvx-ink)!important;background:#fff!important;border:1px solid #DCCBEF!important;border-radius:12px;
+}
+body :is(input,textarea)::placeholder{color:#9A89AA!important;opacity:1}
+body :is(button,.button,.btn,.primary,.primary-button,.cta,.action-button,.room-action,.login){
+ color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+ border:1px solid var(--rvx-violet)!important;border-radius:13px;
+ box-shadow:0 8px 22px rgba(112,40,216,.16);
+}
+body :is(button,.button,.btn,.primary,.primary-button,.cta,.action-button,.room-action,.login):hover:not(:disabled){
+ box-shadow:0 12px 28px rgba(112,40,216,.23)!important;filter:brightness(1.035);
+}
+body :is(button,a,input,select,textarea):focus-visible{outline:3px solid rgba(112,40,216,.55)!important;outline-offset:3px}
+body :is(.secondary,.secondary-button,.outline,.ghost,.tab,.filter-chip,.page-button){
+ color:var(--rvx-ink-strong)!important;background:#fff!important;border:1px solid var(--rvx-line)!important;box-shadow:none!important
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event){
+ color:var(--rvx-ink)!important;background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
+ border-color:var(--rvx-line)!important;box-shadow:var(--rvx-shadow);
+}
+body :is(.success,.positive,.trend-up,.text-success,[data-kind="success"],[data-status="success"],.status.success,.form-status[data-kind="success"]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+body :is(.warning,[data-kind="warning"],.notice){color:#76521D!important;background:#FBF5E9!important;border-color:#E9D9B7!important}
+body :is(.error,.danger,.negative,.text-danger,[data-kind="error"],[data-status="error"]){
+ color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important
+}
+body :is(.sidebar,.side-nav,.app-sidebar){
+ color:#FBF7FF!important;background:linear-gradient(180deg,#321052 0%,#241039 100%)!important;
+ border-color:rgba(220,190,255,.18)!important;
+}
+body :is(.sidebar,.side-nav,.app-sidebar) :is(a,strong,small,.nav-label,.nav-icon){color:#F8F1FF!important}
+body :is(.sidebar,.side-nav,.app-sidebar) :is(a.active,a:hover){
+ background:linear-gradient(100deg,rgba(168,85,247,.30),rgba(192,38,211,.17))!important;
+ border-color:rgba(220,190,255,.25)!important;box-shadow:inset -3px 0 var(--rvx-lilac)!important
+}
+body.marketplace-page .hero{
+ background:
+  radial-gradient(ellipse at 12% 90%,rgba(192,38,211,.14),transparent 44%),
+  linear-gradient(118deg,#FCF8FF 0%,#F1E5FF 52%,#FCEBFA 100%)!important;
+ border:1px solid #E5D3F6!important;box-shadow:var(--rvx-shadow);
+}
+body.marketplace-page .hero h1 em,body.marketplace-page .price b,body.marketplace-page .more{color:var(--rvx-violet)!important;text-shadow:none!important}
+body.marketplace-page .market-art{
+ isolation:isolate;position:relative;
+ background:url('/assets/rinovyx-marketplace-hero.svg') center/contain no-repeat;
+}
+body.marketplace-page .market-art:before{
+ content:"";position:absolute;inset:2% 0;z-index:-1;
+ background:radial-gradient(ellipse,rgba(192,38,211,.13),transparent 68%);
+}
+body.marketplace-page .stall{
+ background:rgba(255,255,255,.88)!important;border:1px solid #E3D0F4!important;
+ box-shadow:0 12px 28px rgba(83,40,124,.12)!important;backdrop-filter:blur(8px);
+}
+body.marketplace-page .stall .emoji{filter:saturate(.72);color:var(--rvx-violet)}
+body.marketplace-page .stall b{color:var(--rvx-ink-strong)!important}
+body.marketplace-page .stall small{color:var(--rvx-muted)!important}
+body.marketplace-page .category-chip{color:var(--rvx-ink-strong)!important;background:#fff!important;border-color:var(--rvx-line)!important}
+body.marketplace-page .category-chip.selected{color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important}
+body.marketplace-page .strips .strip,body.marketplace-page .rina{
+ color:var(--rvx-ink)!important;background:linear-gradient(120deg,#F5EDFF,#FCEEFF)!important;
+ border:1px solid var(--rvx-line)!important;box-shadow:var(--rvx-shadow)
+}
+body.marketplace-page .strip:nth-child(2){background:linear-gradient(120deg,#F1E8FF,#FCEEFF)!important}
+body.marketplace-page .product{border:1px solid var(--rvx-line)!important;background:#fff!important;box-shadow:var(--rvx-shadow)!important}
+body.marketplace-page .photo{background-color:#F1E7FF!important;background-position:center;background-size:cover}
+body.marketplace-page .product:nth-child(6n+1) .photo{background-image:url('/assets/rinovyx-product-jam.svg')!important}
+body.marketplace-page .product:nth-child(6n+2) .photo{background-image:url('/assets/rinovyx-product-pottery.svg')!important}
+body.marketplace-page .product:nth-child(6n+3) .photo{background-image:url('/assets/rinovyx-product-bakery.svg')!important}
+body.marketplace-page .product:nth-child(6n+4) .photo{background-image:url('/assets/rinovyx-product-textile.svg')!important}
+body.marketplace-page .product:nth-child(6n+5) .photo{background-image:url('/assets/rinovyx-product-care.svg')!important}
+body.marketplace-page .product:nth-child(6n) .photo{background-image:url('/assets/rinovyx-product-decor.svg')!important}
+body.marketplace-page .pbody h3{color:var(--rvx-ink-strong)!important}
+body.marketplace-page .product-description,body.marketplace-page .pbody .store{color:var(--rvx-muted)!important}
+body.marketplace-page .shop,body.marketplace-page .shop:nth-child(3n),body.marketplace-page .shop:nth-child(3n+2){
+ background:linear-gradient(145deg,#fff,#F8F1FF)!important;border:1px solid var(--rvx-line)!important;
+}
+body.marketplace-page .shop .avatar{background:linear-gradient(145deg,#F0E7FF,#FBEFFF)!important;color:var(--rvx-violet)!important}
+body.marketplace-page .save-product,body.marketplace-page .save-seller{
+ color:var(--rvx-violet)!important;background:#F7F0FF!important;border-color:#DCC5F4!important
+}
+body.marketplace-page .save-product.saved,body.marketplace-page .save-seller.saved{
+ color:var(--rvx-violet)!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+body.seller-panel-page .layout{background:transparent!important}
+body.seller-panel-page .sidebar{background:linear-gradient(180deg,#321052,#241039)!important;border-color:rgba(220,190,255,.2)!important}
+body.seller-panel-page .topbar{background:rgba(252,249,255,.9)!important;border-color:var(--rvx-line)!important;backdrop-filter:blur(18px)}
+body.seller-panel-page .stat,body.seller-panel-page .panel,body.seller-panel-page .order-count,body.seller-panel-page .follow-row,body.seller-panel-page .mvp-row{
+ background:linear-gradient(155deg,#fff,#FCF9FF)!important;color:var(--rvx-ink)!important;border:1px solid var(--rvx-line)!important;box-shadow:var(--rvx-shadow)!important
+}
+body.seller-panel-page :is(.heading h1,.section-head h2,.panel h3,.empty strong,.mvp-row-main b,.stat-value,.totals b){color:var(--rvx-ink-strong)!important}
+body.seller-panel-page :is(.stat-icon,.avatar,.seller-mobile-menu,.context-help-trigger){
+ background:linear-gradient(145deg,#F0E7FF,#FBEFFF)!important;border:1px solid #E5D8F5!important;color:var(--rvx-violet)!important
+}
+body.seller-panel-page :is(.nav-icon,.eyebrow,.stat-icon,.seller-nav-group-title,.nav-label){color:#D8B5FF!important}
+body.seller-panel-page :is(.nav a.active,.seller-nav-group a.active){
+ background:linear-gradient(100deg,rgba(168,85,247,.30),rgba(192,38,211,.17))!important;
+ border-color:rgba(220,190,255,.25)!important;box-shadow:inset -3px 0 #DCC5FF!important
+}
+body.seller-panel-page :is(.form-status[data-kind="success"],.status.success,[data-status="success"]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+body.seller-panel-page .table-panel th,body.seller-panel-page th{background:#F3EAFE!important;color:#6E5A82!important}
+body.seller-panel-page td{color:#45215F!important;border-color:#EEE5F7!important}
+body.buyer-wallet-page :is(.panel,.card,.wallet-card,.summary-card){background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page .amount{color:var(--rvx-violet)!important}
+body.buyer-wallet-page .entry{background:#FCF9FF!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page .disclaimer{color:#76521D!important;background:#FBF5E9!important;border-color:#E9D9B7!important}
+body.buyer-wallet-page .positive,body.buyer-wallet-page .status[data-kind="success"]{color:var(--rvx-violet)!important}
+body :is(.seller-room,.seller-room-icon,.room .glyph,.stat-icon){border-color:var(--rvx-line)!important}
+body :is(.seller-room:nth-child(4n+2),.seller-room:nth-child(4n+4)){--room-accent:#7028D8!important;background:linear-gradient(155deg,#fff 50%,#F5EDFF)!important}
+body :is(.seller-room:nth-child(4n+3)){--room-accent:#C026D3!important;background:linear-gradient(155deg,#fff 50%,#FCEEFF)!important}
+body :is(.room.blue,.room.cyan,.room.indigo,.room.market,.room.pink,.room.purple,.room.lilac,.room.magenta,.room.violet){
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important
+}
+body :is(.seller-room-icon,.room .glyph){color:var(--rvx-violet)!important;background:#F0E7FF!important}
+body :is(.nav-icon,.eyebrow,.stat-icon,.price,.amount,.more){color:var(--rvx-violet)!important}
+body :is(.status[data-kind="success"],.form-status[data-kind="success"]){color:var(--rvx-violet)!important}
+@media(max-width:760px){
+ body.marketplace-page .hero{border-radius:22px}
+ body.marketplace-page .market-art{min-height:230px;background-size:92% auto}
+ body.marketplace-page .product{grid-template-columns:1fr}
+ body.marketplace-page .photo{min-height:245px}
+ body.seller-panel-page main{padding-inline:14px}
+ body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card){border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
