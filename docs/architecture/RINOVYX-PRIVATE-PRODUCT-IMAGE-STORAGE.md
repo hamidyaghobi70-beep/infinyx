@@ -63,3 +63,12 @@ Migration 092 creates `rinovyx_private_product_images` with:
 6. Keep production and public checkout closed until the existing RINOVYX release gates are satisfied.
 
 No migration has been applied to any live database by this change, and no deployment or bucket configuration has been performed.
+
+
+## Staging provider status — 2026-12-26
+
+Neon Object Storage is enabled on the Frankfurt staging branch. The bucket `rinovyx-private-assets` exists and the provider reports its access level as `private`; the bucket is currently empty. The Render Blueprint declares the matching endpoint, bucket, and region, but no access key or secret has been issued or configured. The application confirmation gate remains `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED=false`, so upload and download remain fail-closed.
+
+Neon's Free plan includes 5 GB of Object Storage per project. This is compatible with the current 100 MiB per-store quota for the five-store pilot, subject to the project's network-transfer allowance. No credentials were issued and no live provider transfer was performed during this audit.
+
+Before enabling storage, independently verify private access policy, issue a least-privilege storage credential, store its secrets in the runtime secret manager, and run real-bucket PUT/HEAD/GET/DELETE and anonymous-denial tests. Only then may the operator attestation flag be changed to `true`.
