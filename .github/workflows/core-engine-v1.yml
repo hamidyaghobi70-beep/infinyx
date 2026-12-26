@@ -8,6 +8,7 @@ on:
       - fix/core-engine-shutdown-v5
       - fix/core-engine-shutdown-v6
       - fix/rinovyx-*
+      - integration/rinovyx-v1-staged-*
       - work/core-engine-v1-hardening
   pull_request:
     branches:
