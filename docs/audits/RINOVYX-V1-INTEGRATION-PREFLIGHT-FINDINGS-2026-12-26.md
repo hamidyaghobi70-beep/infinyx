@@ -174,3 +174,19 @@ New exact-head runs are pending:
 - PR #382: CI `51971611249`, Core Engine `51971611237`, Browser E2E `51971611235`.
 
 The earlier browser failure is not being hidden: the assertion was corrected to test the actual image element, and the fresh full browser suite must pass before the UI stack is considered validated.
+
+## Latest exact-head reruns after preserving legacy policy behavior (2026-12-26)
+
+The migration guard was restored to the compatibility design validated by the historical migration suite: the legacy universal family retains its 700-basis-point default for backward compatibility, while the new V1 `eight-approved-categories-v7` family is restricted to the eight approved category codes. The active V1 API and seller terms use only the new family.
+
+Current exact heads and runs:
+- PR #381 head: `91eb24cd6ccd1f1e709e3a20aa5ec7b1ad0d2721`
+  - CI: `51972163323`
+  - Core Engine: `51972163433`
+  - Browser E2E: `51972163327`
+- PR #382 head: `19cc5f5452966deab16218ceb332adec85335d09`
+  - CI: `51972176949`
+  - Core Engine: `51972176956`
+  - Browser E2E: `51972176929`
+
+At the latest refresh, PR #381 RTL E2E had passed and WebKit was in progress; PR #382 Core Engine Windows and Browser RTL had passed, with remaining jobs queued or in progress. No final all-green result is claimed.
