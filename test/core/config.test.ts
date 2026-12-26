@@ -343,6 +343,20 @@ describe("Private Alpha runtime configuration", () => {
     }
   });
 
+  it("treats an empty optional Rina worker URL as absent while disabled and rejects it when enabled", () => {
+    expect(loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "false",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: ""
+    })).toMatchObject({ RINOVYX_RINA_PROSPECT_WORKER_ENABLED: false });
+
+    expect(() => loadConfig({
+      ...privateRuntimeEnvironment(),
+      RINOVYX_RINA_PROSPECT_WORKER_ENABLED: "true",
+      RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: ""
+    })).toThrow();
+  });
+
   it("rejects a Rina prospect worker URL when disabled or without authenticated runtime", () => {
     const workerUrl = "postgres://rinovyx_rina_worker:worker-only-test@127.0.0.1:5432/rinovyx_test";
     expect(() => loadConfig({
