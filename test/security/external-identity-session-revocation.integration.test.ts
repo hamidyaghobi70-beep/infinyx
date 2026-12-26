@@ -146,10 +146,12 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       identity_outbox_table_select: boolean;
       identity_outbox_table_update: boolean;
       identity_outbox_requested_at_select: boolean;
+      identity_outbox_attempts_select: boolean;
       identity_outbox_completed_at_update: boolean;
       account_outbox_table_select: boolean;
       account_outbox_table_update: boolean;
       account_outbox_requested_at_select: boolean;
+      account_outbox_attempts_select: boolean;
       account_outbox_completed_at_update: boolean;
     }>(`
       SELECT
@@ -161,10 +163,12 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         has_table_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','SELECT') AS identity_outbox_table_select,
         has_table_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','UPDATE') AS identity_outbox_table_update,
         has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','requested_at','SELECT') AS identity_outbox_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','attempts','SELECT') AS identity_outbox_attempts_select,
         has_column_privilege('infinyx_session_revocation_executor','public.identity_session_revocation_outbox','completed_at','UPDATE') AS identity_outbox_completed_at_update,
         has_table_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','SELECT') AS account_outbox_table_select,
         has_table_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','UPDATE') AS account_outbox_table_update,
         has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','requested_at','SELECT') AS account_outbox_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','attempts','SELECT') AS account_outbox_attempts_select,
         has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','completed_at','UPDATE') AS account_outbox_completed_at_update
     `);
     expect(grants.rows[0]).toEqual({
@@ -176,10 +180,12 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       identity_outbox_table_select: false,
       identity_outbox_table_update: false,
       identity_outbox_requested_at_select: true,
+      identity_outbox_attempts_select: true,
       identity_outbox_completed_at_update: true,
       account_outbox_table_select: false,
       account_outbox_table_update: false,
       account_outbox_requested_at_select: true,
+      account_outbox_attempts_select: true,
       account_outbox_completed_at_update: true
     });
   });
