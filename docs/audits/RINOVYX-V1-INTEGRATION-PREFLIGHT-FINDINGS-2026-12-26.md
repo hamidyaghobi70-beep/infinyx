@@ -190,3 +190,9 @@ Current exact heads and runs:
   - Browser E2E: `51972176929`
 
 At the latest refresh, PR #381 RTL E2E had passed and WebKit was in progress; PR #382 Core Engine Windows and Browser RTL had passed, with remaining jobs queued or in progress. No final all-green result is claimed.
+
+### Founder-approved logo and icon provenance gate
+
+The design stack now carries forward the 2026-12-26 brand direction: violet/purple/magenta/lilac interfaces, very light lilac page backgrounds, no green, and blue/cyan/turquoise only within the unchanged logo. The brand reference document has been updated to the current saved logo reference and confirms that the app icon is a separate asset.
+
+The existing repository file `public/assets/rinovyx-official-logo.webp` is reused without modification in the homepage and seller workspace. It visually matches the saved-reference description, but its exact binary identity has not been verified against the 2026-12-26 saved reference. It is therefore treated as the current repository logo candidate, not certified as the master binary. The exact asset verification remains a release gate; no generated or altered logo substitute was created.
