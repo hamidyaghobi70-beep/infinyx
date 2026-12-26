@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="t d">
+<title id="t">تصویر فانتزی بازارچهٔ خانگی RINOVYX</title><desc id="d">سبد بازارچه با شیشه مربا، صابون دست‌ساز، عروسک بافتنی و شاخه‌های اسطوخودوس زیر سایبان یاسی.</desc>
+<defs>
+ <linearGradient id="basket" x2="0" y2="1"><stop stop-color="#D9A6F0"/><stop offset="1" stop-color="#8D38C4"/></linearGradient>
+ <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#FCE6FA"/><stop offset="1" stop-color="#D33C91"/></linearGradient>
+ <linearGradient id="soap" x2="1" y2="1"><stop stop-color="#F7E5FF"/><stop offset="1" stop-color="#C58AE6"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="10"/></filter>
+ </defs>
+ <ellipse cx="320" cy="370" rx="245" ry="27" fill="#572080" opacity=".18" filter="url(#shadow)"/>
+ <path d="M92 152h456l-28 42H120Z" fill="#8D36C1"/><path d="M104 153h62l-8 42h-46Zm124 0h62l-2 42h-62Zm124 0h62l-2 42h-62Zm124 0h62l-8 42h-46Z" fill="#F5DDFB"/>
+ <path d="M125 196h390l-26 166H151Z" fill="url(#basket)" stroke="#6D239F" stroke-width="8"/>
+ <path d="M150 225h340M145 260h350M140 295h360M135 330h370" stroke="#E8C5F6" stroke-width="7" opacity=".72"/>
+ <path d="M218 202q-4-86 104-86t104 86" fill="none" stroke="#6F239D" stroke-width="17" stroke-linecap="round"/>
+ <g transform="translate(178 95)">
+  <rect x="0" y="46" width="104" height="144" rx="20" fill="url(#glass)" stroke="#7C2C9F" stroke-width="7"/>
+  <rect x="-7" y="34" width="118" height="26" rx="9" fill="#8C3AAB"/><path d="M7 34q12-23 27 0t27 0t27 0t17 0" fill="#F3D0F0"/>
+  <rect x="16" y="95" width="72" height="55" rx="12" fill="#F9D8F0"/><path d="M31 121q18-28 37 0" fill="none" stroke="#C22C87" stroke-width="6" stroke-linecap="round"/>
+  <path d="M22 76h58" stroke="#fff" stroke-width="8" opacity=".7"/>
+ </g>
+ <g transform="translate(355 185) rotate(-8)">
+  <rect width="115" height="92" rx="24" fill="url(#soap)" stroke="#8A40B3" stroke-width="6"/>
+  <path d="M20 30q20-25 40 0t38 0" fill="none" stroke="#FDF2FF" stroke-width="8" stroke-linecap="round"/>
+  <path d="M42 60q16-18 32 0" fill="none" stroke="#B35AD0" stroke-width="6" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(280 175)">
+  <circle cx="40" cy="42" r="31" fill="#B56BCE"/><circle cx="15" cy="22" r="17" fill="#9E55BD"/><circle cx="65" cy="22" r="17" fill="#9E55BD"/>
+  <circle cx="29" cy="40" r="4" fill="#44205F"/><circle cx="51" cy="40" r="4" fill="#44205F"/><ellipse cx="40" cy="52" rx="9" ry="6" fill="#F5C4E8"/>
+  <ellipse cx="40" cy="92" rx="36" ry="30" fill="#C98ADD"/><path d="M14 78q26 20 52 0M18 97q22 18 44 0" fill="none" stroke="#8E43AF" stroke-width="4" stroke-linecap="round"/>
+ </g>
+ <g fill="none" stroke="#5C9B55" stroke-width="8" stroke-linecap="round">
+ <path d="M520 330q-25-100 35-170M540 335q5-110 70-150M510 340q-50-95-25-150"/>
+ </g>
+ <g fill="#A64CC7"><ellipse cx="546" cy="158" rx="12" ry="24"/><ellipse cx="565" cy="176" rx="12" ry="24"/><ellipse cx="532" cy="191" rx="12" ry="24"/><ellipse cx="601" cy="170" rx="12" ry="24"/><ellipse cx="584" cy="194" rx="12" ry="24"/><ellipse cx="485" cy="182" rx="12" ry="24"/><ellipse cx="496" cy="210" rx="12" ry="24"/></g>
+ <g fill="#F6DDFB" opacity=".9"><circle cx="92" cy="112" r="8"/><circle cx="120" cy="88" r="6"/><circle cx="530" cy="78" r="8"/><circle cx="570" cy="100" r="6"/><path d="M88 58l7 16 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2Z"/></g>
+</svg>
