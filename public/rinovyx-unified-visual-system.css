@@ -93,3 +93,14 @@ td{color:#45215F;border-color:#EEE5F7!important}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+/* Legacy room palette normalization: every destination uses the approved violet family. */
+.room.market,.room.blue,.room.cyan,.room.indigo,.room.pink{
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important;
+}
+.room.purple,.room.lilac,.room.magenta,.room.violet{
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important;
+}
+.room:before{background:linear-gradient(90deg,#7028D8,#C026D3,#DCC5FF)!important}
+.room .tag,.room .glyph{color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important}
+.room h3{color:#54218B!important}.room>p,.room details{color:#76628B!important}
+.room summary{color:#7028D8!important}
