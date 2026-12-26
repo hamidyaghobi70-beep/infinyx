@@ -1001,3 +1001,41 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+/* Final token cleanup for the seller workspace: remove retired cyan/blue/green theme values. */
+:root{
+ color-scheme:light!important;
+ --rvx-bg:#F7F1FF;--rvx-panel:#FFFFFF;--rvx-panel-raised:#FCF9FF;--rvx-line:#E5D8F5;
+ --rvx-white:#2D1748;--rvx-muted:#6E5A82;--rvx-purple:#7028D8;--rvx-cyan:#7028D8;
+ --rvx-blue:#7028D8;--rvx-cyan-deep:#A020C8;--rvx-focus:rgba(112,40,216,.22);
+ --bg:#F7F1FF;--surface:#FFFFFF;--surface2:#FCF9FF;--line:#E5D8F5;
+ --text:#2D1748;--muted:#6E5A82;--cyan:#7028D8;--green:#7028D8;
+}
+html:has(body.seller-panel-page){background:#F7F1FF!important;color-scheme:light!important}
+body.seller-panel-page{background-color:#F7F1FF!important;color:#2D1748!important}
+body.seller-panel-page :is(.nav-icon,.eyebrow,.stat-icon,.seller-nav-group-title,.nav-label,.context-help-trigger,.seller-help-fab .help-glyph){
+ color:#7028D8!important;
+}
+body.seller-panel-page :is(.nav a.active,.seller-nav-group a.active){
+ background:linear-gradient(100deg,rgba(112,40,216,.13),rgba(192,38,211,.07))!important;
+ border-color:rgba(112,40,216,.22)!important;box-shadow:inset -3px 0 #7028D8!important;
+}
+body.seller-panel-page :is(.nav a:hover,.seller-nav-group a:hover,.seller-nav-group a:focus-visible){
+ background:#F4EAFF!important;border-color:#DCC5F4!important;color:#54218B!important;
+}
+body.seller-panel-page :is(.stat-icon,.seller-mobile-menu,.context-help-trigger){
+ background:#F1E7FF!important;border-color:#E2D0F8!important;color:#7028D8!important;
+}
+body.seller-panel-page :is(.form-status[data-kind="success"],.status.success,[data-status="success"]){
+ color:#7028D8!important;
+}
+body.seller-panel-page :is(.form-status[data-kind="success"],.status.success){
+ background:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+body.seller-panel-page :is(.action-button,.seller-quickstart-primary,.seller-help-fab){
+ background:linear-gradient(115deg,#7028D8,#A020C8)!important;border-color:#7028D8!important;color:#fff!important;
+}
+body.seller-panel-page :is(button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible){
+ outline-color:rgba(112,40,216,.6)!important;
+}
