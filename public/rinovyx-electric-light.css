@@ -35,7 +35,7 @@ body :is(.card,.panel,.surface,.modal,.dialog,.sheet,.tile,.stat-card,.metric-ca
 body :is(.muted,.text-muted,.secondary,.caption,.helper,.field-hint,.form-hint,.status-description){color:#5e5870!important}
 body :is(.text-white,.white-text,.on-primary){color:#fff!important}
 body :is(.danger,.error,.text-danger){color:#a51668}
-body :is(.success,.text-success){color:#126b4a}
+body :is(.success,.text-success){color:#7028D8}
 body :is(:focus-visible){outline-color:#741bff}
 @media(prefers-reduced-motion:no-preference){
  body :is(.card,.panel,.tile,.room,.stat-card,.metric-card){transition:border-color .18s ease,box-shadow .18s ease}
@@ -161,7 +161,7 @@ body.marketplace-page .rina small{color:#5d4654!important}
 body.marketplace-page #marketplace-status{color:#514a65!important}
 
 body.buyer-wallet-page .status[data-kind="error"]{color:#b4233c!important}
-body.buyer-wallet-page .status[data-kind="success"]{color:#14734b!important}
+body.buyer-wallet-page .status[data-kind="success"]{color:#7136B5!important}
 
 /* Final cascade wins over the older neon identity's important declarations on the marketplace. */
 body.marketplace-page .brand small{color:#5d4654!important}
