@@ -120,3 +120,14 @@ The digest has now been recalculated from the exact string between the template 
 `3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273`.
 
 The failed run's historical migration upgrade passed after the guard correction; its single RLS integration failure was the digest mismatch above. A fresh CI, Core Engine and Browser E2E run has been queued on the corrected commit `4420ee8609d63ae343177ef8e13f7984921d8591`. Final status remains pending.
+
+### Documentation alignment and latest verification run
+
+The financial reconciliation contract and master requirements have also been updated to state that the 7% rate applies to the eight currently approved V1 categories only; future categories require a separately approved, versioned policy and valid seller acceptance.
+
+The latest draft PR #379 head is `ceaff4f726b141e41f48a87e2792dd254e0e350f`. Fresh CI, Core Engine and Browser E2E runs are pending:
+- CI: `51968730613`
+- Core Engine v1: `51968730625`
+- Browser E2E: `51968730591`
+
+The previous RLS run on commit `52d0bb3c38a56c87e051b87b26458f3f6317dea1` failed because the digest had been calculated from the TypeScript declaration prefix plus the template, rather than the exact template contents. The corrected digest is now `3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273`. The historical migration rehearsal passed after the category-guard correction; the latest corrected run must still prove the digest and RLS path together.
