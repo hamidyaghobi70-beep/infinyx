@@ -619,7 +619,7 @@ try {
       const button = document.createElement("button");
       button.className = "action-button";
       button.disabled = true;
-      document.body.append(button);
+      document.querySelector(".layout").append(button);
       const style = getComputedStyle(button);
       const result = { color: style.color, backgroundColor: style.backgroundColor };
       button.remove();
