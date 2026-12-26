@@ -205,3 +205,26 @@ The 27 tables without RLS were inspected for privileges of `rinovyx_runtime` and
 The 11 RLS-enabled/no-policy tables are platform-staff permission/role tables and internal deposit-review/refund-evidence/cleanup tables. They remain default-deny for the inspected runtime role; verify intended access paths through reviewed SECURITY DEFINER functions or explicitly scoped policies before changing anything.
 
 This scan does not establish that all application routes are correctly authorized. It is a database catalog and effective-privilege snapshot only. Keep the dedicated runtime identity and migration workflow blockers above in place until the OIDC/session grant migration and a least-privilege migration login are independently validated.
+
+
+### Render Blueprint reconciliation — 2026-12-26
+
+The repository also contains a `render.yaml` Blueprint declaration for a free web service named `rinovyx-free-staging`:
+
+- Compute plan: `free`; region: Frankfurt; automatic deploy: off.
+- It runs the Node/Express server with `npm start`, publishes the `/health` check, and is configured for PostgreSQL Audit storage.
+- The in-process delivery worker is disabled; real-money collection is explicitly false.
+- The Blueprint has no persistent disk and expects the Audit ledger in Neon.
+- It declares root and wildcard custom domains. Render documents custom domains on Free web services and two included domains on its $0 Hobby workspace plan.
+
+This is source configuration only. The connected Render workspace does not currently contain the declared `rinovyx-free-staging` web service; no Blueprint deployment has been approved or applied. The five existing Render resources remain static sites.
+
+A Free Render web service is suitable only as a staging/preview target: it spins down after 15 minutes without inbound traffic and can take about one minute to wake; its local filesystem is ephemeral and it cannot attach a persistent disk. Free web services also have monthly instance-hour limits. Do not present this as production-grade availability.
+
+The Blueprint cannot be safely activated yet:
+1. `DATABASE_URL` must use the restricted `rinovyx_runtime` login, never the privileged migration-only `rinovyx_app` login.
+2. The current Neon staging ledger is only through migration 199; the runtime grants from migration 201 and candidate migrations 200–204 remain pending.
+3. The `sync: false` TLS, OIDC, API-audience, and MFA variables require verified secret values before the service can start.
+4. The private object-storage confirmation flag is deliberately false, and real-money collection is deliberately disabled.
+
+Do not approve or apply this Blueprint until the database migration identity, runtime grants, required secrets, and free-tier behavior have been verified. No Render Blueprint, service, custom domain, or deployment was changed during this audit.
