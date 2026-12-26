@@ -922,3 +922,30 @@ body:has(.rooms) .room-action{
 }
 body:has(.rooms) .footer{background:transparent!important;color:#43206F!important}
 body:has(.rooms) .footer a{color:#7136B5!important}
+
+
+/* Seller workspace canvas and small controls: preserve light-lilac hierarchy and disabled contrast. */
+body.seller-panel-page{
+ background-color:#CDB9EE!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.10),transparent 36%),
+  linear-gradient(145deg,#CDB9EE 0%,#D6C3F0 52%,#C7B0E8 100%)!important;
+ color:#43206F!important;
+}
+body.seller-panel-page :where(.panel,.seller-room-panel,.footnote){
+ background-color:#EEDFFB!important;
+}
+body.seller-panel-page .seller-mobile-menu{
+ background-color:#F1E9FB!important;background-image:none!important;
+ color:#43206F!important;border-color:#B49AD9!important;
+}
+body.seller-panel-page button:disabled,
+body.seller-panel-page .action-button:disabled{
+ background-color:#E9DFF3!important;background-image:none!important;
+ color:#806C95!important;border-color:#B49AD9!important;
+ box-shadow:none!important;
+}
+body.buyer-wallet-page .panel,body.order-support-page .panel{
+ background-color:#EEDFFB!important;
+}
