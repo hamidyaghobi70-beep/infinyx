@@ -635,18 +635,18 @@ try {
     assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must use the shared lilac canvas");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
-    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
     await page.goto(origin);
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(247, 241, 255)");
-    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(50, 16, 82)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
-    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
@@ -668,7 +668,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
     await page.goto(`${origin}/order-support`);
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
-    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
     const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=5`);
     assert.equal(marketplaceStylesheet.status(), 200);
@@ -728,12 +728,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(247, 241, 255)");
-    assert.equal(sellerTheme.foreground, "rgb(45, 23, 72)");
-    assert.equal(sellerTheme.purple, "#741bff");
+    assert.equal(sellerTheme.background, "rgb(205, 185, 238)");
+    assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
+    assert.equal(sellerTheme.purple, "#8B35D6");
     assert.equal(sellerTheme.red, "#A02068");
     assert.equal(sellerTheme.blue, "#7028D8");
-    assert.equal(sellerTheme.violet, "#7028D8");
+    assert.equal(sellerTheme.violet, "#7136B5");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
