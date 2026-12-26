@@ -121,7 +121,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
              r.rolbypassrls AS bypasses_rls,
              has_schema_privilege(r.rolname, 'public', 'CREATE') AS has_create_schema,
              pg_has_role(r.rolname, 'infinyx_app', 'USAGE') AS inherits_app,
-             pg_has_role(r.rolname, 'rinovyx_app', 'USAGE') AS inherits_migration_login
+             CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_app')
+               THEN pg_has_role(r.rolname, 'rinovyx_app', 'USAGE') ELSE false END AS inherits_migration_login
         FROM pg_catalog.pg_roles r
        WHERE r.rolname = 'infinyx_session_revocation_executor'
     `);
