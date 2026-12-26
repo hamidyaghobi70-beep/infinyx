@@ -13,8 +13,10 @@ function migrationSql(): string {
 describe("session-revocation executor least-privilege migration 201", () => {
   it("fails closed when the functions, outboxes, or web-session table are missing", () => {
     const sql = migrationSql();
-    expect(sql).toContain("complete_identity_session_revocation(uuid,uuid)");
-    expect(sql).toContain("complete_user_account_session_revocation(uuid,uuid)");
+    expect(sql).toContain("p.proname = 'complete_identity_session_revocation'");
+    expect(sql).toContain("p.proname = 'complete_user_account_session_revocation'");
+    expect(sql).toContain("p.proargtypes[0] = uuid_type_oid");
+    expect(sql).toContain("p.proargtypes[1] = uuid_type_oid");
     expect(sql).toContain("identity_session_revocation_outbox");
     expect(sql).toContain("user_account_session_revocation_outbox");
     expect(sql).toContain("Session-revocation executor prerequisites are missing");
@@ -35,6 +37,12 @@ describe("session-revocation executor least-privilege migration 201", () => {
     expect(sql).not.toContain("'public.complete_identity_session_revocation(uuid,uuid)'::regprocedure");
     expect(sql.indexOf("SET ROLE infinyx_session_revocation_executor")).toBeLessThan(
       sql.indexOf("REVOKE ALL ON FUNCTION public.complete_identity_session_revocation")
+    );
+    expect(sql.indexOf("RESET ROLE")).toBeLessThan(
+      sql.indexOf("REVOKE CREATE ON SCHEMA public")
+    );
+    expect(sql.indexOf("REVOKE CREATE ON SCHEMA public")).toBeLessThan(
+      sql.indexOf("REVOKE infinyx_session_revocation_executor FROM CURRENT_USER")
     );
     expect(sql.indexOf("RESET ROLE")).toBeLessThan(
       sql.indexOf("REVOKE infinyx_session_revocation_executor FROM CURRENT_USER")

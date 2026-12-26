@@ -117,9 +117,6 @@ exports.up = pgm => pgm.sql(`
   -- REVOKE/COMMENT on these routines to their current owner.
   SET ROLE infinyx_session_revocation_executor;
 
-  REVOKE CREATE ON SCHEMA public
-    FROM infinyx_session_revocation_executor;
-
   REVOKE ALL ON FUNCTION public.complete_identity_session_revocation(uuid, uuid)
     FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.complete_user_account_session_revocation(uuid, uuid)
@@ -149,6 +146,10 @@ exports.up = pgm => pgm.sql(`
     IS 'Worker-only SECURITY DEFINER completion routine. Owned by infinyx_session_revocation_executor; not executable by the shared application role.';
 
   RESET ROLE;
+
+  -- The migration identity granted CREATE and must revoke that grant itself.
+  REVOKE CREATE ON SCHEMA public
+    FROM infinyx_session_revocation_executor;
 
   -- Remove the temporary owner membership only after leaving SET ROLE.
   REVOKE SET OPTION FOR infinyx_session_revocation_executor
