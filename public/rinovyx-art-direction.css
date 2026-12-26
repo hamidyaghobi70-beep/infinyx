@@ -871,3 +871,54 @@ body.marketplace-page .top .seller{
 body.marketplace-page .hero h1 em{color:#7028D8!important}
 body.marketplace-page .category-chip{color:#54218B!important}
 body.marketplace-page .category-chip.selected{color:#FFFFFF!important}
+
+
+/* Restore readable purple copy inside every lilac card; earlier legacy rules used pale text. */
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.product,.shop,.stall,.strip,.rina,.seller-quickstart) :is(p,small,label,.muted,.description,.meta,.hint,.subtitle,.helper-text,summary){
+ color:#684B8C!important;
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.product,.shop,.stall,.strip,.rina,.seller-quickstart) :is(h1,h2,h3,h4,b,strong,.title,.value){
+ color:#321052!important;
+}
+
+/* Home hub page: medium-lilac canvas, tonal hero and readable room cards. */
+body:has(.rooms){
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.10),transparent 36%),
+  linear-gradient(145deg,#CDB9EE 0%,#D6C3F0 52%,#C7B0E8 100%)!important;
+ color:#43206F!important;
+}
+body:has(.rooms) .top{
+ background:rgba(205,185,238,.94)!important;
+ border-bottom:1px solid #B49AD9!important;
+ box-shadow:0 6px 20px rgba(67,32,111,.08)!important;
+}
+body:has(.rooms) .brand :is(strong,small),body:has(.rooms) .top-note{color:#43206F!important}
+body:has(.rooms) .hero{
+ background:linear-gradient(125deg,#DCCCF4,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;
+ box-shadow:0 14px 30px rgba(67,32,111,.09)!important;
+}
+body:has(.rooms) .hero :is(h1,p){color:#43206F!important}
+body:has(.rooms) .rooms-head :is(h2,p,span){color:#43206F!important}
+body:has(.rooms) .room{
+ background:linear-gradient(150deg,#EEDFFB,#E5D7F5)!important;
+ border:1px solid #B49AD9!important;
+ box-shadow:0 12px 28px rgba(67,32,111,.10)!important;
+}
+body:has(.rooms) .room .glyph{
+ background:#F1E9FB!important;color:#7136B5!important;border:1px solid #B49AD9!important;
+}
+body:has(.rooms) .room .tag{
+ background:#F1E9FB!important;color:#54218B!important;border:1px solid #B49AD9!important;
+}
+body:has(.rooms) .room h3{color:#321052!important}
+body:has(.rooms) .room p,body:has(.rooms) .room details summary,
+body:has(.rooms) .room details p{color:#684B8C!important}
+body:has(.rooms) .room-action{
+ background:linear-gradient(112deg,#7028D8,#C026D3 72%,#F044A5)!important;
+ color:#FFFFFF!important;
+}
+body:has(.rooms) .footer{background:transparent!important;color:#43206F!important}
+body:has(.rooms) .footer a{color:#7136B5!important}
