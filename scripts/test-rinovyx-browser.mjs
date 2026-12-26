@@ -1302,7 +1302,7 @@ try {
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1);
     apiState.members.push({ role: "__proto__", status: "unexpected" });
     await page.reload();
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "room-account");await openSellerRoom(page, "storefront-management");
     await page.locator("#seller-members-list .seller-member-row").nth(2).waitFor();
     assert.match(await page.locator("#seller-members-list .seller-member-row").nth(2).textContent(), /عضو · نامشخص/u,
       "unrecognized member role/status values must use safe fallback labels");
@@ -1319,10 +1319,10 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").waitFor();
     assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").fill("فروشگاه به‌روزشده");
     await page.locator("#store-profile-form [name=businessDescription]").fill("معرفی جدید");
     await page.locator("#store-profile-form button[type=submit]").click();
@@ -1348,16 +1348,16 @@ try {
     const { page, apiState } = test;
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").waitFor();
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").fill("تلاش اول");
     await page.locator("#store-profile-form button[type=submit]").click();
     await page.locator("#store-profile-status").getByText("ذخیره مشخصات انجام نشد", { exact: false }).waitFor();
     assert.equal(apiState.sessionRequests, 2,
       "workspace bootstrap and the independent settings client each obtain their own session token");
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").fill("تلاش دوم");
     await page.locator("#store-profile-form button[type=submit]").click();
     await page.locator("#store-profile-status").getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.").waitFor();
@@ -1377,10 +1377,10 @@ try {
     await page.goto(origin);
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.holdNextProfilePatch = true;
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-form [name=name]").fill("تغییر فروشگاه الف");
     await page.locator("#store-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
@@ -1672,7 +1672,7 @@ try {
     });
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
-    await openSellerRoom(page, "room-account");
+    await openSellerRoom(page, "storefront-management");
     await page.locator("#store-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
     await openSellerRoom(page, "room-growth");
