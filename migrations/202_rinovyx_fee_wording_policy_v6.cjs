@@ -9,23 +9,23 @@ exports.up = pgm => pgm.sql(`
   INSERT INTO public.rinovyx_commission_policy_versions
     (policy_version, title, terms_digest, effective_at)
   VALUES (
-    'rinovyx-flat-7-percent-universal-categories-v6',
+    'rinovyx-flat-7-percent-eight-approved-categories-v7',
     'RINOVYX V1 fixed 7 percent fee — eight approved V1 categories; seller-controlled delivery',
-    '4a649ffe8b23accc533c283a2ee8bb95e1df1779af4d5b3092886d2d72dc4b5e',
+    'd8254d16ea1ce76fc6bbb493a63d1887b9ca3bd002373e85d3f036ddbac36fb0',
     clock_timestamp()
   );
 
   INSERT INTO public.rinovyx_commission_category_rates
     (policy_version, category_code, rate_bps)
   VALUES
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'apparel_bags_shoes', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'jewelry_accessories', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'home_kitchen_decor', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'handicrafts_art', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'beauty_personal_care', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'food_grocery', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'toys_children', 700),
-    ('rinovyx-flat-7-percent-universal-categories-v6', 'books_stationery', 700);
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'apparel_bags_shoes', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'jewelry_accessories', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'home_kitchen_decor', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'handicrafts_art', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'beauty_personal_care', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'food_grocery', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'toys_children', 700),
+    ('rinovyx-flat-7-percent-eight-approved-categories-v7', 'books_stationery', 700);
 `);
 
 exports.down = () => {
