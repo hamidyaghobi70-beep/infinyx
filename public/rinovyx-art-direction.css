@@ -1002,3 +1002,32 @@ body.seller-panel-page .seller-quickstart{
 }
 
 body.seller-panel-page .topbar a.auth-entry{color:#FFFFFF!important}
+
+
+/* Explicitly restyle the seller navigation container and its own menu surface. */
+body.seller-panel-page .layout > aside.sidebar{
+ background-color:#DCCCF4!important;
+ background-image:linear-gradient(180deg,#DCCCF4 0%,#CDB9EE 100%)!important;
+ border-color:#B49AD9!important;
+}
+body.seller-panel-page .layout > aside.sidebar > nav.nav{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+}
+body.seller-panel-page .layout > aside.sidebar > nav.nav a{
+ background:transparent!important;color:#43206F!important;border-color:transparent!important;
+}
+body.seller-panel-page .layout > aside.sidebar > nav.nav a.active{
+ background:linear-gradient(100deg,rgba(240,68,165,.18),rgba(113,54,181,.10))!important;
+ color:#321052!important;border-color:#B49AD9!important;
+ box-shadow:inset -3px 0 #F044A5!important;
+}
+body.seller-panel-page .layout > aside.sidebar > nav.nav a:hover,
+body.seller-panel-page .layout > aside.sidebar > nav.nav a:focus-visible{
+ background:#E9DDF8!important;color:#321052!important;
+}
+body.seller-panel-page .layout > aside.sidebar .nav-label{color:#684B8C!important}
+body.seller-panel-page .layout > aside.sidebar .nav-icon{color:#7136B5!important}
+body.seller-panel-page .layout > aside.sidebar .side-note{
+ background:#E9DDF8!important;border-color:#B49AD9!important;
+}
+body.seller-panel-page .layout > aside.sidebar .side-note :is(b,p){color:#684B8C!important}
