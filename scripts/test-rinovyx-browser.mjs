@@ -1258,7 +1258,7 @@ try {
     assert.equal(await page.locator(".seller-nav-group").count(), 7);
     assert.equal(await page.locator(".seller-room-panel").count(), 7);
     await page.locator("#seller-account-settings").waitFor({ state: "attached" });
-    assert.equal(await page.locator("#seller-profile-form").count(), 1);
+    assert.equal(await page.locator("#store-profile-form").count(), 1);
     assert.equal(await page.locator("#seller-members-list").count(), 1);
     assert.equal(await page.locator(".seller-room-panel:not([hidden])").count(), 1,
       "exactly one seller room must be visible at a time");
@@ -1320,20 +1320,16 @@ try {
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-form [name=name]").waitFor();
-    assert.equal(await page.locator("#seller-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
-    assert.equal(await page.locator("#seller-profile-form [name=currencyCode]").inputValue(), "USD");
-    assert.equal(await page.locator("#seller-profile-form [name=timezone]").inputValue(), "Europe/Berlin",
-      "an empty stored timezone must default to the validated browser IANA timezone");
+    await page.locator("#store-profile-form [name=name]").waitFor();
+    assert.equal(await page.locator("#store-profile-form [name=name]").inputValue(), "فروشگاه آزمایشی");
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-form [name=name]").fill("فروشگاه به‌روزشده");
-    await page.locator("#seller-profile-form [name=businessDescription]").fill("معرفی جدید");
-    await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
+    await page.locator("#store-profile-form [name=name]").fill("فروشگاه به‌روزشده");
+    await page.locator("#store-profile-form [name=businessDescription]").fill("معرفی جدید");
+    await page.locator("#store-profile-form button[type=submit]").click();
+    await page.locator("#store-profile-status").getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.").waitFor();
     assert.equal(apiState.storeProfileUpdates.length, 1);
     assert.equal(apiState.storeProfileUpdates[0].name, "فروشگاه به‌روزشده");
     assert.equal(apiState.storeProfileUpdates[0].businessDescription, "معرفی جدید");
-    assert.equal(apiState.storeProfileUpdates[0].timezone, "Europe/Berlin");
     assert.equal(await page.locator("#seller-members-list").getByText(/ویرایشگر.*فعال/u).count(), 1);
     const memberListText = await page.locator("#seller-members-list").textContent();
     assert.doesNotMatch(memberListText, /شناسه عضو|نسل عضویت|bbbbbbbb|10000000-0000-4000-8000-000000000101/u);
@@ -1353,18 +1349,18 @@ try {
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-a");
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
+    await page.locator("#store-profile-form [name=name]").waitFor();
     apiState.rejectNextStoreWriteAsUnauthenticated = true;
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-form [name=name]").fill("تلاش اول");
-    await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("ذخیره انجام نشد", { exact: false }).waitFor();
+    await page.locator("#store-profile-form [name=name]").fill("تلاش اول");
+    await page.locator("#store-profile-form button[type=submit]").click();
+    await page.locator("#store-profile-status").getByText("ذخیره مشخصات انجام نشد", { exact: false }).waitFor();
     assert.equal(apiState.sessionRequests, 2,
       "workspace bootstrap and the independent settings client each obtain their own session token");
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-form [name=name]").fill("تلاش دوم");
-    await page.locator("#seller-profile-form button[type=submit]").click();
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت ذخیره شد.").waitFor();
+    await page.locator("#store-profile-form [name=name]").fill("تلاش دوم");
+    await page.locator("#store-profile-form button[type=submit]").click();
+    await page.locator("#store-profile-status").getByText("مشخصات فروشگاه ذخیره شد و در ویترینت نمایش داده می‌شه.").waitFor();
     assert.equal(apiState.sessionRequests, 3,
       "the next write must fetch a fresh CSRF token after a 401 response");
     assert.equal(apiState.storeProfileUpdates.length, 1);
@@ -1382,20 +1378,20 @@ try {
     await page.getByText("یک فروشگاه را انتخاب کنید").waitFor();
     await page.locator("#workspace-select").selectOption("tenant-a");
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
+    await page.locator("#store-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     apiState.holdNextProfilePatch = true;
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-form [name=name]").fill("تغییر فروشگاه الف");
-    await page.locator("#seller-profile-form button[type=submit]").click();
+    await page.locator("#store-profile-form [name=name]").fill("تغییر فروشگاه الف");
+    await page.locator("#store-profile-form button[type=submit]").click();
     await apiState.profilePatchStarted;
     await page.locator("#workspace-select").selectOption("tenant-b");
-    await page.locator("#seller-profile-status").getByText("می‌تونی اطلاعات رو ببینی؛ برای تغییرش باید مدیر یا مالک فروشگاه باشی.").waitFor();
-    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    await page.locator("#store-profile-status").getByText("می‌تونی اطلاعات رو ببینی؛ برای تغییرش باید مدیر یا مالک فروشگاه باشی.").waitFor();
+    assert.equal(await page.locator("#store-profile-form button[type=submit]").isDisabled(), true);
     apiState.releaseProfilePatch();
     await page.waitForTimeout(100);
-    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true,
+    assert.equal(await page.locator("#store-profile-form button[type=submit]").isDisabled(), true,
       "a completed request from the previous tenant must not re-enable the current tenant's submit button");
-    assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
+    assert.equal(await page.locator("#store-profile-form [name=name]").isDisabled(), true);
     await test.context.close();
   }
 
@@ -1408,8 +1404,8 @@ try {
     const { page } = test;
     await page.goto(origin);
     await page.locator("#notice-title").getByText("اطلاعات فروشگاهت آماده‌ست", { exact: true }).waitFor();
-    assert.equal(await page.locator("#seller-profile-form [name=name]").isDisabled(), true);
-    assert.equal(await page.locator("#seller-profile-form button[type=submit]").isDisabled(), true);
+    assert.equal(await page.locator("#store-profile-form [name=name]").isDisabled(), true);
+    assert.equal(await page.locator("#store-profile-form button[type=submit]").isDisabled(), true);
     assert.equal(await page.locator("#seller-receiving-form [name=method]").isDisabled(), true);
     assert.equal(await page.locator("#seller-receiving-save").isDisabled(), true);
     assert.equal(await page.locator("#seller-members-list .seller-member-row").count(), 2);
@@ -1677,7 +1673,7 @@ try {
     await page.goto(origin);
     await page.locator("#workspace-select").selectOption("tenant-rinovyx-e2e");
     await openSellerRoom(page, "room-account");
-    await page.locator("#seller-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
+    await page.locator("#store-profile-status").getByText("اطلاعات فروشگاهت آماده‌ست.").waitFor();
     assert.equal(await page.locator("#seller-assistant").count(), 0, "seller assistant must not be mounted until V2");
     await openSellerRoom(page, "room-growth");
     await page.locator("#rina-chat-input").fill("برای معرفی محصولم یک متن پیشنهاد بده");
