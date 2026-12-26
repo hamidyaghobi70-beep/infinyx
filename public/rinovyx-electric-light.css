@@ -1,0 +1,43 @@
+/* RINOVYX electric-light theme: high contrast, readable text, pearl/lilac canvas */
+:root{
+ --rvx-canvas:#fbfaff;--rvx-paper:#ffffff;--rvx-ink:#211b35;--rvx-muted-ink:#5e5870;
+ --rvx-electric-purple:#741bff;--rvx-electric-magenta:#bd00d8;--rvx-electric-lilac:#a879ff;
+ --rvx-electric-blue:#075dff;--rvx-electric-cyan:#00a9df;--rvx-electric-pink:#f000c8;
+ --bg:#fbfaff;--surface:#fff;--surface2:#f5f1ff;--panel:#fff;--panel2:#f5f1ff;
+ --text:#211b35;--ink:#211b35;--muted:#5e5870;--line:#ded6ef;
+ --rvx-bg:#fbfaff;--rvx-panel:#fff;--rvx-panel-raised:#f7f3ff;--rvx-line:#ded6ef;
+ --rvx-white:#211b35;--rvx-muted:#5e5870;
+}
+html,body{background-color:#fbfaff!important;color:#211b35!important}
+body{
+ background-image:radial-gradient(ellipse at 10% 0%,rgba(168,121,255,.13),transparent 34%),radial-gradient(ellipse at 92% 10%,rgba(0,169,223,.10),transparent 32%),linear-gradient(180deg,#fbfaff,#fff 62%,#f8f5ff)!important;
+ color:#211b35!important;
+}
+body :is(p,li,dd,dt,label,th,td,figcaption,.muted,.subtle,.hint,.help-text,.description,.subtitle,.eyebrow,.meta,.secondary-text){
+ color:#514a65;
+}
+body :is(h1,h2,h3,h4,h5,h6,strong,b,.title,.heading){color:#211b35}
+body :is(input,select,textarea){
+ color:#211b35!important;background:#fff!important;border-color:#cfc4e5!important;
+}
+body :is(input,select,textarea)::placeholder{color:#716a82!important;opacity:1}
+body :is(button,.button,[role="button"],.btn-primary,.primary-button){
+ color:#fff;
+}
+body :is(a){text-underline-offset:3px}
+body :is(.card,.panel,.surface,.modal,.dialog,.sheet,.tile,.room,.stat-card,.metric-card,.order-card,.product-card,.wallet-card,.support-card,.section-card){
+ color:#211b35;
+}
+body :is(.card,.panel,.surface,.modal,.dialog,.sheet,.tile,.stat-card,.metric-card,.order-card,.product-card,.wallet-card,.support-card,.section-card){
+ background-color:#fff;
+ border-color:#ded6ef;
+}
+body :is(.muted,.text-muted,.secondary,.caption,.helper,.field-hint,.form-hint,.status-description){color:#5e5870!important}
+body :is(.text-white,.white-text,.on-primary){color:#fff!important}
+body :is(.danger,.error,.text-danger){color:#a51668}
+body :is(.success,.text-success){color:#126b4a}
+body :is(:focus-visible){outline-color:#741bff}
+@media(prefers-reduced-motion:no-preference){
+ body :is(.card,.panel,.tile,.room,.stat-card,.metric-card){transition:border-color .18s ease,box-shadow .18s ease}
+ body :is(.card,.panel,.tile,.room,.stat-card,.metric-card):hover{border-color:#a879ff;box-shadow:0 12px 30px rgba(90,45,160,.10)}
+}
