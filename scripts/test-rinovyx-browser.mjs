@@ -629,6 +629,8 @@ try {
     await page.goto(origin);
     assert.equal(await page.locator(".seller-room-photo").first().evaluate(node => node.decode().then(() => true).catch(() => false)), true, "seller workspace must load the approved RINA portrait");
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
+    assert.equal(await page.locator("body").evaluate(node => node.matches(":has(.seller-room)")), true,
+      "root seller hub canvas selector must match the actual seller-room markup");
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
