@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fbfaff">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="مرکز فرماندهی رینوویکس؛ نمای زنده و فقط‌خواندنی از کارها، تغییرات و آزمایش‌های پروژه.">
+  <title>مرکز فرماندهی رینوویکس</title>
+  <link rel="stylesheet" href="/rinovyx-command-center.css?v=1">
+  <script type="module" src="/rinovyx-command-center.js?v=1"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="بازگشت به صفحه اصلی رینوویکس">
+        <span class="brand-mark" aria-hidden="true">∞</span>
+        <span><strong>RINOVYX</strong><small>مرکز فرماندهی</small></span>
+      </a>
+      <nav class="top-actions" aria-label="پیوندهای اصلی">
+        <a class="quiet-link" href="/">صفحه اصلی</a>
+        <a class="quiet-link" href="https://github.com/hamidyaghobi70-beep/infinyx" target="_blank" rel="noopener noreferrer">مخزن پروژه ↗</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="pulse"></span> نمای واقعی از وضعیت پروژه</span>
+          <h1>ببین رینوویکس <em>کجای راهه؟</em></h1>
+          <p>اینجا می‌تونی کارهای باز، تغییرات در حال بررسی، نتیجه تست‌ها و آخرین اتفاق‌های پروژه رو یک‌جا ببینی؛ ساده و بی‌اصطلاحات پیچیده.</p>
+          <div class="hero-meta"><span id="last-updated">هنوز اطلاعاتی دریافت نشده</span><span class="source-note">اطلاعات مستقیم از GitHub · فقط مشاهده</span></div>
+        </div>
+        <button class="refresh-button" id="refresh-button" type="button"><span aria-hidden="true">↻</span> به‌روزرسانی وضعیت</button>
+      </section>
+
+      <section class="notice" id="status-notice" role="status" aria-live="polite">
+        <span class="notice-dot" aria-hidden="true"></span>
+        <span id="status-message">دارم آخرین وضعیت پروژه رو می‌گیرم…</span>
+      </section>
+
+      <section class="stats-grid" aria-label="خلاصه وضعیت">
+        <article class="stat-card stat-purple"><span class="stat-icon">⇄</span><div><span class="stat-label">تغییرات در حال بررسی</span><strong id="open-pr-count">—</strong><small>درخواست‌های تغییر باز</small></div></article>
+        <article class="stat-card stat-pink"><span class="stat-icon">☷</span><div><span class="stat-label">کارهای ثبت‌شده</span><strong id="open-issue-count">—</strong><small>موضوع‌های باز پروژه</small></div></article>
+        <article class="stat-card stat-blue"><span class="stat-icon">✓</span><div><span class="stat-label">آخرین آزمایش‌ها</span><strong id="latest-check-summary">—</strong><small>نتیجه اجراهای اخیر</small></div></article>
+        <article class="stat-card stat-cyan"><span class="stat-icon">◷</span><div><span class="stat-label">آخرین به‌روزرسانی</span><strong id="latest-commit-age">—</strong><small>آخرین تغییر ثبت‌شده</small></div></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel panel-wide">
+          <div class="panel-heading"><div><span class="panel-kicker">کارهای فنی</span><h2>تغییراتی که الان روی پروژه بازن</h2><p>هر مورد یعنی یک تغییر که هنوز بررسی یا نهایی نشده.</p></div><a class="panel-link" href="https://github.com/hamidyaghobi70-beep/infinyx/pulls" target="_blank" rel="noopener noreferrer">دیدن همه ↗</a></div>
+          <div id="pull-request-list" class="item-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading"><div><span class="panel-kicker">آزمایش و کنترل کیفیت</span><h2>آخرین نتیجه تست‌ها</h2><p>سبز یعنی موفق؛ زرد یعنی هنوز در جریانه؛ قرمز یعنی نیاز به بررسی.</p></div><a class="panel-link" href="https://github.com/hamidyaghobi70-beep/infinyx/actions" target="_blank" rel="noopener noreferrer">همه تست‌ها ↗</a></div>
+          <div id="workflow-list" class="item-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading"><div><span class="panel-kicker">فهرست کارها</span><h2>موضوع‌هایی که هنوز بازن</h2><p>کارها و ایرادهایی که در مخزن پروژه ثبت شدن.</p></div><a class="panel-link" href="https://github.com/hamidyaghobi70-beep/infinyx/issues" target="_blank" rel="noopener noreferrer">همه کارها ↗</a></div>
+          <div id="issue-list" class="item-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading"><div><span class="panel-kicker">تازه‌های پروژه</span><h2>آخرین تغییرهایی که ثبت شدن</h2><p>هر تغییر با زمان و توضیح کوتاهش نمایش داده می‌شه.</p></div><a class="panel-link" href="https://github.com/hamidyaghobi70-beep/hamidyaghobi70-beep/infinyx/commits" target="_blank" rel="noopener noreferrer">تاریخچه ↗</a></div>
+          <div id="commit-list" class="item-list"><div class="skeleton"></div><div class="skeleton"></div></div>
+        </article>
+      </section>
+
+      <section class="bottom-note">
+        <span class="note-icon">💜</span>
+        <div><strong>این صفحه چیزی رو قایم یا قشنگ‌کاری نمی‌کنه.</strong><p>اطلاعات از مخزن عمومی پروژه خونده می‌شه. این صفحه فقط‌خواندنیه؛ هیچ کدی رو تغییر نمی‌ده، چیزی رو منتشر نمی‌کنه و به اطلاعات مالی یا رمزهای محرمانه دسترسی نداره. اگر بخشی بارگذاری نشد، همون‌جا واضح بهت می‌گه.</p></div>
+      </section>
+    </main>
+    <footer><span><strong>RINOVYX</strong> · مرکز فرماندهی پروژه</span><span>ساخته‌شده برای دیدن واقعیت پروژه، نه فقط ظاهرش ✨</span></footer>
+  </div>
+</body>
+</html>
