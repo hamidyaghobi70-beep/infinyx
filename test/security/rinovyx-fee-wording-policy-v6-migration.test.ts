@@ -23,7 +23,7 @@ describe("RINOVYX fee wording policy migration 202", () => {
     expect(sql).toContain("create or replace function public.enforce_rinovyx_universal_commission_rate()");
     expect(sql).toContain("new.policy_version like 'rinovyx-flat-7-percent-universal-categories-%'");
     expect(sql).toContain("new.policy_version like 'rinovyx-flat-7-percent-eight-approved-categories-%'");
-    expect(sql).toContain("new.category_code not in");
+    expect(sql).toContain("new.category_code in");
     for (const category of [
       "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor", "handicrafts_art",
       "beauty_personal_care", "food_grocery", "toys_children", "books_stationery"
