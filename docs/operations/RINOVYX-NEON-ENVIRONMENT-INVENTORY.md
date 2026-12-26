@@ -190,3 +190,18 @@ The `rinovyx-preview` static site is not current with the UI work under review: 
 Before a functional end-to-end staging environment can be called operational, select and verify a hosting target for the Express application and any required background workers, then configure the least-privilege runtime database identity, TLS, OIDC, encryption keys, and private-storage credentials in that host's secret manager. Do not place the privileged `rinovyx_app` migration identity in the runtime's `DATABASE_URL`. Keep the static preview deployment separate from the authenticated backend deployment.
 
 This was a read-only inventory. No Render service, branch, environment variable, deploy, paid plan, or Neon resource was changed.
+
+
+### Additional read-only RLS inventory — 2026-12-26
+
+A catalog-level read-only scan of the active lowercase staging database (`rinovyx_test`) found:
+- 147 ordinary public tables.
+- 120 tables have both RLS enabled and FORCE ROW LEVEL SECURITY.
+- 27 tables do not have RLS enabled.
+- 11 tables have RLS enabled but no policy; under PostgreSQL RLS semantics these tables are default-deny for roles subject to RLS, rather than automatically public.
+
+The 27 tables without RLS were inspected for privileges of `rinovyx_runtime` and `infinyx_app`. Both roles have no SELECT/INSERT/UPDATE/DELETE access on the sensitive identity, session, platform-wallet journal, rate-limit, and audit tables in that set. Four policy/reference tables have SELECT-only grants: `rinovyx_commission_category_rates`, `rinovyx_commission_policy_versions`, `rinovyx_deposit_contract_versions`, and `rinovyx_seller_delivery_policy_state`. No write grants were observed for these roles on the 27 RLS-disabled tables.
+
+The 11 RLS-enabled/no-policy tables are platform-staff permission/role tables and internal deposit-review/refund-evidence/cleanup tables. They remain default-deny for the inspected runtime role; verify intended access paths through reviewed SECURITY DEFINER functions or explicitly scoped policies before changing anything.
+
+This scan does not establish that all application routes are correctly authorized. It is a database catalog and effective-privilege snapshot only. Keep the dedicated runtime identity and migration workflow blockers above in place until the OIDC/session grant migration and a least-privilege migration login are independently validated.
