@@ -63,3 +63,23 @@ body :is(:focus-visible){outline-color:#741bff}
 
 /* Seller panel brand slogan */
 .seller-slogan{display:inline-flex;align-items:center;margin:8px 0 12px!important;padding:9px 14px;border:1px solid #d5c2ff;border-radius:999px;background:linear-gradient(90deg,#f1e8ff,#fcecff);color:#5416b8!important;font-size:clamp(14px,1.8vw,18px)!important;font-weight:800;line-height:1.7;box-shadow:0 5px 18px rgba(116,27,255,.10)}
+
+
+/* Marketplace keeps its own joyful warm identity; the shared lilac shell must not wash it out. */
+body.marketplace-page{
+  --ink:#30213b;--muted:#66536b;--line:#f0d7b4;
+  --rvx-canvas:#fffaf0;--rvx-paper:#fffdf8;
+  background-color:#fffaf0!important;
+  background-image:radial-gradient(circle at 8% 12%,#ffe28a 0,transparent 25%),radial-gradient(circle at 95% 18%,#ffc4d2 0,transparent 25%),linear-gradient(180deg,#fff8df,#fffdf8 48%,#fff0df)!important;
+  color:#30213b!important;
+}
+body.marketplace-page :is(.top,.bar){color:#30213b}
+body.marketplace-page .top{background:#fff9e9ed;border-bottom-color:#ffd34e}
+body.marketplace-page :is(.hero,.stall,.strip,.shop,.rina,.product){color:#30213b}
+body.marketplace-page .search input{border-color:#ffd36b!important;background:#fff!important;color:#392d3e!important}
+body.marketplace-page .search input:focus{border-color:#ff6a00!important;box-shadow:0 0 0 3px #ff6a0026}
+body.marketplace-page .seller,
+body.marketplace-page .primary{background:linear-gradient(110deg,#ff6a00,#ff1744);color:#fff!important}
+body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#ff6a00,#ff1744);border-color:#ff6a00;color:#fff}
+body.marketplace-page .price b{color:#e92343}
+body.marketplace-page .rina{background:linear-gradient(110deg,#ffe36b,#ffc5a2,#ffb9d5);border-color:#ffc66d}
