@@ -43,7 +43,7 @@ describe("RINOVYX session revocation worker", () => {
     });
 
     await worker.initialize?.({} as never);
-    expect(query.mock.calls[0]?.[0]).toContain("infinyx_session_revocation_worker");
+    expect(query.mock.calls[0]?.[0]).toContain("current_user AS role_name");
     expect(query.mock.calls[0]?.[0]).toContain("has_column_privilege");
     await worker.start?.({} as never);
 
