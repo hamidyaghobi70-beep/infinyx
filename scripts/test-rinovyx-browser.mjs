@@ -712,7 +712,7 @@ try {
     });
     assert.equal(sellerTheme.background, "rgb(247, 241, 255)");
     assert.equal(sellerTheme.foreground, "rgb(45, 23, 72)");
-    assert.equal(sellerTheme.purple, "#8B35D6");
+    assert.equal(sellerTheme.purple, "#741bff");
     assert.equal(sellerTheme.red, "#A02068");
     assert.equal(sellerTheme.blue, "#7028D8");
     assert.equal(sellerTheme.violet, "#7028D8");
