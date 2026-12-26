@@ -726,6 +726,10 @@ try {
     assert.equal(sellerTheme.red, "#A02068");
     assert.equal(sellerTheme.blue, "#7028D8");
     assert.equal(sellerTheme.violet, "#7136B5");
+    assert.equal(await page.locator(".stat").nth(2).evaluate(element => getComputedStyle(element).borderTopColor), "rgb(168, 121, 216)",
+      "seller metrics must not retain legacy blue or cyan accent stripes");
+    assert.equal(await page.locator(".seller-terms-summary article").nth(2).evaluate(element => getComputedStyle(element).borderTopColor), "rgb(168, 121, 216)",
+      "seller terms summaries must use the approved violet accent");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
