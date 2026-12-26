@@ -157,3 +157,80 @@ body :is(.text-success,.success,.positive,[data-kind="success"],[data-status="su
 .action-button:disabled{
  background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important;
 }
+
+
+/* RINOVYX product-surface refinement — seller workspace + marketplace controls.
+   Explicit legacy selectors are normalized here; behavior and business logic remain untouched. */
+body.marketplace-page .category-chip:not(.selected){
+  color:var(--rvx-ink-2)!important;background:#fff!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .category-chip.selected{
+  color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+}
+
+/* Seller workspace: replace the legacy dark teal / orange skin with the approved lilac system. */
+.layout{background:transparent!important}
+.sidebar{
+  background:linear-gradient(180deg,#321052 0%,#281044 58%,#211039 100%)!important;
+  border-color:rgba(220,197,255,.18)!important;
+  box-shadow:12px 0 34px rgba(49,16,82,.10)!important;
+}
+.brand strong,.brand small{color:#FBF7FF!important}
+.logo{background:rgba(255,255,255,.10)!important;border:1px solid rgba(220,197,255,.22)!important;color:#F1DFFF!important}
+.nav-label{color:#CBB3E7!important}
+.nav a{color:#E9DDF7!important;border:1px solid transparent!important}
+.nav a:hover,.nav a:focus-visible,.nav a.active{
+  background:linear-gradient(100deg,rgba(168,85,247,.30),rgba(192,38,211,.18))!important;
+  color:#fff!important;border-color:rgba(220,197,255,.22)!important;
+  box-shadow:inset -3px 0 #DCC5FF!important;
+}
+.nav-icon,.eyebrow,.stat-icon{color:#D8B5FF!important}
+.side-note,.profile,.avatar,.date-chip,.mode,.notice,.notice-mark{
+  background:#F8F3FF!important;color:var(--rvx-ink-2)!important;border-color:var(--rvx-line)!important;
+}
+.side-note p,.crumb,.heading p,.stat-label,.stat-foot,.panel-sub,.order-count span,
+.follow-row span,.table-panel td,.empty span,.footnote,.footer,.mvp-hint,
+.workspace-control,.mvp-form label,.mvp-row-main span,.form-status{
+  color:var(--rvx-muted)!important;
+}
+.heading h1,.section-head h2,.panel h3,.empty strong,.mvp-row-main b{color:var(--rvx-ink-2)!important}
+.notice b,.notice p,.notice-mark{color:var(--rvx-ink-2)!important}
+.stat,.panel,.order-count,.follow-row,.mvp-row,.side-note{
+  background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
+  border:1px solid var(--rvx-line)!important;
+  box-shadow:var(--rvx-shadow)!important;
+  color:var(--rvx-ink)!important;
+}
+.stat-icon,.avatar,.logo{
+  background:linear-gradient(145deg,#F0E7FF,#FBEFFF)!important;
+  border:1px solid #E5D8F5!important;color:#7028D8!important;
+}
+.stat-value,.totals b{color:#7028D8!important}
+.order-count{background:#F8F3FF!important}
+.totals{border-color:#DCCBEF!important}
+.totals span{color:var(--rvx-muted)!important}
+.table-panel th{background:#F3EAFE!important;color:#6E5A82!important}
+.table-panel td{border-color:#EEE5F7!important}
+.empty{color:var(--rvx-muted)!important}
+.empty strong{color:var(--rvx-ink-2)!important}
+.footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
+.action-button,.mvp-row-actions button,.retry-button{
+  background:linear-gradient(112deg,#7028D8,#C026D3)!important;
+  color:#fff!important;border:1px solid #7028D8!important;
+  box-shadow:0 8px 22px rgba(112,40,216,.16)!important;border-radius:12px!important;
+}
+.action-button:hover,.mvp-row-actions button:hover,.retry-button:hover{
+  box-shadow:0 12px 28px rgba(112,40,216,.24)!important;filter:brightness(1.04)!important;
+}
+.action-button:disabled{background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important}
+.mvp-row-actions select,.workspace-control select,.mvp-form input,.mvp-form select,.mvp-form textarea{
+  color:var(--rvx-ink)!important;background:#fff!important;border:1px solid #DCCBEF!important;
+}
+.form-status[data-kind="success"]{color:#7028D8!important}
+.form-status[data-kind="error"]{color:#A02068!important}
+.follow-dot{background:#A978E8!important}
+.mode i{background:#A978E8!important}
+@media(max-width:760px){
+  .sidebar{background:linear-gradient(180deg,#321052,#281044)!important}
+  .nav{scrollbar-color:#A978E8 transparent}
+}
