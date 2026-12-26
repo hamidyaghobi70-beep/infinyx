@@ -789,3 +789,24 @@ body.companion-page .character.rina{min-height:112px}
  body.marketplace-page .rina .rina-photo{width:76px;height:76px;flex-basis:76px;border-radius:18px}
  body.companion-page .character.rina .rina-photo{width:72px;height:72px;flex-basis:72px;border-radius:16px}
 }
+
+
+/* RINA portrait in the seller dashboard entry and marketing conversation panel. */
+body.seller-panel-page .seller-room-photo{
+ display:block;width:52px;height:52px;flex:0 0 52px;
+ object-fit:cover;object-position:center 34%;border-radius:16px;
+ border:2px solid #B49AD9;box-shadow:0 6px 16px rgba(67,32,111,.14);
+}
+body.seller-panel-page .rina-chat-panel .section-head{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+body.seller-panel-page .rina-panel-photo{
+ width:48px;height:48px;flex:0 0 48px;display:block;
+ object-fit:cover;object-position:center 34%;border-radius:15px;
+ border:2px solid #B49AD9;box-shadow:0 6px 16px rgba(67,32,111,.14);
+}
+body.seller-panel-page .rina-chat-panel .section-head h3{margin-inline-end:auto;color:#321052!important}
+@media(max-width:560px){
+ body.seller-panel-page .seller-room-photo{width:44px;height:44px;flex-basis:44px}
+ body.seller-panel-page .rina-panel-photo{width:42px;height:42px;flex-basis:42px}
+}
