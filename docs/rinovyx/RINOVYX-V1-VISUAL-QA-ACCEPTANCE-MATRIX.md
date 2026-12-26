@@ -144,3 +144,12 @@ Previous screenshots were reviewed for the home hub and seller dashboard at desk
 - [ ] Latest exact-head CI, Core Engine and Browser E2E must all pass before sign-off.
 
 Latest CSS commit: `e3934f3b169e56851c2863ab87af7c27b8f3d2c0`.
+
+### Browser assertion reconciliation — 2026-12-26
+
+- [x] Latest browser run exposed a stale buyer-wallet panel assertion: it expected the retired lavender panel fill `rgb(238, 223, 251)`.
+- [x] The implemented approved design uses white cards on the lilac page canvas; the assertion now checks `rgb(255, 255, 255)` and documents that intent.
+- [ ] Re-run RTL and WebKit browser suites on the updated exact head; do not treat the assertion update as a pass until both complete.
+- [ ] Inspect generated desktop/mobile screenshots after the browser suite passes.
+
+Test reconciliation commit: `388c0dd14c11dfd42973505c78b5e602d048a3b1`.
