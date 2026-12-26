@@ -135,3 +135,11 @@
 .marketplace-page .category-chip:nth-child(7):before{content:"🧶"}
 .marketplace-page .category-chip:nth-child(8):before{content:"🍯"}
 .marketplace-page .category-chip:nth-child(9):before{content:"🎀"}
+
+/* Bespoke artwork and the approved photorealistic RINA portrait. */
+.marketplace-page .rx-hero-person img{width:100%;height:100%;max-height:365px;object-fit:cover;object-position:32% center;border-radius:0;filter:drop-shadow(0 10px 20px #45105b35)}
+.marketplace-page .rx-hero-person{background:linear-gradient(125deg,#8b2bc2,#edc9fa 76%)}
+.marketplace-page .rx-rocket{width:100%;height:190px;margin:12px 0 24px;font-size:0;background:url('/assets/rinovyx-marketplace-rocket.svg') center/contain no-repeat;filter:drop-shadow(0 10px 12px #28004b30)}
+.marketplace-page .rx-town-art{height:94px;letter-spacing:0;font-size:0;background:url('/assets/rinovyx-marketplace-village.svg') center bottom/cover no-repeat;opacity:1}
+.marketplace-page .rx-why-card{padding-bottom:105px}
+@media(max-width:650px){.marketplace-page .rx-hero-person img{height:250px;object-position:32% 28%}.marketplace-page .rx-rocket{height:145px}.marketplace-page .rx-town-art{height:80px}}
