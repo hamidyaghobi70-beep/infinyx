@@ -577,7 +577,7 @@ try {
     await page.goto(`${origin}/home`);
     assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
     assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
-    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#d83a00");
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
     await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
     await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
