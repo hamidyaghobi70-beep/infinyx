@@ -1,0 +1,77 @@
+# RINOVYX V1 — Integration Preflight Findings
+
+**Date:** 2026-12-26  
+**Repository:** `hamidyaghobi70-beep/infinyx`  
+**Engineering branch:** `engineering/rinovyx-v1-engineering-audit-20261226`  
+**Purpose:** Record source-level blockers before composing the open PR stack 369–371. No application, design, database or production behavior is changed by this document.
+
+## 1. Exact-head test evidence
+
+| PR | Head SHA | Observed checks |
+|---|---|---|
+| #369 | `229bdeeaf1b9da43a0e046cb16a63787619b7480` | CI, Core Engine, PostgreSQL 17 migration rehearsal and Browser E2E all succeeded |
+| #370 | `44bfb777f84078be124e7cf89c4a8d1478b11963` | CI, Core Engine and Browser E2E succeeded on earlier runs; later reruns on the same head were cancelled |
+| #371 | `8df88f980ec429f372d450f2bc9c38576fc2b03d` | CI, Core Engine and Browser E2E all succeeded |
+| Engineering audit | `44822d0908a5ca4adc074bdd19822816e1e3e91d` | Full CI (9/9) and Browser E2E (2/2) succeeded |
+
+These are separate branch runs. They do not prove that the combined PR stack passes.
+
+## 2. PR #370 product/legal wording findings
+
+### 2.1 V1 assistant scope contradiction — BLOCKER
+
+The V11 seller terms constant in `src/core/rinovyx-commission-terms.ts` currently says that RINOVYX provides “سه دستیار مستقل فروشنده، خریدار و بازاریابی” (three independent seller, buyer and marketing assistants).
+
+The approved V1 scope is RINA marketing assistant only. Buyer and seller companion assistants are deferred to V2 and are not mounted by the current authenticated router. The V11 seller terms must not promise the two V2 assistants as currently available V1 services.
+
+**Required resolution:** revise the V11 legal text to accurately describe the active V1 services, recompute its SHA-256 digest, update migration 202 to store the exact new digest, update API expectations and tests, and ensure the seller acceptance flow presents the same exact text and digest. Preserve immutable prior acceptance versions; do not rewrite historical records.
+
+### 2.2 Future category promise vs fixed eight-row API check — CONDITIONAL BLOCKER
+
+The V11 terms state that the 7% rate applies to all current and future categories and that adding a category never changes the rate. Migration 202 currently inserts exactly eight category rows. The commission policy read handler in `rinovyx-commission-router.ts` rejects the policy unless `rates.length === 8` and every row is 700 basis points.
+
+For the current eight V1 categories, this is internally consistent. For a future category, the policy text promises coverage but the API's exact-eight-row invariant will return a policy mismatch until code and policy data are updated.
+
+**Required resolution:** either explicitly scope the V11 promise to the eight currently approved categories, or implement a forward-compatible category-rate policy and tests. Do not silently relax the exact-eight-row validation without proving the category registry, immutable order snapshots and acceptance semantics.
+
+### 2.3 Fee recognition wording — ALIGNED
+
+The V11 terms correctly label the customer-facing amount exactly «کارمزد رینوویکس». They state that the 7% becomes RINOVYX revenue only after independent evidence reconciliation and immutable `deposit_verified` recording, without waiting for seller acceptance, delivery, buyer confirmation or the two-hour window. They also keep the seller's 93% direct settlement outside RINOVYX custody. This matches the current approved financial boundary.
+
+The terms also preserve the possibility of a separately authorized, append-only revenue reversal for a legally/contractually valid refund. Do not simplify this into “deposit is always non-refundable”.
+
+## 3. PR #371 financial/privacy findings
+
+- Migration 203 adds a tenant-context-bound SECURITY DEFINER trigger owned by the dedicated NOLOGIN refund executor. It serializes refund ledger writes on the order row and rejects refund initiation before verified deposit receipt, or completion before its matching initiation. The function is revoked from PUBLIC, `infinyx_app` and the runtime role. The temporary schema/trigger/SET grants are revoked after trigger creation.
+- Migration 204 changes buyer-contact disclosure to require a storefront deposit order, accepted `storefront-deposit-v1` terms, a verified deposit event, an eligible order state, and absence of a seller-rejected event. It deliberately does not rely on the legacy `buyer_contact_shared_at` timestamp. Shipping disclosure additionally requires the explicit shipping-sharing timestamp.
+- Preserve the direct-settlement legacy branch for `storefront-direct-settlement-v1`; do not inadvertently expose shipping data before its consent timestamp.
+- Combined PostgreSQL rehearsal must test tenant mismatch, seller rejection, missing/invalid terms, missing deposit verification, direct-settlement legacy orders, refund chronology, concurrent refund initiation, and replay/idempotency.
+
+## 4. PR #369 security findings
+
+- Migration 201 restores only the needed OIDC/session privileges to NOLOGIN `infinyx_app`; the restricted LOGIN `rinovyx_runtime` inherits them rather than receiving broad direct grants.
+- The auth metadata tables listed in its documentation do not currently have RLS in the inspected staging schema. Their runtime SELECT access is table-level and constrained by application queries, not per-user database isolation. Record this as a residual security limitation; evaluate a future stronger boundary without widening runtime grants.
+- PR #369 changes `.github/workflows/ci.yml`, which overlaps the engineering branch's CI branch-filter change. Resolve this by combining the required restricted-role fixture changes with the engineering branch trigger filters; do not discard either side.
+- The staging migration workflow in PR #369 must remain free of broad default privileges. Its filename mentioning free Neon staging does not authorize running it against any live Neon database.
+
+## 5. Design branch boundary
+
+PR #377 remains design-owned and must not be modified by this engineering branch. PR #370 also changes `public/index.html` and `public/rinovyx-seller-navigation.js`; these are conflict-prone UI/content files.
+
+Do not copy PR #370's `public/index.html` over PR #377's design work. Resolve the customer-facing «کارمزد رینوویکس» wording through a narrow, reviewed semantic change after the visual implementation is stable. Preserve all design assets and CSS ownership.
+
+A source review of PR #377 also shows that it changes multiple visual files, including `public/companion.html`, `public/marketplace.html`, `public/platform-finance.html`, and the seller panel. Those files are explicitly outside this engineering workstream.
+
+## 6. Safe integration sequence
+
+1. Correct the V1 assistant promise in V11 terms and synchronize its digest across migration, API and tests.
+2. Resolve the eight-category/future-category contract decision and add regression tests.
+3. Reconcile PR #369's CI workflow changes with the engineering branch CI trigger filters.
+4. Compose migrations 201, 202, 203 and 204 in numeric order on an isolated integration branch, including all corresponding source files, tests and docs. Do not merge the three PRs independently into the base.
+5. Keep PR #377 UI assets and public page implementation untouched; port only approved fee wording later through a narrow conflict resolution.
+6. Run a fresh full CI, Browser E2E and PostgreSQL 17 historical migration rehearsal on the exact combined head. Prove a second migration run is a no-op in a disposable database.
+7. Only after all gates pass, prepare a reviewable draft integration PR. No merge, deploy, live migration, payment, SMS activation or paid service is part of this preflight.
+
+## 7. Explicit non-actions
+
+No branch was merged, no PR was merged, no production/staging database was modified, no real payment or refund was initiated, no SMS provider was enabled, and no design-owned file was edited as part of this preflight.
