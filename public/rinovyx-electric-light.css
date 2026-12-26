@@ -226,3 +226,16 @@ body.seller-panel-page .layout button:disabled{
   background:#eee7f5!important;color:#5e5268!important;border-color:#d6c9e2!important;
   opacity:1!important;filter:none!important;box-shadow:none!important;
 }
+
+/* Keep marketplace accents in one warm family: electric orange, yellow, red and coral. */
+body.marketplace-page .category-chip:nth-child(5n+1){border-top-color:#ff6a00!important}
+body.marketplace-page .category-chip:nth-child(5n+2){border-top-color:#ff1744!important}
+body.marketplace-page .category-chip:nth-child(5n+3){border-top-color:#e94ca8!important}
+body.marketplace-page .category-chip:nth-child(5n+4){border-top-color:#ffd400!important}
+body.marketplace-page .category-chip:nth-child(5n){border-top-color:#f28c28!important}
+body.marketplace-page .products .product:nth-child(4n+1){border-bottom-color:#ff1744!important}
+body.marketplace-page .products .product:nth-child(4n+2){border-bottom-color:#ff6a00!important}
+body.marketplace-page .products .product:nth-child(4n+3){border-bottom-color:#ffd400!important}
+body.marketplace-page .products .product:nth-child(4n){border-bottom-color:#e94ca8!important}
+body.marketplace-page .shop:nth-child(3n+2){background:linear-gradient(110deg,#ffdce7,#fff)!important}
+body.marketplace-page .shop:nth-child(3n){background:linear-gradient(110deg,#ffe2c3,#fff)!important}
