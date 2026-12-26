@@ -631,13 +631,18 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
-    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
+    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده", { exact: true }).waitFor();
+    assert.match(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage), /247,\s*241,\s*255/, "seller workspace canvas gradient must remain very light lilac");
     assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
     assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
+    assert.equal((html.match(/class="nav-icon" aria-hidden="true"><svg/g) || []).length, 9,
+      "seller navigation source must use nine vector icons rather than color-emoji glyphs");
+    assert.doesNotMatch(html, /✨|🌷/, "seller-panel copy must not contain off-palette decorative emoji");
+    assert.match(artDirectionCss, /nav-icon svg[^}]*stroke:currentColor/,
+      "seller navigation SVGs must inherit the approved violet palette");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
@@ -712,6 +717,7 @@ try {
       const body = getComputedStyle(document.body);
       return {
         background: body.backgroundColor,
+        backgroundImage: body.backgroundImage,
         foreground: body.color,
         purple: root.getPropertyValue("--rvx-purple").trim(),
         red: root.getPropertyValue("--rvx-red").trim(),
@@ -719,12 +725,14 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(205, 185, 238)");
+    assert.match(sellerTheme.backgroundImage, /247,\s*241,\s*255/, "seller workspace must use the very light lilac canvas gradient");
     assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
     assert.equal(sellerTheme.purple, "#8B35D6");
     assert.equal(sellerTheme.red, "#A02068");
     assert.equal(sellerTheme.blue, "#7028D8");
     assert.equal(sellerTheme.violet, "#7136B5");
+    assert.equal(await page.locator(".stat").nth(2).evaluate(element => getComputedStyle(element).borderTopColor), "rgb(168, 121, 216)",
+      "seller metrics must not retain legacy blue or cyan accent stripes");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -1510,15 +1518,40 @@ try {
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
     assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
       "marketplace must render the original RINOVYX hero artwork");
-    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
-      "marketplace product cards must use the original category artwork");
+    const fallbackImages = page.locator("#marketplace-products .product .photo img.product-photo");
+    await page.locator("#marketplace-products .product").last().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const images = Array.from(document.querySelectorAll("#marketplace-products .product .photo img.product-photo"));
+      return images.length === 6 && images.every(image => image.getAttribute("src")?.startsWith("/assets/rinovyx-product-"));
+    });
+    const expectedArtwork = [
+      "/assets/rinovyx-product-pottery.svg",
+      "/assets/rinovyx-product-jam.svg",
+      "/assets/rinovyx-product-textile.svg",
+      "/assets/rinovyx-product-decor.svg",
+      "/assets/rinovyx-product-care.svg",
+      "/assets/rinovyx-product-bakery.svg"
+    ];
+    for (let index = 0; index < expectedArtwork.length; index += 1) {
+      assert.equal(await fallbackImages.nth(index).getAttribute("src"), expectedArtwork[index],
+        "missing product photos must fall back to artwork matching the product category");
+      assert.ok(await fallbackImages.nth(index).evaluate(image => image.complete && image.naturalWidth > 0),
+        "category artwork must decode successfully in the browser");
+    }
+    await page.locator("#marketplace-products .product").first().scrollIntoViewIfNeeded();
     const rinaAvatar = page.locator(".rina .rina-photo");
     assert.equal(await rinaAvatar.getAttribute("src"), "/assets/rinovyx-rina-avatar.svg",
       "RINA marketing assistant must use the approved RINA avatar asset");
     assert.ok(await rinaAvatar.evaluate(image => image.complete && image.naturalWidth > 0),
       "RINA avatar asset must decode successfully in the browser");
-    const visualAssetResponse = await page.request.get(`${origin}/assets/rinovyx-product-jam.svg`);
-    assert.equal(visualAssetResponse.status(), 200, "original marketplace artwork must be served by the browser test host");
+    const visualAssetNames = [
+      "rinovyx-product-pottery.svg", "rinovyx-product-jam.svg", "rinovyx-product-bakery.svg",
+      "rinovyx-product-textile.svg", "rinovyx-product-care.svg", "rinovyx-product-decor.svg",
+      "rinovyx-product-toys.svg", "rinovyx-product-books.svg"
+    ];
+    const visualAssetResponses = await Promise.all(visualAssetNames.map(name => page.request.get(`${origin}/assets/${name}`)));
+    assert.ok(visualAssetResponses.every(response => response.status() === 200),
+      "all category artwork assets must be served by the browser test host");
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
@@ -1564,6 +1597,20 @@ try {
       "desktop marketplace must keep one product per feed row");
     assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 2,
       "desktop product cards must pair large product photography with full details");
+    assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(247, 241, 255)",
+      "marketplace page canvas must be very light lilac");
+    assert.equal(await page.locator(".top .nav").evaluate(element => getComputedStyle(element).backgroundImage), "none",
+      "desktop marketplace navigation must not retain a dark legacy bar");
+    assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)",
+      "marketplace product details must sit on a clean white surface");
+    assert.equal(await page.locator("#marketplace-products .product").first().locator(".product-description").evaluate(element => getComputedStyle(element).color), "rgb(113, 104, 136)",
+      "marketplace product descriptions must meet the approved readable muted-purple token");
+    assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).borderBottomColor), "rgb(222, 212, 240)",
+      "marketplace cards must not use legacy red, green or blue category borders");
+    assert.equal(await page.locator(".category-chip.selected").first().evaluate(element => getComputedStyle(element).borderBottomColor), "rgb(168, 121, 216)",
+      "selected category chips must use violet rather than legacy gold");
+    assert.equal(await page.locator("#marketplace-products .product").first().locator(".price").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(222, 212, 240)",
+      "product price dividers must use lilac rather than warm legacy accents");
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
     await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });

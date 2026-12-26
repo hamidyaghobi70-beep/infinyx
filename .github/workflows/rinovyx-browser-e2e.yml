@@ -90,8 +90,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rinovyx-marketplace-browser-preview
-          path: artifacts/rinovyx-marketplace-*.png
+          name: rinovyx-v1-browser-preview
+          path: artifacts/rinovyx-*.png
           if-no-files-found: warn
           retention-days: 7
 
@@ -133,7 +133,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rinovyx-marketplace-webkit-preview
-          path: artifacts/rinovyx-marketplace-*.png
+          name: rinovyx-v1-webkit-preview
+          path: artifacts/rinovyx-*.png
           if-no-files-found: warn
           retention-days: 7

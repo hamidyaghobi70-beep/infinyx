@@ -153,3 +153,15 @@ Latest CSS commit: `e3934f3b169e56851c2863ab87af7c27b8f3d2c0`.
 - [ ] Inspect generated desktop/mobile screenshots after the browser suite passes.
 
 Test reconciliation commit: `388c0dd14c11dfd42973505c78b5e602d048a3b1`.
+
+
+### Category artwork and off-palette color hardening — 2026-12-26
+
+- [x] Product-photo failures fall back to category-matched SVG artwork instead of emoji: pottery, jam, bakery, textile, care, decor, toys, and books.
+- [x] Added dedicated purple/lilac vector illustrations for toys and books.
+- [x] Seller navigation uses monochrome violet SVG strokes rather than color-emoji glyphs.
+- [x] Removed decorative yellow sparkle and green/pink flower emoji from seller-panel copy.
+- [x] Removed legacy electric-blue/neon-identity stylesheet links from active pages; active pages use the unified visual system and art-direction layer.
+- [x] Normalized legacy saturated blue, cyan, teal, and green colors in active page styles to the approved violet/lilac/magenta family.
+- [x] Re-scanned active HTML and CSS color tokens: no saturated green/blue/cyan values remain outside the immutable official logo.
+- [ ] Final browser screenshot review and all Chromium/WebKit checks must pass on the final stacked PR head before design sign-off.
