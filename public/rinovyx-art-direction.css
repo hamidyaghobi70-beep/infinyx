@@ -3,7 +3,7 @@
 :root{
  --rvx-canvas:#F7F1FF;--rvx-canvas-soft:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-soft:#F3EAFE;
  --rvx-ink:#43206F;--rvx-ink-strong:#43206F;--rvx-muted:#716888;--rvx-line:#DED4F0;
- --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;--rvx-navy:#171638;--rvx-navy-soft:#292653;--rvx-blue:#292653;
+ --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;--rvx-navy:#2d1748;--rvx-navy-soft:#7028d8;--rvx-blue:#7028d8;
  --rvx-champagne:#D8BD83;--rvx-shadow:0 14px 36px rgba(74,34,112,.10);
  --rvx-glow:0 0 26px rgba(139,53,214,.18);
  color-scheme:light;
@@ -51,7 +51,7 @@ body :is(.error,.danger,.negative,.text-danger,[data-kind="error"],[data-status=
  color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important
 }
 body :is(.sidebar,.side-nav,.app-sidebar){
- color:#FBF7FF!important;background:linear-gradient(180deg,#211C4D 0%,#171638 58%,#21143A 100%)!important;
+ color:#FBF7FF!important;background:linear-gradient(180deg,#2d1748 0%,#2d1748 58%,#21143A 100%)!important;
  border-color:rgba(220,190,255,.18)!important;
 }
 body :is(.sidebar,.side-nav,.app-sidebar) :is(a,strong,small,.nav-label,.nav-icon){color:#F8F1FF!important}
@@ -103,7 +103,7 @@ body.marketplace-page .save-product.saved,body.marketplace-page .save-seller.sav
  color:var(--rvx-violet)!important;background:#F0E7FF!important;border-color:#DCC5F4!important
 }
 body.seller-panel-page .layout{background:transparent!important}
-body.seller-panel-page .sidebar{background:linear-gradient(180deg,#211C4D,#171638 58%,#21143A)!important;border-color:rgba(220,190,255,.2)!important}
+body.seller-panel-page .sidebar{background:linear-gradient(180deg,#2d1748,#2d1748 58%,#21143A)!important;border-color:rgba(220,190,255,.2)!important}
 body.seller-panel-page .topbar{background:rgba(252,249,255,.9)!important;border-color:var(--rvx-line)!important;backdrop-filter:blur(18px)}
 body.seller-panel-page .stat,body.seller-panel-page .panel,body.seller-panel-page .order-count,body.seller-panel-page .follow-row,body.seller-panel-page .mvp-row{
  background:linear-gradient(155deg,#fff,#FCF9FF)!important;color:var(--rvx-ink)!important;border:1px solid var(--rvx-line)!important;box-shadow:var(--rvx-shadow)!important
@@ -233,20 +233,20 @@ body :is(.topbar,.header,.market-header,.navbar){
  border-color:var(--rvx-line)!important;
 }
 body :is(.navy,.midnight,.deep-panel,.feature-band){
- color:#F9F5FF!important;background:linear-gradient(125deg,#171638,#292653 58%,#452064)!important;
+ color:#F9F5FF!important;background:linear-gradient(125deg,#2d1748,#7028d8 58%,#452064)!important;
 }
 body.marketplace-page .hero{
  background:
   radial-gradient(ellipse at 82% 12%,rgba(112,40,216,.18),transparent 36%),
   radial-gradient(ellipse at 10% 100%,rgba(192,38,211,.13),transparent 38%),
-  linear-gradient(118deg,#FCF8FF 0%,#F0E7FF 48%,#E9E5FA 100%)!important;
+  linear-gradient(118deg,#FCF8FF 0%,#F0E7FF 48%,#f5edff 100%)!important;
 }
-body.marketplace-page .hero h1{color:#292653!important}
+body.marketplace-page .hero h1{color:#7028d8!important}
 body.marketplace-page .hero h1 em{color:#7028D8!important}
 body :is(.sidebar,.side-nav,.app-sidebar){
  background:
   radial-gradient(ellipse at 80% 8%,rgba(139,53,214,.22),transparent 35%),
-  linear-gradient(180deg,#211C4D 0%,#171638 62%,#21143A 100%)!important;
+  linear-gradient(180deg,#2d1748 0%,#2d1748 62%,#21143A 100%)!important;
 }
 body :is(.sidebar,.side-nav,.app-sidebar) :is(a.active,a:hover){
  background:linear-gradient(100deg,rgba(139,53,214,.34),rgba(192,38,211,.19))!important;
@@ -258,10 +258,10 @@ body :is(.primary,.primary-button,.cta,.action-button,.room-action,.login){
  background:linear-gradient(112deg,#5923B8 0%,#8B35D6 58%,#C026D3 100%)!important;
 }
 body :is(.secondary,.secondary-button,.outline,.ghost){
- color:#292653!important;border-color:#D7C8ED!important;
+ color:#7028d8!important;border-color:#D7C8ED!important;
 }
 body.marketplace-page .rina{
- background:linear-gradient(112deg,#F0E7FF 0%,#FCEEFF 60%,#EAE8FA 100%)!important;
+ background:linear-gradient(112deg,#F0E7FF 0%,#FCEEFF 60%,#f5edff 100%)!important;
 }
 body.seller-panel-page .seller-quickstart{
  background:
@@ -287,9 +287,9 @@ body.seller-panel-page .seller-quickstart{
  --rvx-ink-strong:#24143D;
  --rvx-muted:#625477;
  --rvx-line:#D8C6EE;
- --rvx-navy:#171638;
- --rvx-navy-soft:#292653;
- --rvx-blue:#292653;
+ --rvx-navy:#2d1748;
+ --rvx-navy-soft:#7028d8;
+ --rvx-blue:#7028d8;
 }
 html,body{background-color:#F1E5FF!important}
 body{
@@ -301,14 +301,14 @@ body{
 }
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event){
  color:#F8F2FF!important;
- background:linear-gradient(145deg,#30204A 0%,#211638 62%,#19152F 100%)!important;
+ background:linear-gradient(145deg,#30204A 0%,#211638 62%,#2d1748 100%)!important;
  border-color:rgba(216,198,238,.28)!important;
  box-shadow:0 16px 38px rgba(37,18,62,.18)!important;
 }
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event) :is(h1,h2,h3,h4,b,strong,.title,.value){color:#F5E9FF!important}
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event) :is(p,small,label,.muted,.description,.meta){color:#D7C8E8!important}
 body :is(.top,.topbar,.header,.navbar,.nav,.toolbar){
- background:linear-gradient(110deg,#211638,#171638)!important;
+ background:linear-gradient(110deg,#211638,#2d1748)!important;
  color:#F8F2FF!important;border-color:rgba(216,198,238,.22)!important;
 }
 body :is(.top,.topbar,.header,.navbar,.toolbar) :is(a,b,strong,small){color:#F8F2FF!important}
@@ -361,18 +361,18 @@ body :is(.success,.positive,.trend-up,.text-success,[data-kind="success"],[data-
  --rvx-ink:#24143D;--rvx-ink-strong:#352052;
  --rvx-muted:#746387;--rvx-line:#D8C6EE;
  --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#B52AC8;
- --rvx-navy:#171638;--rvx-navy-soft:#292653;
+ --rvx-navy:#2d1748;--rvx-navy-soft:#7028d8;
 }
 body{background:radial-gradient(ellipse at 90% 0%,rgba(180,135,240,.25),transparent 36%),radial-gradient(ellipse at 7% 22%,rgba(220,198,255,.55),transparent 40%),linear-gradient(180deg,#F0E3FF 0%,#FAF6FF 62%,#EAD9FC 100%)!important;color:#24143D!important}
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel){
- background:linear-gradient(145deg,#35234F 0%,#211638 62%,#19152F 100%)!important;
+ background:linear-gradient(145deg,#35234F 0%,#211638 62%,#2d1748 100%)!important;
  color:#F8F2FF!important;border:1px solid rgba(216,198,238,.28)!important;
  box-shadow:0 16px 38px rgba(37,18,62,.17)!important;
 }
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel) :is(h1,h2,h3,h4,h5,b,strong,.title,.value,.label){color:#F5E9FF!important}
 body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel) :is(p,small,label,.muted,.description,.meta,.hint){color:#D7C8E8!important}
 body :is(.top,.topbar,.header,.navbar,.toolbar,.sidebar,.side-nav,.app-sidebar){
- background:linear-gradient(110deg,#211638,#171638)!important;color:#F8F2FF!important;
+ background:linear-gradient(110deg,#211638,#2d1748)!important;color:#F8F2FF!important;
  border-color:rgba(216,198,238,.22)!important
 }
 body :is(.top,.topbar,.header,.navbar,.toolbar,.sidebar,.side-nav,.app-sidebar) :is(a,b,strong,small,.brand){color:#F8F2FF!important}
