@@ -142,3 +142,14 @@ body:not(.marketplace-page):not(.buyer-wallet-page){
 }
 .footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
 .seller-mobile-menu{background:#fff!important;color:var(--rvx-ink-2)!important;border-color:var(--rvx-line)!important}
+
+/* Green legacy success/saved states are intentionally mapped to violet. */
+body.marketplace-page :is(.save-product.saved,.save-seller.saved){
+ background:#F0E7FF!important;border-color:#DCC5F4!important;color:#7028D8!important;
+}
+body.buyer-wallet-page :is(.status[data-kind="success"],.success,.text-success,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+body :is(.text-success,.success,.positive,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;background-color:#F0E7FF!important;border-color:#DCC5F4!important;
+}
