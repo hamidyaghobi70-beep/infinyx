@@ -990,3 +990,12 @@ body.seller-panel-page :is(.seller-room,.seller-room-panel,.panel,.stat,.summary
 body.seller-panel-page :is(.seller-room,.seller-room-panel,.panel,.stat,.summary-card,.metric-card,.order-count,.follow-row,.mvp-row,.seller-quickstart) :is(h1,h2,h3,h4,b,strong){
  color:#321052!important;
 }
+
+
+/* Preserve the original seller dashboard illustration under a lilac-tinted surface. */
+body.seller-panel-page .seller-quickstart{
+ background:
+  linear-gradient(150deg,rgba(238,223,251,.95),rgba(229,215,245,.92)),
+  url('/assets/rinovyx-seller-dashboard-art.svg') left center/auto 100% no-repeat!important;
+ background-color:#EEDFFB!important;
+}
