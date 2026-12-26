@@ -632,7 +632,7 @@ try {
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(247, 241, 255)", "seller workspace canvas must remain very light lilac");
     assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
@@ -719,7 +719,7 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(205, 185, 238)");
+    assert.equal(sellerTheme.background, "rgb(247, 241, 255)");
     assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
     assert.equal(sellerTheme.purple, "#8B35D6");
     assert.equal(sellerTheme.red, "#A02068");
@@ -1564,6 +1564,16 @@ try {
       "desktop marketplace must keep one product per feed row");
     assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 2,
       "desktop product cards must pair large product photography with full details");
+    assert.equal(await page.locator("body").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(247, 241, 255)",
+      "marketplace page canvas must be very light lilac");
+    assert.equal(await page.locator(".top .nav").evaluate(element => getComputedStyle(element).backgroundImage), "none",
+      "desktop marketplace navigation must not retain a dark legacy bar");
+    assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)",
+      "marketplace product details must sit on a clean white surface");
+    assert.equal(await page.locator("#marketplace-products .product").first().locator(".product-description").evaluate(element => getComputedStyle(element).color), "rgb(113, 104, 136)",
+      "marketplace product descriptions must meet the approved readable muted-purple token");
+    assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).borderBottomColor), "rgb(222, 212, 240)",
+      "marketplace cards must not use legacy red, green or blue category borders");
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
     await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });
