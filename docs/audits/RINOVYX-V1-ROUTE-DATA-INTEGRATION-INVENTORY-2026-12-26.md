@@ -206,3 +206,23 @@ The inventory was added as documentation-only commit `a927abaab093724bce9376dcbb
 - Browser E2E: [run 51956403786](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/51956403786)
 
 At the last inspection, dependency security audit had passed; PostgreSQL historical migration upgrade, PostgreSQL RLS, Linux/Windows verification and both Browser E2E engines were still running; Keycloak interoperability and macOS verification were queued. No final conclusion is recorded until these exact-head jobs complete.
+
+
+## 9. Route inventory correction from mounted-router test cross-check
+
+A second pass cross-checked the route source against `test/api/rinovyx-authenticated-router.test.ts`. The RINA marketing router exposes nine mounted endpoints, not only the first three identified in the initial extraction:
+
+- GET `/marketing/agent/catalog-search`
+- GET `/marketing/agent/catalog/:productId`
+- POST `/marketing/agent/conversation`
+- POST `/marketing/agent/draft`
+- GET and PUT `/marketing/agent/prospect-preferences`
+- GET `/marketing/agent/leads`
+- POST `/marketing/agent/leads/:leadId/review`
+- GET `/marketing/agent/performance`
+
+The initial endpoint list above is therefore superseded by this complete RINA list.
+
+The `rinovyx-marketing-router.ts` campaign path is not a functioning campaign CRUD router. It is an authenticated fail-closed `410 campaign_management_not_in_v1` response at `/marketing/campaigns`. Campaign management is deferred; the endpoint must not be represented as active V1 functionality.
+
+The same mounted-router test asserts the complete authenticated route composition and explicitly excludes buyer/seller companion assistants and several retired/unfinished RINA endpoints. It is a useful route-registration contract, but it does not replace handler-level authorization, tenant/RLS, idempotency and behavior tests.
