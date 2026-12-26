@@ -1519,11 +1519,6 @@ try {
     assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
       "marketplace must render the original RINOVYX hero artwork");
     const fallbackImages = page.locator("#marketplace-products .product .photo img.product-photo");
-    await page.locator("#marketplace-products .product").last().scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => {
-      const images = Array.from(document.querySelectorAll("#marketplace-products .product .photo img.product-photo"));
-      return images.length === 6 && images.every(image => image.getAttribute("src")?.startsWith("/assets/rinovyx-product-"));
-    });
     const expectedArtwork = [
       "/assets/rinovyx-product-pottery.svg",
       "/assets/rinovyx-product-jam.svg",
@@ -1532,11 +1527,17 @@ try {
       "/assets/rinovyx-product-care.svg",
       "/assets/rinovyx-product-bakery.svg"
     ];
+    // Lazy-loaded product images must be brought into the viewport individually.
+    // WebKit does not eagerly dispatch errors for off-screen lazy images.
     for (let index = 0; index < expectedArtwork.length; index += 1) {
+      const card = page.locator("#marketplace-products .product").nth(index);
+      await card.scrollIntoViewIfNeeded();
+      await page.waitForFunction(({ index, expected }) => {
+        const image = document.querySelectorAll("#marketplace-products .product .photo img.product-photo")[index];
+        return Boolean(image && image.getAttribute("src") === expected && image.complete && image.naturalWidth > 0);
+      }, { index, expected: expectedArtwork[index] });
       assert.equal(await fallbackImages.nth(index).getAttribute("src"), expectedArtwork[index],
         "missing product photos must fall back to artwork matching the product category");
-      assert.ok(await fallbackImages.nth(index).evaluate(image => image.complete && image.naturalWidth > 0),
-        "category artwork must decode successfully in the browser");
     }
     await page.locator("#marketplace-products .product").first().scrollIntoViewIfNeeded();
     const rinaAvatar = page.locator(".rina .rina-photo");
