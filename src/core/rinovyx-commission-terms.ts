@@ -299,7 +299,7 @@ export const RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST = createHash("sha256")
 
 
 export const RINOVYX_COMMISSION_POLICY_V11_TERMS = `RINOVYX — شرایط همکاری فروشنده و کارمزد رینوویکس نسخه اول
-نسخه سیاست: rinovyx-flat-7-percent-universal-categories-v6
+نسخه سیاست: rinovyx-flat-7-percent-eight-approved-categories-v7
 تاریخ تصویب: 2026-12-23 (UTC)
 
 ۱. دامنه و پذیرش
@@ -332,9 +332,9 @@ export const RINOVYX_COMMISSION_POLICY_V11_TERMS = `RINOVYX — شرایط هم�
 ۱۰. محدودیت فعال‌سازی
 این سیاست به‌تنهایی مجوز دریافت پول واقعی، اتصال بانکی، اجرای بازپرداخت، انتشار عمومی checkout، migration روی پایگاه داده تولید یا استقرار تولیدی نیست. فعال‌سازی منوط به تکمیل گیت‌های بانکی، حقوقی، حسابداری، امنیتی و آزمون‌های staging و مجوزهای لازم است.
 
-با انتخاب گزینه پذیرش، فروشگاه اعلام می‌کند متن کامل نسخه rinovyx-flat-7-percent-universal-categories-v6 را مشاهده کرده و می‌پذیرد.
+با انتخاب گزینه پذیرش، فروشگاه اعلام می‌کند متن کامل نسخه rinovyx-flat-7-percent-eight-approved-categories-v7 را مشاهده کرده و می‌پذیرد.
 `;
-export const RINOVYX_COMMISSION_POLICY_V11_VERSION = "rinovyx-flat-7-percent-universal-categories-v6";
+export const RINOVYX_COMMISSION_POLICY_V11_VERSION = "rinovyx-flat-7-percent-eight-approved-categories-v7";
 export const RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST = createHash("sha256")
   .update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8")
   .digest("hex");
