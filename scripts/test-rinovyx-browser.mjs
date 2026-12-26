@@ -592,6 +592,11 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
 
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
+    assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /192, 47, 0/, "marketplace CTA must keep its accessible warm gradient");
+    assert.equal(await page.locator(".category-chip:not(.selected)").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
+    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(165, 31, 70)");
+
     assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
