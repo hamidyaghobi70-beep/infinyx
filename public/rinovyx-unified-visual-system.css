@@ -270,3 +270,64 @@ html body.seller-panel-page .layout .action-button:disabled{
  transform:none!important;
  cursor:not-allowed!important;
 }
+
+
+/* Cross-experience legacy skin normalization — all public workspaces share one lilac canvas. */
+html body{
+ color:var(--rvx-ink)!important;
+ background-color:var(--rvx-canvas)!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.18),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.52),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+}
+html body :is(.notice,.status,.notice-dot,.pulse,.status-dot,.success,.positive,.text-success,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;
+}
+html body :is(.notice,.status.success,.success,.positive,[data-kind="success"],[data-status="success"]){
+ background-color:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+html body :is(a,.brand,.eyebrow,.panel-kicker,.quiet-link,.panel-link,.back,.brand strong){
+ color:#7028D8!important;
+}
+html body :is(.panel,.stat-card,.notice,.item,.entry,.case,.auth,.chat,.intro,.controls,.preview-wrap,.privacy,main){
+ border-color:var(--rvx-line)!important;
+}
+html body :is(.panel,.stat-card,.item,.entry,.case,.auth,.chat,.privacy,.controls,.preview-wrap){
+ background:#fff!important;color:var(--rvx-ink)!important;box-shadow:var(--rvx-shadow)!important;
+}
+html body :is(h1,h2,h3,h4,.heading,.panel-heading h2,.item-title,.brand strong,.stat-card strong){
+ color:#54218B!important;
+}
+html body :is(p,.muted,.intro,.item-sub,.stat-label,.stat-card small,.foot,.notice,.empty,.footer,footer){
+ color:var(--rvx-muted)!important;
+}
+html body :is(button,.button,.btn,.action,.login,.refresh-button,.composer button,.primary,.open,.mock-cta){
+ background:linear-gradient(112deg,#7028D8,#C026D3)!important;
+ color:#fff!important;border-color:#7028D8!important;
+}
+html body :is(input,select,textarea,.composer input){
+ color:var(--rvx-ink)!important;background:#fff!important;border-color:#DCCBEF!important;
+}
+html body :is(.status.error,.notice.error,[data-kind="error"],[data-status="error"]){
+ color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important;
+}
+html body :is(.warning,[data-kind="warning"]){
+ color:#8B5C18!important;background:#FFF8E9!important;border-color:#E9D6AE!important;
+}
+/* Command center and operational status accents: no green or cyan indicators. */
+html body :is(.pulse,.notice-dot,.status-dot){background:#A978E8!important;box-shadow:0 0 0 4px rgba(169,120,232,.15)!important}
+html body :is(.status.success,.status.progress,.status.neutral){color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important}
+html body :is(.stat-blue .stat-icon,.stat-cyan .stat-icon){background:#F0E7FF!important;color:#7028D8!important}
+html body :is(.stat-pink .stat-icon){background:#FCEBFA!important;color:#A020C8!important}
+/* Design Studio editor and preview surfaces. */
+html body .topbar,html body .controls,html body .preview-wrap{background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+html body .intro{background:linear-gradient(120deg,#fff 45%,#F5EDFF)!important}
+html body .tabs{border-color:var(--rvx-line)!important}
+html body .tab{background:#fff!important;color:#76628B!important}
+html body .tab.active{color:#7028D8!important;background:#F5EDFF!important;border-color:#7028D8!important}
+html body .palette,html body .sortable,html body .type-sample{background:#FCF9FF!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+html body .field-grid label,html body .select-label,html body .choice-group>span,html body .range-label{color:#54218B!important}
+html body .preview-frame{background:#F2E9FC!important}
+html body .preview-foot span:first-child{color:#7028D8!important}
+@media(max-width:760px){html body .topbar{background:#fff!important}}
