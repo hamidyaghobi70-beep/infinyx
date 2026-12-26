@@ -55,14 +55,14 @@ describe("RINOVYX Rina worker least-privilege migration 202", () => {
 
   it("grants the executor only required RLS-aware column access and the login only source-registry metadata", () => {
     const sql = migrationSql();
-    expect(sql).toMatch(/GRANT SELECT \\(\\s*tenant_id, user_id, enabled, discovery_modes, updated_at, last_discovery_at\\s*\\) ON public\\.rinovyx_rina_prospect_preferences\\s+TO infinyx_rina_worker_executor/);
+    expect(sql).toMatch(/GRANT SELECT \(\s*tenant_id, user_id, enabled, discovery_modes, updated_at, last_discovery_at\s*\) ON public\.rinovyx_rina_prospect_preferences\s+TO infinyx_rina_worker_executor/);
     expect(sql).toContain("GRANT UPDATE (last_discovery_at)");
-    expect(sql).toMatch(/GRANT SELECT \\(\\s*product_id, tenant_id, name, archived_at, updated_at,/);
+    expect(sql).toMatch(/GRANT SELECT \(\s*product_id, tenant_id, name, archived_at, updated_at,/);
     expect(sql).toContain("GRANT SELECT (id, name, business_description)");
-    expect(sql).toMatch(/GRANT INSERT \\(\\s*event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata\\s*\\) ON public\\.rinovyx_rina_lead_events/);
-    expect(sql).toMatch(/GRANT SELECT \\(\\s*source_key, tenant_id, request_id, discovery_mode, event_type, created_at\\s*\\) ON public\\.rinovyx_rina_prospect_usage_events/);
-    expect(sql).toMatch(/GRANT INSERT \\(\\s*event_id, source_key, tenant_id, request_id, discovery_mode, event_type, result_count\\s*\\) ON public\\.rinovyx_rina_prospect_usage_events/);
-    expect(sql).toMatch(/GRANT SELECT \\(\\s*source_key, tenant_id, subject_id, consecutive_failures,/);
+    expect(sql).toMatch(/GRANT INSERT \(\s*event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata\s*\) ON public\.rinovyx_rina_lead_events/);
+    expect(sql).toMatch(/GRANT SELECT \(\s*source_key, tenant_id, request_id, discovery_mode, event_type, created_at\s*\) ON public\.rinovyx_rina_prospect_usage_events/);
+    expect(sql).toMatch(/GRANT INSERT \(\s*event_id, source_key, tenant_id, request_id, discovery_mode, event_type, result_count\s*\) ON public\.rinovyx_rina_prospect_usage_events/);
+    expect(sql).toMatch(/GRANT SELECT \(\s*source_key, tenant_id, subject_id, consecutive_failures,/);
     expect(sql).toContain("secret_reference_name");
     expect(sql).toContain("TO rinovyx_rina_worker");
     expect(sql).not.toMatch(/GRANT\s+(SELECT|INSERT|UPDATE|DELETE)\s+ON\s+public\.(?:products|tenants|rinovyx_rina_prospect_preferences|rinovyx_rina_leads|rinovyx_rina_lead_events|rinovyx_rina_prospect_usage_events|rinovyx_rina_prospect_source_retry_state)\s+TO\s+rinovyx_rina_worker/iu);
