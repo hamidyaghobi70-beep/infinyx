@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" role="img" aria-labelledby="title desc">
+  <title id="title">کتاب و نوشت‌افزار</title>
+  <desc id="desc">تصویرسازی چند کتاب رنگی و مداد با طیف بنفش، یاسی و ارغوانی</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FCF7FF"/><stop offset="1" stop-color="#EAD8FF"/></linearGradient>
+    <linearGradient id="book1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#D8B4FE"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
+    <linearGradient id="book2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5C2E7"/><stop offset="1" stop-color="#C026D3"/></linearGradient>
+    <linearGradient id="book3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+  </defs>
+  <rect width="800" height="640" rx="44" fill="url(#bg)"/>
+  <circle cx="150" cy="135" r="56" fill="#FFFFFF" opacity=".55"/>
+  <circle cx="660" cy="115" r="34" fill="#FFFFFF" opacity=".45"/>
+  <ellipse cx="405" cy="535" rx="255" ry="38" fill="#A78BFA" opacity=".22"/>
+  <g stroke="#6B21A8" stroke-width="8" stroke-linejoin="round">
+    <path d="M180 420 Q270 390 360 420 V500 Q270 470 180 500 Z" fill="url(#book1)"/>
+    <path d="M360 420 Q450 390 540 420 V500 Q450 470 360 500 Z" fill="#F3E8FF"/>
+    <path d="M210 330 Q300 300 390 330 V415 Q300 385 210 415 Z" fill="url(#book2)"/>
+    <path d="M390 330 Q480 300 570 330 V415 Q480 385 390 415 Z" fill="#FCE7F3"/>
+    <path d="M245 235 Q335 205 425 235 V325 Q335 295 245 325 Z" fill="url(#book3)"/>
+    <path d="M425 235 Q515 205 605 235 V325 Q515 295 425 325 Z" fill="#E9D5FF"/>
+  </g>
+  <path d="M360 420 V500 M390 330 V415 M425 235 V325" stroke="#6B21A8" stroke-width="7"/>
+  <path d="M250 360 H345 M250 380 H325 M285 265 H375 M285 285 H355" stroke="#FFFFFF" stroke-width="7" opacity=".75" stroke-linecap="round"/>
+  <path d="M550 155 L610 180 L485 485 L425 460 Z" fill="url(#book2)" stroke="#7E22CE" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M425 460 L485 485 L440 530 Z" fill="#F3D0F4" stroke="#7E22CE" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M550 155 L610 180 L598 210 L538 185 Z" fill="#E9D5FF" stroke="#7E22CE" stroke-width="8"/>
+  <path d="M575 168 L598 178" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+  <path d="M160 250 l18 -28 18 28 -18 28z" fill="#D8B4FE" opacity=".8"/>
+  <path d="M655 275 l15 -23 15 23 -15 23z" fill="#E879F9" opacity=".8"/>
+</svg>
