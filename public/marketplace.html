@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff2ce"><meta name="description" content="RINOVYX؛ بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی.">
+<meta name="theme-color" content="#CDB9EE"><meta name="description" content="RINOVYX؛ بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی.">
 <title>RINOVYX | بیا بریم بازارچه!</title>
 <style>
 :root{color-scheme:light;--ink:#30213b;--muted:#715f72;--paper:#fffaf0;--purple:#7438d5;--pink:#e94ca8;--red:#ef4c4c;--blue:#347de5;--cyan:#16bfc5;--yellow:#ffd34e;--green:#62b96c;--line:#eadfcf;--shadow:0 12px 30px #5b3b2418}
@@ -20,8 +20,57 @@
 @media(max-width:540px){.saved-nav{font-size:0;padding:8px;border:1px solid #e8d8f4;border-radius:12px}.saved-nav:after{content:"♡";font-size:18px}.wrap{width:min(100% - 24px,1200px)}.bar{min-height:65px;gap:8px;flex-wrap:wrap;padding:8px 0}.brand{order:1;margin-inline-end:auto}.saved-nav{order:2}.seller{order:3}.search{order:4;flex:0 0 100%;width:100%;min-width:0}.brand img{width:39px;height:39px}.brand b{font-size:15px}.brand small{font-size:7px}.search input{padding:10px 36px 10px 8px;font-size:11px}.search span{right:11px;top:7px;font-size:18px}.seller{padding:10px;font-size:10px}.hero{padding:20px;border-radius:23px;gap:18px}.hero h1{font-size:34px}.hero p{font-size:13px}.market-art{gap:8px}.stall{min-height:100px;padding:10px;border-radius:17px}.stall .emoji{font-size:34px}.stall b{font-size:11px}.stall small{font-size:9px}.category-filter{gap:7px}.section h2{font-size:18px}.products{gap:14px}.product{grid-template-columns:1fr}.photo{height:240px;min-height:240px}.pbody{padding:17px}.pbody h3{font-size:17px}.product-description{font-size:12px}.price b{font-size:14px}.shops{grid-template-columns:1fr}.strips{grid-template-columns:1fr}.strip{padding:16px}.strip .big{font-size:40px}.rina{padding:17px}.rina{gap:12px}.rina .face{font-size:44px}.rina h2{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
  .save-product{align-self:flex-start;border:1px solid #e8cce0;background:#fff8fc;color:#8d3c7b;border-radius:12px;padding:10px 14px;font-size:11px;font-weight:700;cursor:pointer;margin-top:10px}.save-product:disabled{opacity:.6;cursor:wait}.save-product.saved{background:#e8f6ec;border-color:#c4e7ce;color:#36794b} .shop-link{display:flex;align-items:center;gap:13px;flex:1;min-width:0}.save-seller{border:1px solid #e8cce0;background:#fff8fc;color:#8d3c7b;border-radius:10px;padding:8px 10px;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap}.save-seller:disabled{opacity:.6;cursor:wait}.save-seller.saved{background:#e8f6ec;border-color:#c4e7ce;color:#36794b} .saved-nav{font-size:11px;font-weight:700;color:#7438d5;white-space:nowrap;padding:9px 5px}.links{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px}.links .back{color:#7438d5}
+
+/* RINOVYX marketplace: joyful electric warm palette, with readable dark copy */
+:root{--ink:#30213b;--muted:#66536b;--red:#ff1744;--yellow:#ffd400;--orange:#ff6a00;--paper:#fffaf0;--purple:#7438d5;--pink:#e600a9;--line:#f0d7b4;--shadow:0 12px 30px #8a421b20}
+body{background:radial-gradient(circle at 8% 12%,#ffe28a 0,transparent 25%),radial-gradient(circle at 95% 18%,#ffc4d2 0,transparent 25%),linear-gradient(180deg,#fff8df,#fffdf8 48%,#fff0df);color:#30213b}
+.top{background:#fff9e9ed;border-bottom-color:#ffd34e}
+.search input{border-color:#ffd36b;background:#fff}
+.search input:focus{border-color:#ff6a00;box-shadow:0 0 0 3px #ff6a0026}
+.search span{color:#ff6a00}
+.seller,.primary{background:linear-gradient(110deg,#ff6a00,#ff1744);box-shadow:0 7px 18px #ff6a0040}
+.seller:hover,.primary:hover{filter:saturate(1.15) brightness(1.03)}
+.hero{border-color:#ffbf35;background:linear-gradient(115deg,#ffe36b 0%,#ffc17b 42%,#ffb8cb 100%)}
+.hero:after{background:#ffb00066}
+.eyebrow{color:#a52c21;background:#fff8df;border-color:#ffb83d}
+.hero h1 em{color:#e92343;text-shadow:2px 3px 0 #ffd40088}
+.primary{color:#fff}
+.secondary{border-color:#ff6a00;color:#b34400;background:#fff9e9}
+.stall:nth-child(1){background:#ffd400}.stall:nth-child(2){background:#ff9eae}.stall:nth-child(3){background:#ffc078}.stall:nth-child(4){background:#ffb0d7}.stall:nth-child(5){background:#d7f18a}.stall:nth-child(6){background:#ffcf72}
+.section h2{color:#512b35}
+.category-chip{border-color:#ffd27a;background:#fffdf6;color:#60434a}
+.category-chip.selected{background:linear-gradient(110deg,#ff6a00,#ff1744);border-color:#ff6a00;color:#fff}
+.more{color:#c24a00}
+.strip{border-color:#fff;background:linear-gradient(110deg,#ffe04d,#ffad66,#ff9cb2)}
+.strip:nth-child(2){background:linear-gradient(110deg,#ffd36b,#ffc0a2,#ffb9cf)}
+.product{border-color:#ffdca0;background:#fff}
+.product:nth-child(6n+1) .photo{background:linear-gradient(135deg,#ffd400,#ff9a45)}
+.product:nth-child(6n+2) .photo{background:linear-gradient(135deg,#ff9eae,#ffc66d)}
+.product:nth-child(6n+3) .photo{background:linear-gradient(135deg,#ffb0d7,#ffd66e)}
+.product:nth-child(6n+4) .photo{background:linear-gradient(135deg,#ffd36b,#ff8c70)}
+.product:nth-child(6n+5) .photo{background:linear-gradient(135deg,#ffcf72,#fff07a)}
+.product:nth-child(6n) .photo{background:linear-gradient(135deg,#ffc0a2,#ffd400)}
+.price b{color:#e92343}
+.tag{border-color:#ffe0a6;color:#633b32}
+.shop{border-color:#ffe0a6;background:linear-gradient(110deg,#fff0bd,#fff)}
+.shop:nth-child(3n+2){background:linear-gradient(110deg,#ffdce7,#fff)}
+.shop:nth-child(3n){background:linear-gradient(110deg,#ffe2c3,#fff)}
+.shop .avatar{background:linear-gradient(140deg,#ffd400,#ff6a00)}
+.rina{border-color:#ffc66d;background:linear-gradient(110deg,#ffe36b,#ffc5a2,#ffb9d5)}
+.rina h2{color:#8f2e43}
+.rina p{color:#5d4654}
+.footer{border-top-color:#ffdca0}
+.footer b{color:#a33b1d}
+.category-chip:focus-visible,.page-button:focus-visible{outline-color:#ff6a00}
+.save-product,.save-seller{border-color:#ffc4d2;background:#fff4f6;color:#b21f48}
+.save-product.saved,.save-seller.saved{background:#e8f6ec;border-color:#c4e7ce;color:#36794b}
+.links .back,.saved-nav{color:#a53d18}
+
 </style>
   <link rel="stylesheet" href="/rinovyx-neon-identity.css">
+  <link rel="stylesheet" href="/rinovyx-electric-light.css?v=5">
+<link rel="stylesheet" href="/rinovyx-unified-visual-system.css?v=20261226">
+<link rel="stylesheet" href="/rinovyx-art-direction.css?v=20261226">
 </head>
 <body class="marketplace-page">
 <header class="top"><div class="wrap bar">
@@ -40,12 +89,12 @@
 
 <section class="section" id="categories"><div class="section-head"><div><h2>دنبال چه محصولی هستی؟ 🛍️</h2><p>محصول‌ها رو بر اساس دسته‌بندی پیدا کن.</p></div><a class="more" href="#discover">دیدن همه محصولات ←</a></div>
 <div class="category-filter" id="marketplace-categories" aria-label="دسته‌بندی محصولات"><span class="store">دسته‌بندی‌ها پس از بارگذاری محصولات نمایش داده می‌شن.</span></div></section>
-<div class="strips"><article class="strip"><div><h3>قشنگای تازه‌رسیده!</h3><p>این محصول‌ها تازه به بازارچه اضافه شدن؛ یه نگاه بنداز.</p></div><span class="big">🌷</span></article><article class="strip"><div><h3>از کوچیک‌ها خرید کنیم 💛</h3><p>هر انتخابت می‌تونه به رشد یه کسب‌وکار کوچیک کمک کنه.</p></div><span class="big">🧡</span></article></div>
+<div class="strips"><article class="strip"><div><h3>قشنگای تازه‌رسیده!</h3><p>این محصول‌ها تازه به بازارچه اضافه شدن؛ یه نگاه بنداز.</p></div><span class="big">🌷</span></article><article class="strip"><div><h3>از کوچیک‌ها خرید کنیم 💜</h3><p>هر انتخابت می‌تونه به رشد یه کسب‌وکار کوچیک کمک کنه.</p></div><span class="big">💜</span></article></div>
 <section class="section" id="discover"><div class="section-head"><div><h2>ببین چی برات پیدا کردیم! 💫</h2><p>بین محصول‌های فروشگاه‌ها بگرد؛ شاید همون چیزی رو پیدا کنی که دنبالش بودی.</p></div><span class="more">ویترین بازارچه</span></div>
 <div class="products" id="marketplace-products" aria-live="polite"><p class="store">داریم ویترین‌های واقعی بازارچه رو بارگذاری می‌کنیم…</p></div><div id="marketplace-pagination" class="pagination" aria-live="polite"></div><p id="marketplace-status" style="font-size:11px;color:#78667a;margin-top:12px" role="status" aria-live="polite"></p></section>
 <section class="section" id="shops"><div class="section-head"><div><h2>یه سلام به فروشگاه‌هامون! 💜</h2><p>پشت هر فروشگاه، یه آدم با سلیقه و یه کسب‌وکار کوچیکه.</p></div></div><div class="shops" id="marketplace-shops" aria-live="polite"><p class="store">فروشگاه‌های فعال اینجا نمایش داده می‌شن.</p></div></section>
 
-<section class="rina" id="rina"><span class="face" aria-hidden="true">✨</span><div><h2>رینا کمک می‌کنه محصولت بهتر معرفی بشه! ✨</h2><p>برای محصولت یه عنوان و متن خوشگل‌تر می‌سازه تا راحت‌تر معرفیش کنی. همه‌چیز هم از اطلاعات خودته؛ نه چیزی الکی می‌سازه، نه قول بی‌خودی می‌ده.</p><small style="display:block;margin-top:10px;color:#d8cce9">متن رو خودت می‌بینی و هر وقت خواستی، توی صفحه خودت منتشرش می‌کنی.</small></div></section>
+<section class="rina" id="rina"><img class="face rina-photo" src="/assets/rinovyx-rina-avatar.svg" alt="رینا، همراه بازاریابی RINOVYX"><div><h2>رینا کنارت تا بهتر رشد کنی</h2><p>برای محصولت یه عنوان و متن خوشگل‌تر می‌سازه تا راحت‌تر معرفیش کنی. همه‌چیز هم از اطلاعات خودته؛ نه چیزی الکی می‌سازه، نه قول بی‌خودی می‌ده.</p><small style="display:block;margin-top:10px;color:#d8cce9">رینا برای معرفی بهتر محصولاتت، نوشتن متن و پیدا کردن ایده‌های بازاریابی کمکت می‌کنه.</small></div></section>
 
 </main>
 <footer class="wrap footer"><span><b>RINOVYX</b> — بازارچه آنلاین برای کسب‌وکارهای کوچک و خانگی.</span><span>قبل از خرید، قیمت و شرایط محصول رو بخون و اگر سوالی داشتی از فروشنده بپرس.</span><span>آینده همینجاست • INNOVATE • AUTOMATE • GROW</span></footer>
