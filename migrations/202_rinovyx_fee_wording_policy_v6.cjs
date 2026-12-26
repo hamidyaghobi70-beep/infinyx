@@ -12,19 +12,21 @@ exports.up = pgm => pgm.sql(`
   AS $function$
   BEGIN
     IF NEW.rate_bps IS DISTINCT FROM 700
-       OR NEW.category_code NOT IN (
-         'apparel_bags_shoes',
-         'jewelry_accessories',
-         'home_kitchen_decor',
-         'handicrafts_art',
-         'beauty_personal_care',
-         'food_grocery',
-         'toys_children',
-         'books_stationery'
-       )
        OR NOT (
          NEW.policy_version LIKE 'rinovyx-flat-7-percent-universal-categories-%'
-         OR NEW.policy_version LIKE 'rinovyx-flat-7-percent-eight-approved-categories-%'
+         OR (
+           NEW.policy_version LIKE 'rinovyx-flat-7-percent-eight-approved-categories-%'
+           AND NEW.category_code IN (
+             'apparel_bags_shoes',
+             'jewelry_accessories',
+             'home_kitchen_decor',
+             'handicrafts_art',
+             'beauty_personal_care',
+             'food_grocery',
+             'toys_children',
+             'books_stationery'
+           )
+         )
        ) THEN
       RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must use an approved seven-percent policy family and approved category set'
         USING ERRCODE = '23514';
