@@ -191,7 +191,7 @@ describe("RINOVYX current RINOVYX fee policy v6", () => {
     expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
       createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
     );
-    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("d8254d16ea1ce76fc6bbb493a63d1887b9ca3bd002373e85d3f036ddbac36fb0");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe("3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273");
   });
 
   it("limits V1 to RINA and the eight approved categories without promising future category rates", () => {
