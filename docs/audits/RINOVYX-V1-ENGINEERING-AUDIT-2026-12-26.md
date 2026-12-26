@@ -105,3 +105,17 @@ All three PRs remain open, draft and unmerged, each based on the same integratio
 On PR #369's exact head, CI, Core Engine, PostgreSQL 17 migration rehearsal and Browser E2E succeeded. On PR #371's exact head, CI, Core Engine and Browser E2E succeeded. PR #370's earlier runs succeeded, but runs associated with its latest push were cancelled; its exact-head green result remains unverified.
 
 The new inventory documentation commit is `a927abaab093724bce9376dcbb422aab027828c7`; its follow-up permission/idempotency coverage note is tracked in the inventory document. A fresh exact-head CI and Browser E2E cycle was triggered after the inventory update. Do not copy earlier green results forward to a later SHA.
+
+
+## 9. Integration preflight findings
+
+A separate preflight review of PRs #369–#371 is recorded in:
+`docs/audits/RINOVYX-V1-INTEGRATION-PREFLIGHT-FINDINGS-2026-12-26.md`.
+
+It identifies two PR #370 contract blockers before stack composition:
+1. V11 seller terms promise three assistants, while the approved V1 scope and mounted runtime expose RINA marketing only; buyer/seller companions are V2.
+2. V11 terms promise a 7% rate for future categories, while migration 202 inserts eight category rows and the API currently requires exactly eight rows.
+
+The customer-facing «کارمزد رینوویکس» label and immediate recognition after independently verified `deposit_verified` are aligned with the approved financial boundary. PR #371's refund chronology and verified-deposit contact disclosure changes are important and must be retained. PR #369's narrow runtime ACLs must be combined with this branch's CI trigger filters. PR #377 remains design-owned and untouched.
+
+No application source, design asset, database, PR merge or deployment was changed by this preflight finding; it is documentation-only.
