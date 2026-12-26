@@ -189,6 +189,7 @@ describe("HTTP foundation", () => {
     expect(marketplace.text).toContain("<title>RINOVYX | بیا بریم بازارچه!</title>");
     expect(wallet.status).toBe(200);
     expect(wallet.text).toContain("<title>کیف پول اعتباری | RINOVYX</title>");
+    expect(wallet.headers["content-security-policy"]).toContain("style-src 'self'");
     expect(support.status).toBe(200);
     expect(support.text).toContain("<title>پیگیری و درخواست سفارش | RINOVYX</title>");
     for (const stylesheet of [electricTheme, neonTheme]) {
