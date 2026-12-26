@@ -16,6 +16,7 @@ const html = await readFile(new URL("../public/seller-panel.html", import.meta.u
 const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
 const unifiedVisualSystemCss = await readFile(new URL("../public/rinovyx-unified-visual-system.css", import.meta.url), "utf8");
+const artDirectionCss = await readFile(new URL("../public/rinovyx-art-direction.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
@@ -24,6 +25,11 @@ const neonIdentityCss = await readFile(new URL("../public/rinovyx-neon-identity.
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
+const artDirectionAssets = new Map(await Promise.all([
+  "rinovyx-marketplace-hero.svg", "rinovyx-product-jam.svg", "rinovyx-product-pottery.svg",
+  "rinovyx-product-bakery.svg", "rinovyx-product-textile.svg", "rinovyx-product-care.svg",
+  "rinovyx-product-decor.svg"
+].map(async name => [`/assets/${name}`, await readFile(new URL(`../public/assets/${name}`, import.meta.url))])));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
@@ -45,6 +51,16 @@ const server = createServer((request, response) => {
   if (pathname === "/rinovyx-unified-visual-system.css") {
     response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(unifiedVisualSystemCss);
+    return;
+  }
+  if (pathname === "/rinovyx-art-direction.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionCss);
+    return;
+  }
+  if (artDirectionAssets.has(pathname)) {
+    response.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionAssets.get(pathname));
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
