@@ -10,7 +10,7 @@ exports.up = pgm => pgm.sql(`
     (policy_version, title, terms_digest, effective_at)
   VALUES (
     'rinovyx-flat-7-percent-universal-categories-v6',
-    'RINOVYX V1 fixed 7 percent RINOVYX fee — seller-controlled delivery',
+    'RINOVYX V1 fixed 7 percent fee — eight approved V1 categories; seller-controlled delivery',
     '4a649ffe8b23accc533c283a2ee8bb95e1df1779af4d5b3092886d2d72dc4b5e',
     clock_timestamp()
   );
