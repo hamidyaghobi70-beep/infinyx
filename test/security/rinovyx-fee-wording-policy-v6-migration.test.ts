@@ -14,7 +14,7 @@ describe("RINOVYX fee wording policy migration 202", () => {
   it("publishes the v6 policy with the exact terms digest", () => {
     const sql = migrationSql();
     expect(sql).toContain("'rinovyx-flat-7-percent-universal-categories-v6'");
-    expect(sql).toContain("'4014b521f7b09fbb02e91c48f5312a0a1bbd9265e0372c0adcdd2d3073198eef'");
+    expect(sql).toContain("'fd47d1196b0d9240e67aee1e6127eb7d3cc7ece435484ddd744257973519fb58'");
   });
 
   it("seeds all eight categories at exactly 700 basis points", () => {
