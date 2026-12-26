@@ -239,3 +239,72 @@ body.marketplace-page .products .product:nth-child(4n+3){border-bottom-color:#ff
 body.marketplace-page .products .product:nth-child(4n){border-bottom-color:#e94ca8!important}
 body.marketplace-page .shop:nth-child(3n+2){background:linear-gradient(110deg,#ffdce7,#fff)!important}
 body.marketplace-page .shop:nth-child(3n){background:linear-gradient(110deg,#ffe2c3,#fff)!important}
+
+/* Seller dashboard legacy sections: eliminate the last dark strips and restore readable headings. */
+body.seller-panel-page .topbar{
+  background:rgba(255,255,255,.94)!important;border-bottom:1px solid #ded6ef!important;
+  box-shadow:0 8px 24px rgba(67,35,130,.06)!important;backdrop-filter:blur(14px);
+}
+body.seller-panel-page .sidebar{
+  background:linear-gradient(180deg,#fff,#fbf5ff)!important;border-left:1px solid #ded6ef!important;
+  box-shadow:8px 0 28px rgba(67,35,130,.05)!important;
+}
+body.seller-panel-page .brand strong{color:#211b35!important}
+body.seller-panel-page .brand small{color:#5e5870!important}
+body.seller-panel-page .seller-mobile-menu{
+  background:#fff!important;border:1px solid #d5c2ff!important;color:#5416b8!important;
+  box-shadow:0 3px 10px rgba(116,27,255,.08)!important;
+}
+body.seller-panel-page .seller-mobile-menu span{color:#741bff!important}
+body.seller-panel-page :is(.heading h1,.section-head h2,.panel>h2,.panel h3,.table-title h3){
+  color:#211b35!important;text-shadow:none!important;
+}
+body.seller-panel-page :is(.crumb,.heading p,.section-head span,.panel-sub,.mvp-hint,.stat-foot,.empty,.form-status,.seller-room-intro p,.seller-quickstart p,.notice p,.side-note p){
+  color:#514a65!important;opacity:1!important;
+}
+body.seller-panel-page .stat-label{color:#514a65!important}
+body.seller-panel-page .stat-value{color:#211b35!important;text-shadow:none!important}
+body.seller-panel-page .notice{
+  background:linear-gradient(110deg,#fff4d6,#fff9ec)!important;border-color:#f0d7a2!important;color:#5d4654!important;
+}
+body.seller-panel-page .notice b{color:#8a5700!important}
+body.seller-panel-page .notice p{color:#5d4654!important}
+body.seller-panel-page .footnote{
+  background:#fff4d6!important;border:1px solid #f0d7a2!important;
+  color:#5d4654!important;line-height:1.9;
+}
+body.seller-panel-page :is(.mvp-row,.follow-row,.order-count,.seller-members-list>div,.table-panel){
+  background:#fff!important;border-color:#ded6ef!important;color:#211b35!important;
+  box-shadow:0 5px 16px rgba(67,35,130,.05)!important;
+}
+body.seller-panel-page :is(.mvp-row-main b,.mvp-row-main span,.follow-row span,.follow-row b,.order-count span,.order-count b){
+  color:#514a65!important;
+}
+body.seller-panel-page .totals{background:#fff!important;border-color:#d8cde7!important}
+body.seller-panel-page .totals span{color:#514a65!important}
+body.seller-panel-page .totals b{color:#741bff!important}
+body.seller-panel-page th{background:#f2eaff!important;color:#514a65!important}
+body.seller-panel-page td{color:#211b35!important;border-bottom-color:#e7dfef!important}
+body.seller-panel-page .seller-quickstart h2,
+body.seller-panel-page .seller-room-intro h2{color:#211b35!important}
+body.seller-panel-page .seller-quickstart p,
+body.seller-panel-page .seller-room-intro p{color:#514a65!important}
+body.seller-panel-page .seller-deposit-terms-body,
+body.seller-panel-page .seller-help-panel{
+  background:#fff!important;color:#45334f!important;border-color:#e5d8ed!important;
+}
+body.seller-panel-page .seller-help-panel *{color:#574664!important}
+body.seller-panel-page .seller-help-panel .seller-help-head h2{color:#7438d5!important}
+body.seller-panel-page .seller-help-fab{
+  background:linear-gradient(135deg,#7438d5,#b82e8d)!important;border-color:#d9c4ed!important;color:#fff!important;
+}
+body.seller-panel-page .seller-product-media-stage{
+  background:#f7f3ff!important;border-color:#ded6ef!important;
+}
+body.seller-panel-page .seller-product-media-placeholder,
+body.seller-panel-page .seller-product-media-heading b{color:#514a65!important}
+body.seller-panel-page .seller-product-media-heading span,
+body.seller-panel-page .seller-product-media-status{color:#5e5870!important}
+body.seller-panel-page .seller-product-media-picker{
+  color:#5b21b6!important;background:#f4eaff!important;border-color:#d9c4ed!important;
+}
