@@ -224,10 +224,15 @@ describe("HTTP foundation", () => {
   });
 
   it("serves the V1 design system and product artwork from Express without exposing protected HTML files", async () => {
-    const [artDirection, unifiedSystem, productArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork, privateDemo, rawIndex] = await Promise.all([
+    const [artDirection, unifiedSystem, potteryArtwork, jamArtwork, bakeryArtwork, textileArtwork, careArtwork, decorArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork, privateDemo, rawIndex] = await Promise.all([
       request(app).get("/rinovyx-art-direction.css"),
       request(app).get("/rinovyx-unified-visual-system.css"),
+      request(app).get("/assets/rinovyx-product-pottery.svg"),
       request(app).get("/assets/rinovyx-product-jam.svg"),
+      request(app).get("/assets/rinovyx-product-bakery.svg"),
+      request(app).get("/assets/rinovyx-product-textile.svg"),
+      request(app).get("/assets/rinovyx-product-care.svg"),
+      request(app).get("/assets/rinovyx-product-decor.svg"),
       request(app).get("/assets/rinovyx-rina-avatar.svg"),
       request(app).get("/assets/rinovyx-seller-dashboard-art.svg"),
       request(app).get("/assets/rinovyx-product-toys.svg"),
@@ -242,7 +247,7 @@ describe("HTTP foundation", () => {
       expect(stylesheet.headers["x-content-type-options"]).toBe("nosniff");
       expect(stylesheet.headers["cross-origin-resource-policy"]).toBe("same-origin");
     }
-    for (const artwork of [productArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork]) {
+    for (const artwork of [potteryArtwork, jamArtwork, bakeryArtwork, textileArtwork, careArtwork, decorArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork]) {
       expect(artwork.status).toBe(200);
       expect(artwork.headers["content-type"]).toContain("image/svg+xml");
       expect(artwork.headers["x-content-type-options"]).toBe("nosniff");
