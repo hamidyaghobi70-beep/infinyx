@@ -137,7 +137,7 @@ td{color:#fff!important;border-bottom-color:#252b30!important}
 .empty{color:#fff!important;opacity:.78}
 .empty strong{color:var(--rvx-cyan)!important}
 .form-status{color:#fff!important}
-.form-status[data-kind="error"]{color:#ff9292!important}
+.form-status[data-kind="error"]{color:#C026D3!important}
 .form-status[data-kind="success"]{color:#fff!important}
 .footnote{background:#2d1748;border:1px solid var(--rvx-line);border-radius:11px;color:#fff!important;line-height:1.9}
 .seller-help-fab{background:#111416!important;border-color:rgba(167, 139, 250, .48)!important;color:#fff!important}
@@ -338,7 +338,7 @@ body{background:radial-gradient(ellipse at 92% -10%,rgba(135,76,255,.34),transpa
 .order-count,.follow-row,.mvp-row,.table-panel{background:rgba(45, 23, 72, .62)!important;border-color:rgba(190,155,255,.18)!important}.order-count b,.totals b{color:#a78bfa!important}.totals{border-color:rgba(190,155,255,.3)!important}
 .action-button,.seller-product-save{background:linear-gradient(110deg,#7b3ce1,#c43caa 62%,#a78bfa)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;box-shadow:0 7px 22px rgba(112,54,190,.22)}.action-button:hover,.seller-product-save:hover{filter:brightness(1.12)}
 input:focus,select:focus,textarea:focus{border-color:#a78bfa!important;box-shadow:0 0 0 3px rgba(167, 139, 250, .13)!important}
-.form-status[data-kind="success"]{color:#a78bfa!important}.form-status[data-kind="error"]{color:#ff8e9c!important}
+.form-status[data-kind="success"]{color:#a78bfa!important}.form-status[data-kind="error"]{color:#C026D3!important}
 @media(max-width:760px){.sidebar{background:linear-gradient(100deg,rgba(24,12,58,.98),rgba(45, 23, 72, .98));box-shadow:0 8px 26px rgba(45, 23, 72, .22)}.brand .logo img{width:40px;height:40px}.seller-nav-group a.active{box-shadow:inset 0 -2px #ff4fb8}}
 
 
@@ -548,7 +548,7 @@ body:has(.layout) .seller-receiving-details label[hidden]{display:none!important
 }
 .seller-product-media-upload:disabled{opacity:.5;filter:grayscale(.45);cursor:not-allowed}
 .seller-product-media-status{flex:1 1 100%;min-width:0;color:#c9bddc;font-size:10px;line-height:1.8}
-.seller-product-media-status[data-kind="error"]{color:#ff9baa}
+.seller-product-media-status[data-kind="error"]{color:#C026D3}
 .seller-product-media-status[data-kind="success"]{color:#e9d5ff}
 @media(max-width:640px){
   .seller-product-row > .seller-product-media{grid-column:1;grid-row:auto;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:10px}
