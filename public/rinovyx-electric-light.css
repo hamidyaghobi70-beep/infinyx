@@ -83,3 +83,18 @@ body.marketplace-page .primary{background:linear-gradient(110deg,#ff6a00,#ff1744
 body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#ff6a00,#ff1744);border-color:#ff6a00;color:#fff}
 body.marketplace-page .price b{color:#e92343}
 body.marketplace-page .rina{background:linear-gradient(110deg,#ffe36b,#ffc5a2,#ffb9d5);border-color:#ffc66d}
+
+/* Marketplace contrast refinements: vivid surfaces, readable copy and accessible CTA text. */
+body.marketplace-page .search span{color:#a51f46}
+body.marketplace-page .brand small,
+body.marketplace-page .shop small,
+body.marketplace-page .pbody .store,
+body.marketplace-page .section-head p,
+body.marketplace-page .page-label,
+body.marketplace-page .footer{color:#5d4654}
+body.marketplace-page .more,
+body.marketplace-page .hero h1 em,
+body.marketplace-page .price b{color:#a51f46}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#d83a00,#cf1744);color:#fff!important}
