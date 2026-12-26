@@ -219,6 +219,8 @@ The repository also contains a `render.yaml` Blueprint declaration for a free we
 
 The Blueprint currently points to the older branch `integration/rinovyx-v1-staged-finance-20261222`, not the current integration candidate `fix/rinovyx-v1-integration-candidate-20261226`; its branch target must be reviewed before any apply.
 
+The authenticated Express composition calls `createApiApp`, which serves the approved `public` HTML/assets and API routes on the same origin. Therefore the intended Free staging web service can host the frontend and authenticated API together; the existing static-site previews are not that full-stack runtime.
+
 This is source configuration only. The connected Render workspace does not currently contain the declared `rinovyx-free-staging` web service; no Blueprint deployment has been approved or applied. The five existing Render resources remain static sites.
 
 A Free Render web service is suitable only as a staging/preview target: it spins down after 15 minutes without inbound traffic and can take about one minute to wake; its local filesystem is ephemeral and it cannot attach a persistent disk. Free web services also have monthly instance-hour limits. Do not present this as production-grade availability.
