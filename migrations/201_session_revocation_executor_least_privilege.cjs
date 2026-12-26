@@ -13,30 +13,55 @@ exports.shorthands = undefined;
  */
 exports.up = pgm => pgm.sql(`
   DO $preflight$
+  DECLARE
+    uuid_type_oid oid;
   BEGIN
-    IF to_regprocedure('public.complete_identity_session_revocation(uuid,uuid)') IS NULL
-       OR to_regprocedure('public.complete_user_account_session_revocation(uuid,uuid)') IS NULL
-       OR to_regclass('public.identity_session_revocation_outbox') IS NULL
-       OR to_regclass('public.user_account_session_revocation_outbox') IS NULL
-       OR to_regclass('public.web_sessions') IS NULL THEN
-      RAISE EXCEPTION 'Session-revocation executor prerequisites are missing';
-    END IF;
+    SELECT t.oid
+      INTO STRICT uuid_type_oid
+      FROM pg_catalog.pg_type t
+      JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
+     WHERE n.nspname = 'pg_catalog'
+       AND t.typname = 'uuid';
 
-    IF EXISTS (
-      SELECT 1 FROM pg_catalog.pg_roles
-       WHERE rolname = 'infinyx_session_revocation_executor'
-    ) THEN
-      RAISE EXCEPTION 'Session-revocation executor role already exists; refusing unknown privileges';
+    IF NOT EXISTS (
+      SELECT 1
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname = 'complete_identity_session_revocation'
+         AND p.pronargs = 2
+         AND p.proargtypes[0] = uuid_type_oid
+         AND p.proargtypes[1] = uuid_type_oid
+    ) OR NOT EXISTS (
+      SELECT 1
+        FROM pg_catalog.pg_proc p
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname = 'complete_user_account_session_revocation'
+         AND p.pronargs = 2
+         AND p.proargtypes[0] = uuid_type_oid
+         AND p.proargtypes[1] = uuid_type_oid
+    ) OR to_regclass('public.identity_session_revocation_outbox') IS NULL
+      OR to_regclass('public.user_account_session_revocation_outbox') IS NULL
+      OR to_regclass('public.web_sessions') IS NULL THEN
+      RAISE EXCEPTION 'Session-revocation executor prerequisites are missing';
     END IF;
 
     IF EXISTS (
       SELECT 1
         FROM pg_catalog.pg_proc p
-       WHERE p.oid IN (
-         'public.complete_identity_session_revocation(uuid,uuid)'::regprocedure,
-         'public.complete_user_account_session_revocation(uuid,uuid)'::regprocedure
-       )
-         AND p.proowner <> (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.proname IN (
+           'complete_identity_session_revocation',
+           'complete_user_account_session_revocation'
+         )
+         AND p.pronargs = 2
+         AND p.proargtypes[0] = uuid_type_oid
+         AND p.proargtypes[1] = uuid_type_oid
+         AND p.proowner <> (
+           SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname = current_user
+         )
     ) AND NOT EXISTS (
       SELECT 1 FROM pg_catalog.pg_roles
        WHERE rolname = current_user AND rolsuper
@@ -88,12 +113,12 @@ exports.up = pgm => pgm.sql(`
   ALTER FUNCTION public.complete_user_account_session_revocation(uuid, uuid)
     OWNER TO infinyx_session_revocation_executor;
 
+  -- Complete ACL changes as the new function owner. PostgreSQL restricts
+  -- REVOKE/COMMENT on these routines to their current owner.
+  SET ROLE infinyx_session_revocation_executor;
+
   REVOKE CREATE ON SCHEMA public
     FROM infinyx_session_revocation_executor;
-
-  REVOKE SET OPTION FOR infinyx_session_revocation_executor
-    FROM CURRENT_USER;
-  REVOKE infinyx_session_revocation_executor FROM CURRENT_USER;
 
   REVOKE ALL ON FUNCTION public.complete_identity_session_revocation(uuid, uuid)
     FROM PUBLIC;
@@ -122,6 +147,13 @@ exports.up = pgm => pgm.sql(`
     IS 'Worker-only SECURITY DEFINER completion routine. Owned by infinyx_session_revocation_executor; not executable by the shared application role.';
   COMMENT ON FUNCTION public.complete_user_account_session_revocation(uuid, uuid)
     IS 'Worker-only SECURITY DEFINER completion routine. Owned by infinyx_session_revocation_executor; not executable by the shared application role.';
+
+  RESET ROLE;
+
+  -- Remove the temporary owner membership only after leaving SET ROLE.
+  REVOKE SET OPTION FOR infinyx_session_revocation_executor
+    FROM CURRENT_USER;
+  REVOKE infinyx_session_revocation_executor FROM CURRENT_USER;
 `);
 
 exports.down = () => {

@@ -30,6 +30,15 @@ describe("session-revocation executor least-privilege migration 201", () => {
     expect(sql).toContain("OWNER TO infinyx_session_revocation_executor");
     expect(sql).toContain("REVOKE SET OPTION FOR infinyx_session_revocation_executor");
     expect(sql).toContain("REVOKE infinyx_session_revocation_executor FROM CURRENT_USER");
+    expect(sql).toContain("SET ROLE infinyx_session_revocation_executor");
+    expect(sql).toContain("RESET ROLE");
+    expect(sql).not.toContain("'public.complete_identity_session_revocation(uuid,uuid)'::regprocedure");
+    expect(sql.indexOf("SET ROLE infinyx_session_revocation_executor")).toBeLessThan(
+      sql.indexOf("REVOKE ALL ON FUNCTION public.complete_identity_session_revocation")
+    );
+    expect(sql.indexOf("RESET ROLE")).toBeLessThan(
+      sql.indexOf("REVOKE infinyx_session_revocation_executor FROM CURRENT_USER")
+    );
   });
 
   it("grants only required column-level access and removes temporary schema CREATE", () => {
