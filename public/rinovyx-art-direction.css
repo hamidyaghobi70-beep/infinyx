@@ -999,3 +999,5 @@ body.seller-panel-page .seller-quickstart{
   url('/assets/rinovyx-seller-dashboard-art.svg') left center/auto 100% no-repeat!important;
  background-color:#EEDFFB!important;
 }
+
+body.seller-panel-page .topbar a.auth-entry{color:#FFFFFF!important}
