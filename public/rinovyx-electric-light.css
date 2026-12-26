@@ -162,3 +162,17 @@ body.marketplace-page #marketplace-status{color:#514a65!important}
 
 body.buyer-wallet-page .status[data-kind="error"]{color:#b4233c!important}
 body.buyer-wallet-page .status[data-kind="success"]{color:#14734b!important}
+
+/* Final cascade wins over the older neon identity's important declarations on the marketplace. */
+body.marketplace-page .brand small{color:#5d4654!important}
+body.marketplace-page .hero h1 em{color:#a51f46!important;text-shadow:2px 3px 0 rgba(255,211,78,.4)!important}
+body.marketplace-page .seller,
+body.marketplace-page .primary,
+body.marketplace-page .category-chip.selected{
+  background:linear-gradient(110deg,#c02f00,#cf1744)!important;
+  border-color:#c02f00!important;color:#fff!important;
+}
+body.marketplace-page .more,
+body.marketplace-page .nav a:hover{color:#a51f46!important}
+body.marketplace-page .price b{color:#a51f46!important;text-shadow:none!important}
+body.marketplace-page #marketplace-status{color:#514a65!important}
