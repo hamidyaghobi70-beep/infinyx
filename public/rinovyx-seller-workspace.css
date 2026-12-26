@@ -115,3 +115,70 @@
 @media(prefers-reduced-motion:reduce){
  .seller-panel-page *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Seller product, order and fee workflows — focused interaction hierarchy. */
+.seller-panel-page #product-workflow .mvp-grid,
+.seller-panel-page #order-workflow .mvp-grid{align-items:start;gap:18px}
+.seller-panel-page #product-workflow .mvp-grid>article:first-child,
+.seller-panel-page #order-workflow .mvp-grid>article:first-child{
+ background:linear-gradient(150deg,#F4EAFB 0%,#E6D5F5 100%)!important;
+}
+.seller-panel-page #product-workflow .mvp-grid>article:nth-child(2),
+.seller-panel-page #order-workflow .mvp-grid>article:nth-child(2){
+ background:linear-gradient(150deg,#F7F0FD 0%,#EADCF7 100%)!important;
+}
+.seller-panel-page #product-workflow .mvp-form,
+.seller-panel-page #order-workflow .mvp-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;
+}
+.seller-panel-page #product-workflow .mvp-form>label,
+.seller-panel-page #order-workflow .mvp-form>label{
+ display:flex;flex-direction:column;gap:8px;min-width:0;
+ color:#512080;font-size:13px;font-weight:800;line-height:1.8;
+}
+.seller-panel-page #product-workflow .mvp-form .wide,
+.seller-panel-page #order-workflow .mvp-form .wide{grid-column:1/-1}
+.seller-panel-page #product-workflow .mvp-form :is(input,select,textarea),
+.seller-panel-page #order-workflow .mvp-form :is(input,select,textarea){
+ width:100%;padding:11px 13px;font-size:14px;line-height:1.7;
+}
+.seller-panel-page #product-workflow .mvp-form textarea,
+.seller-panel-page #order-workflow .mvp-form textarea{min-height:112px;resize:vertical}
+.seller-panel-page #product-workflow .mvp-hint,
+.seller-panel-page #commission-workflow .mvp-hint{
+ display:block;padding:12px 14px;border:1px solid #C9AFE3;border-radius:13px;
+ background:#E5D5F3;color:#62417F;font-size:12px;line-height:2;
+}
+.seller-panel-page #product-workflow .action-button,
+.seller-panel-page #order-workflow .action-button{
+ min-height:48px;padding:12px 22px;font-weight:900;letter-spacing:-.2px;
+}
+.seller-panel-page #product-workflow .form-status,
+.seller-panel-page #order-workflow .form-status{min-height:24px;margin:9px 0 0;color:#512080;font-size:12px}
+.seller-panel-page #product-workflow .mvp-list,
+.seller-panel-page #order-workflow .mvp-list{display:grid;gap:11px}
+.seller-panel-page #product-workflow .mvp-list>*,
+.seller-panel-page #order-workflow .mvp-list>*{
+ padding:14px 15px!important;border-radius:16px!important;
+ box-shadow:0 4px 12px #5120800b;
+}
+.seller-panel-page #commission-workflow>.panel{
+ background:linear-gradient(145deg,#F4EAFB,#E4D2F3)!important;
+ border-color:#B99DDC!important;
+}
+.seller-panel-page #commission-workflow .panel-sub{
+ color:#573477!important;font-size:13px;line-height:2.1;
+}
+.seller-panel-page #commission-workflow #commission-policy-terms{
+ background:#F5EDFB;border:1px solid #C9AFE3;border-radius:14px;
+ padding:15px!important;color:#563675!important;
+}
+@media(max-width:680px){
+ .seller-panel-page #product-workflow .mvp-form,
+ .seller-panel-page #order-workflow .mvp-form{grid-template-columns:minmax(0,1fr);gap:12px}
+ .seller-panel-page #product-workflow .mvp-form .wide,
+ .seller-panel-page #order-workflow .mvp-form .wide{grid-column:auto}
+ .seller-panel-page #product-workflow .mvp-grid,
+ .seller-panel-page #order-workflow .mvp-grid{grid-template-columns:minmax(0,1fr)}
+}
