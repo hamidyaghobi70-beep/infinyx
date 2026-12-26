@@ -111,3 +111,12 @@ The failed rehearsal used disposable CI PostgreSQL only. No live database was mo
 PR #377 is not based directly on the staged integration baseline. Its base branch `feat/rinovyx-visual-design-studio` is 146 commits ahead of the integration baseline SHA `89efb36ef262046fc88bb50c3a1137cef6992663`. PR #377's head is 282 commits ahead of that baseline. A blind merge or using PR #377 as the integration base would therefore import a much broader history than the PR's visible UI file list suggests.
 
 Keep PR #377 untouched. Before integration, reconcile its intended UI changes as a reviewed file-level patch onto the engineering candidate, preserving the design-owned assets and manually reconciling the overlapping `public/index.html` and `scripts/test-rinovyx-browser.mjs` changes. Do not use the design branch as a direct integration base without a separate ancestry review.
+
+### Canonical V11 digest correction
+
+The first guard-compatible rehearsal then exposed a second issue in the newly calculated V11 digest: the calculation included the TypeScript declaration prefix instead of hashing only the exact template-literal text returned to sellers. The RLS integration test correctly rejected the mismatch.
+
+The digest has now been recalculated from the exact string between the template backticks and synchronized in migration 202 and the core/migration regression tests:
+`3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273`.
+
+The failed run's historical migration upgrade passed after the guard correction; its single RLS integration failure was the digest mismatch above. A fresh CI, Core Engine and Browser E2E run has been queued on the corrected commit `4420ee8609d63ae343177ef8e13f7984921d8591`. Final status remains pending.
