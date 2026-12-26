@@ -3,6 +3,8 @@ name: RINOVYX Browser E2E
 on:
   push:
     branches:
+      # Dedicated engineering branches must retain browser-level regression coverage.
+      - engineering/**
       - feat/rinovyx-*
       - feat/rinovyx-core-seller-store-capability-20261216
       - feat/rinovyx-hanieh-seller-panel-integration-20261216
