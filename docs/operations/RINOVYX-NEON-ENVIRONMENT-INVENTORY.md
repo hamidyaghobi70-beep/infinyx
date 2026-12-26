@@ -232,3 +232,19 @@ The Blueprint cannot be safely activated yet:
 4. The private object-storage confirmation flag is deliberately false, and real-money collection is deliberately disabled.
 
 Do not approve or apply this Blueprint until the database migration identity, runtime grants, required secrets, and free-tier behavior have been verified. No Render Blueprint, service, custom domain, or deployment was changed during this audit.
+
+
+### Neon Object Storage reconciliation — 2026-12-26
+
+Read-only Neon inspection of staging branch `br-winter-queen-bglz74wu` confirmed:
+
+- Object Storage is enabled in the Frankfurt region (`eu-central-1`).
+- The bucket `rinovyx-private-assets` exists with provider-reported access level `private`.
+- The bucket currently contains zero objects.
+- The Render Blueprint already declares the matching endpoint, bucket name, and region.
+- The Blueprint does not contain an Object Storage access key or secret, and `RINOVYX_OBJECT_STORAGE_PRIVATE_BUCKET_CONFIRMED` remains `false`.
+- No Object Storage credentials were issued, no object was uploaded, and the application remains fail-closed.
+
+Neon documents 5 GB of Object Storage per project on the Free plan. This is sufficient for the initial image quota model, subject to the project's network-transfer allowance. The application code currently enforces 10 MiB per product image and 100 MiB aggregate per store.
+
+Do not change the confirmation flag or create credentials until the private-bucket policy has been independently confirmed and the least-privilege storage credential can be placed directly into the eventual runtime secret manager. The bucket's `private` access-level observation is recorded, but is not treated as an operator attestation or proof of a tested live upload path.
