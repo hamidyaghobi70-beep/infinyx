@@ -1,0 +1,42 @@
+/* RINOVYX account surfaces: buyer wallet and RINA workspace. */
+.buyer-wallet-page{
+ --ac-canvas:#CDB9EE;--ac-surface:#F1E9FB;--ac-raised:#F8F3FD;--ac-line:#B99DDC;
+ --ac-ink:#321052;--ac-muted:#70538F;--ac-purple:#7136B5;--ac-deep:#512080;--ac-pink:#F044A5;
+ color-scheme:light!important;background:
+ radial-gradient(ellipse at 88% 0%,#F5E9FF 0,transparent 30%),
+ linear-gradient(145deg,#CDB9EE,#DCCCF4 62%,#C7AFE9)!important;
+ color:var(--ac-ink)!important;
+}
+.buyer-wallet-page main{width:min(100%,900px)!important;margin:clamp(20px,5vh,54px) auto!important}
+.buyer-wallet-page .top{padding:13px 17px;border:1px solid var(--ac-line);border-radius:17px;background:#F3EAFB;box-shadow:0 8px 22px #51208012}
+.buyer-wallet-page .brand{color:#512080!important;font-weight:900;letter-spacing:2px}
+.buyer-wallet-page a{color:#64259A!important}
+.buyer-wallet-page h1{color:#321052!important;font-size:clamp(26px,4vw,38px);letter-spacing:-.7px}
+.buyer-wallet-page .intro{color:#70538F!important;max-width:720px}
+.buyer-wallet-page .panel{
+ background:linear-gradient(145deg,#F7F1FD,#E9DDF8)!important;border:1px solid var(--ac-line)!important;
+ border-radius:21px!important;padding:clamp(17px,3vw,26px)!important;
+ box-shadow:0 12px 30px #51208013,inset 0 1px 0 #fff9!important;color:#43206F!important;
+}
+.buyer-wallet-page h2{color:#512080!important;font-size:17px}
+.buyer-wallet-page .label,.buyer-wallet-page .muted{color:#765B94!important}
+.buyer-wallet-page .amount{color:#7136B5!important;font-weight:900}
+.buyer-wallet-page .unit{color:#70538F!important}
+.buyer-wallet-page .disclaimer{background:#E4D4F4!important;border-right:4px solid #F044A5!important;color:#512080!important;border-radius:12px}
+.buyer-wallet-page .entry{background:#F8F3FD!important;border:1px solid #D2B9E9!important;border-radius:13px!important}
+.buyer-wallet-page .entry strong{color:#512080!important}
+.buyer-wallet-page .entry small{color:#80679A!important}
+.buyer-wallet-page .positive{color:#7136B5!important}.buyer-wallet-page .negative{color:#B52D83!important}
+.buyer-wallet-page label{color:#593879!important}
+.buyer-wallet-page input{background:#FBF8FE!important;color:#43206F!important;border:1px solid #B99DDC!important;border-radius:12px!important;min-height:46px}
+.buyer-wallet-page input:focus{border-color:#7136B5!important;box-shadow:0 0 0 3px #D9B8F4!important}
+.buyer-wallet-page button,.buyer-wallet-page .button{
+ background:linear-gradient(105deg,#7136B5,#512080)!important;color:white!important;border-radius:13px!important;
+ box-shadow:0 7px 16px #51208028;padding:13px 18px;
+}
+.buyer-wallet-page .status{color:#765B94!important}
+.buyer-wallet-page .status[data-kind=error]{color:#B52D83!important}
+.buyer-wallet-page .status[data-kind=success]{color:#512080!important}
+.buyer-wallet-page .footer{color:#765B94!important}
+.buyer-wallet-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:520px){.buyer-wallet-page main{margin:12px auto!important}.buyer-wallet-page .top{padding:11px 12px}.buyer-wallet-page .panel{border-radius:17px!important}}
