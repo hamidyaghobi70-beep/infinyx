@@ -14,7 +14,7 @@ describe("RINOVYX fee wording policy migration 202", () => {
   it("publishes the v6 policy with the exact terms digest", () => {
     const sql = migrationSql();
     expect(sql).toContain("'rinovyx-flat-7-percent-eight-approved-categories-v7'");
-    expect(sql).toContain("'d8254d16ea1ce76fc6bbb493a63d1887b9ca3bd002373e85d3f036ddbac36fb0'");
+    expect(sql).toContain("'3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273'");
     expect(sql).toContain("eight approved v1 categories");
   });
 
