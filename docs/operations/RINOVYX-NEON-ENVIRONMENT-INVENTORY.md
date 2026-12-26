@@ -165,3 +165,28 @@ The current integration candidate carries migrations 200–204 (with 201 supplie
 Do not run the Neon migration workflow yet. Its configured `RINOVYX_STAGING_DATABASE_URL` uses the privileged `rinovyx_app` identity. A dedicated, least-privilege migration login has not yet been provisioned and independently verified. Keep this as a staging blocker until the migration identity, grants, secret configuration, and workflow preflight are reconciled.
 
 No database objects, role grants, credentials, branches, production resources, or payment flows were changed during this audit. All checks above were read-only.
+
+
+## Render hosting audit — 2026-12-26 (read-only)
+
+The connected Render workspace currently contains five RINOVYX resources, and all five are `static_site` services:
+
+| Service | Branch | Current deployed commit date | Auto deploy |
+|---|---|---:|---|
+| `rinovyx-design-studio-preview` | `feat/rinovyx-visual-design-studio-20261226` | 2026-12-26 | Off |
+| `rinovyx-command-center-preview` | `feat/rinovyx-command-center-20261226` | 2026-12-26 | Off |
+| `rinovyx-electric-preview` | `feat/rinovyx-central-room-hub-20261226` | 2026-12-26 | Off |
+| `rinovyx-v1-new-preview` | `fix/rinovyx-fee-wording-v11-20261226` | 2026-12-26 | Off |
+| `rinovyx-preview` | `integration/rinovyx-v1-staged-finance-20261222` | 2026-12-23 | Off |
+
+Read-only environment-variable inspection returned no service-level environment keys on any of these static sites. Their build configuration publishes the `public` directory after `npm ci && npm run build`.
+
+No Render `web_service`, `private_service`, `background_worker`, or `cron_job` was found in the connected workspace. Therefore the inspected Render environment currently provides static UI previews only; it does not provide a deployed Express/API runtime, authenticated database connection, private-storage runtime, or background-worker execution. This does not rule out an application runtime on another hosting provider, but none was identified by this Render inventory.
+
+The `rinovyx-preview` static site is not current with the UI work under review: it remains on the older integration branch and its latest live deploy is dated 2026-12-23. The current UI PR branch is not deployed to that service. Do not treat the current preview URL as evidence that the latest marketplace or seller-panel code is live.
+
+### Deployment gate
+
+Before a functional end-to-end staging environment can be called operational, select and verify a hosting target for the Express application and any required background workers, then configure the least-privilege runtime database identity, TLS, OIDC, encryption keys, and private-storage credentials in that host's secret manager. Do not place the privileged `rinovyx_app` migration identity in the runtime's `DATABASE_URL`. Keep the static preview deployment separate from the authenticated backend deployment.
+
+This was a read-only inventory. No Render service, branch, environment variable, deploy, paid plan, or Neon resource was changed.
