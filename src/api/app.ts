@@ -419,7 +419,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     }
   });
   application.use((req, res, next) => {
-    if (!/\\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
+    if (!/\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
     return publicAssets(req, res, next);
   });
 
