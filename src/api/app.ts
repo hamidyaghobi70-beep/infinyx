@@ -1,5 +1,7 @@
 import express, { type Express, type RequestHandler, type Router } from "express";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.js";
@@ -241,6 +243,28 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   };
+  const inlineScriptHashCache = new Map<string, string[]>();
+  const getInlineScriptHashes = (fileName: string): string[] => {
+    const cached = inlineScriptHashCache.get(fileName);
+    if (cached) return cached;
+    const html = readFileSync(resolve(process.cwd(), "public", fileName), "utf8");
+    const hashes = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map((match) => match[1] ?? "")
+      .filter((script) => script.trim().length > 0)
+      .map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`);
+    inlineScriptHashCache.set(fileName, hashes);
+    return hashes;
+  };
+  const setDocumentSecurityHeaders = (res: express.Response, fileName: string): void => {
+    const hashes = getInlineScriptHashes(fileName);
+    const scriptSource = hashes.length > 0 ? `'self' ${hashes.join(" ")}` : "'self'";
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; worker-src 'self' blob:; manifest-src 'self'`);
+  };
+
   const sendHome = (_req: express.Request, res: express.Response) => {
     setPublicPageHeaders(res);
     res.sendFile("public/index.html", { root: process.cwd() });
@@ -250,8 +274,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/marketplace.html", { root: process.cwd() });
   };
   const sendSellerPanel = (_req: express.Request, res: express.Response) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
+    setDocumentSecurityHeaders(res, "seller-panel.html");
     res.sendFile("public/seller-panel.html", { root: process.cwd() });
   };
   application.get("/", sendHome);
@@ -272,7 +295,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.sendFile("public/assets/rinovyx-official-logo.webp", { root: process.cwd() });
   });
 
-  application.get(["/seller", "/seller-panel.html"], sendSellerPanel);
+  application.get(["/seller", "/seller-panel", "/seller-panel.html"], sendSellerPanel);
 
   application.get("/rinovyx-electric-light.css", (_req, res) => {
     res.type("text/css");
@@ -303,16 +326,15 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/seller/invite", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setDocumentSecurityHeaders(res, "seller-invite.html");
     res.sendFile("public/seller-invite.html", { root: process.cwd() });
   });
 
   application.get("/seller/growth", sendSellerPanel);
 
   application.get(["/order-support", "/order-support.html"], (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setDocumentSecurityHeaders(res, "order-support.html");
     res.setHeader("Referrer-Policy", "no-referrer");
-    res.setHeader("X-Content-Type-Options", "nosniff");
     res.sendFile("public/order-support.html", { root: process.cwd() });
   });
 
@@ -353,7 +375,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/demo", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setDocumentSecurityHeaders(res, "demo.html");
     res.sendFile("public/demo.html", { root: process.cwd() });
   });
 
@@ -401,11 +423,30 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/platform/finance", financeSession, (_req, res) => {
+    setDocumentSecurityHeaders(res, "platform-finance.html");
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
   application.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
+  });
+
+  // Serve public asset file types only. HTML documents remain behind explicit
+  // routes so protected demo files cannot be fetched directly as /demo.html.
+  const publicAssets = express.static(resolve(process.cwd(), "public"), {
+    index: false,
+    dotfiles: "deny",
+    fallthrough: true,
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    }
+  });
+  application.use((req, res, next) => {
+    if (!/\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
+    return publicAssets(req, res, next);
   });
 
   application.use((_req, res) => {
