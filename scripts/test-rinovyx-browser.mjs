@@ -594,7 +594,18 @@ try {
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
     assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /192, 47, 0/, "marketplace CTA must keep its accessible warm gradient");
-    assert.equal(await page.locator(".category-chip:not(.selected)").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
+    const categoryChipColors = await page.evaluate(() => {
+      const normal = document.createElement("button");
+      normal.className = "category-chip";
+      const selected = document.createElement("button");
+      selected.className = "category-chip selected";
+      document.body.append(normal, selected);
+      const colors = { normal: getComputedStyle(normal).color, selected: getComputedStyle(selected).color };
+      normal.remove();
+      selected.remove();
+      return colors;
+    });
+    assert.deepEqual(categoryChipColors, { normal: "rgb(93, 70, 84)", selected: "rgb(255, 255, 255)" });
     assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(165, 31, 70)");
 
     assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
