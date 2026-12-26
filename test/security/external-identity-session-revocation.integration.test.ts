@@ -67,7 +67,11 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
              has_function_privilege(current_user,
                'public.complete_identity_session_revocation(uuid,uuid)', 'EXECUTE') AS identity_completion_execute,
              has_function_privilege(current_user,
-               'public.complete_user_account_session_revocation(uuid,uuid)', 'EXECUTE') AS account_completion_execute
+               'public.complete_user_account_session_revocation(uuid,uuid)', 'EXECUTE') AS account_completion_execute,
+             has_function_privilege(current_user,
+               'public.record_identity_session_revocation_failure(uuid,uuid)', 'EXECUTE') AS identity_failure_execute,
+             has_function_privilege(current_user,
+               'public.record_user_account_session_revocation_failure(uuid,uuid)', 'EXECUTE') AS account_failure_execute
     `);
     expect(runtime.rows[0]?.identity_completion_execute).toBe(false);
     expect(runtime.rows[0]?.account_completion_execute).toBe(false);
