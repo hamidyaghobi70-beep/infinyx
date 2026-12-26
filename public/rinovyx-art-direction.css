@@ -1145,3 +1145,70 @@ body.marketplace-page .search input:focus,
 body.marketplace-page :is(.category-chip,.page-button):focus-visible{
  border-color:#8B35D6!important;outline-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
 }
+
+/* Final page-level light-surface pass: buyer wallet, help dialog, marketplace and home hub. */
+body.buyer-wallet-page{
+ color:var(--rvx-ink)!important;
+ background:linear-gradient(180deg,#F7F1FF,#FCF9FF 58%,#F2E9FC)!important;
+}
+body.buyer-wallet-page :is(.panel,.entry,.fee-quote-panel){
+ color:var(--rvx-ink)!important;background:#FFFFFF!important;border-color:var(--rvx-line)!important;
+ box-shadow:0 12px 28px rgba(83,40,124,.08)!important;
+}
+body.buyer-wallet-page :is(h1,h2,strong,label,.unit){color:var(--rvx-ink-strong)!important}
+body.buyer-wallet-page :is(.intro,.muted,.label,.footer,.entry small,.empty){color:var(--rvx-muted)!important}
+body.buyer-wallet-page .amount,
+body.buyer-wallet-page .positive,
+body.buyer-wallet-page .negative,
+body.buyer-wallet-page .status[data-kind="success"]{color:#7028D8!important}
+body.buyer-wallet-page .disclaimer{
+ color:#684B8C!important;background:#F5EDFF!important;border-color:#C9A8EF!important;
+}
+body.buyer-wallet-page :is(input,textarea,select){
+ color:var(--rvx-ink)!important;background:#FFFFFF!important;border-color:var(--rvx-line)!important;
+}
+body.buyer-wallet-page :is(input,textarea,select):focus{
+ border-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
+}
+body.buyer-wallet-page :is(button,.button){
+ color:#FFFFFF!important;background:linear-gradient(110deg,#7028D8,#C026D3)!important;
+}
+body.seller-panel-page :is(.seller-help-panel,.seller-help-panel *){
+ color:var(--rvx-ink)!important;
+}
+body.seller-panel-page .seller-help-panel{
+ background:#FFFFFF!important;border:1px solid var(--rvx-line)!important;
+ box-shadow:0 18px 54px rgba(67,32,111,.18)!important;
+}
+body.seller-panel-page .seller-help-panel :is(.seller-help-head,.seller-help-links a){
+ background:#F3EAFE!important;border-color:var(--rvx-line)!important;
+}
+body.seller-panel-page .seller-help-panel :is(.seller-help-copy,.seller-help-copy li,.seller-help-links a,.seller-help-close){
+ color:#54218B!important;
+}
+body.seller-panel-page .seller-help-panel .seller-help-close{background:#F0E7FF!important}
+body.marketplace-page .stall,
+body.marketplace-page .stall:nth-child(n){
+ background:linear-gradient(145deg,#FFFFFF,#F3EAFE)!important;border-color:#DED4F0!important;
+}
+body.marketplace-page .strip,
+body.marketplace-page .strip:nth-child(n){
+ background:linear-gradient(110deg,#F0E7FF,#FCEEFF)!important;border-color:#DED4F0!important;
+}
+body.marketplace-page :is(.strip h3,.strip p,.stall b,.stall small){color:#43206F!important}
+body:has(.rooms) .room.blue,
+body:has(.rooms) .room.cyan,
+body:has(.rooms) .room.indigo{
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important;
+}
+body:has(.rooms){
+ background:linear-gradient(180deg,#F7F1FF,#FCF9FF 58%,#F2E9FC)!important;
+}
+body:has(.rooms) .hero{
+ background:linear-gradient(115deg,#FFFFFF 0%,#F5EDFF 52%,#FCEEFF 100%)!important;
+ border-color:#DED4F0!important;
+}
+body:has(.rooms) .hero h1 em{color:#7028D8!important;text-shadow:none!important}
+body:has(.rooms) .hero p,
+body:has(.rooms) .rooms-head p{color:#716888!important}
+body:has(.rooms) .top-note{background:#FFFFFF!important;border-color:#DED4F0!important;color:#54218B!important}
