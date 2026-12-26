@@ -248,7 +248,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     const cached = inlineScriptHashCache.get(fileName);
     if (cached) return cached;
     const html = readFileSync(resolve(process.cwd(), "public", fileName), "utf8");
-    const hashes = [...html.matchAll(/<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+    const hashes = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
       .map((match) => match[1] ?? "")
       .filter((script) => script.trim().length > 0)
       .map((script) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`);
@@ -444,7 +444,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     }
   });
   application.use((req, res, next) => {
-    if (!/\\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
+    if (!/\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
     return publicAssets(req, res, next);
   });
 
