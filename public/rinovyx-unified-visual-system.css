@@ -256,3 +256,17 @@ html body.seller-panel-page .footnote{
  border-color:rgba(112,40,216,.18)!important;
 }
 html body.seller-panel-page .footnote *{color:#54218B!important}
+
+
+/* High-specificity disabled state: keep seller actions visibly inactive in all engines. */
+html body.seller-panel-page .layout button.action-button:disabled,
+html body.seller-panel-page .layout .action-button:disabled{
+ background:#E9DFF3!important;
+ background-image:none!important;
+ color:#806C95!important;
+ border-color:#DCCBEF!important;
+ box-shadow:none!important;
+ filter:none!important;
+ transform:none!important;
+ cursor:not-allowed!important;
+}
