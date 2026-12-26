@@ -74,3 +74,50 @@
 .companion-page .composer button,.companion-page .login{background:linear-gradient(105deg,#7136B5,#512080)!important;color:#fff!important;border-radius:12px!important}
 .companion-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
 @media(max-width:540px){.companion-page .rina .avatar,.companion-page .rina-photo{width:45px;height:45px}}
+
+
+/* Buyer account hierarchy and fee estimate readability. */
+.buyer-wallet-page #wallet-panel .balance{
+ display:flex;align-items:center;justify-content:space-between;gap:18px;
+ padding:clamp(18px,3vw,28px);border:1px solid #B99DDC;border-radius:20px;
+ background:linear-gradient(125deg,#E8D8F7,#F4EAFB 65%,#E3D0F2);
+}
+.buyer-wallet-page #wallet-panel .amount{
+ color:#512080!important;font-size:clamp(30px,5vw,44px)!important;
+ font-weight:900;letter-spacing:-1px;
+}
+.buyer-wallet-page #wallet-panel .disclaimer{
+ margin-top:14px;padding:13px 15px;border-radius:14px;
+ background:#E4D4F2;border:1px solid #C8AFE1;color:#62417F;
+ line-height:2;font-size:12px;
+}
+.buyer-wallet-page #history-panel .history,
+.buyer-wallet-page #offers-panel .history,
+.buyer-wallet-page #fee-quote-panel .history{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;
+}
+.buyer-wallet-page .entry{
+ min-width:0;padding:15px;border:1px solid #C8AFE1;border-radius:15px;
+ background:linear-gradient(145deg,#F7F1FD,#E9DDF8);
+}
+.buyer-wallet-page .entry strong{display:block;color:#512080;line-height:1.8}
+.buyer-wallet-page .entry .value{margin-top:8px;color:#321052;font-weight:900;font-size:18px;overflow-wrap:anywhere}
+.buyer-wallet-page #fee-quote-panel{
+ margin-top:18px;padding:clamp(16px,2.5vw,24px);
+ border:1px solid #B99DDC;border-radius:19px;
+ background:linear-gradient(145deg,#F5ECFC,#E8D9F6);
+}
+.buyer-wallet-page #fee-quote-panel h2{color:#321052}
+.buyer-wallet-page #fee-quote-panel .muted{line-height:2.1}
+.buyer-wallet-page #claim-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.buyer-wallet-page #claim-form label{display:flex;flex-direction:column;gap:8px;min-width:0}
+.buyer-wallet-page #claim-form button{grid-column:1/-1;min-height:48px}
+.buyer-wallet-page .history .empty{grid-column:1/-1;padding:18px;border:1px dashed #B99DDC;border-radius:14px;background:#F5EDFB;color:#684B8C;text-align:center}
+@media(max-width:560px){
+ .buyer-wallet-page #wallet-panel .balance{align-items:flex-start;flex-direction:column}
+ .buyer-wallet-page #claim-form{grid-template-columns:minmax(0,1fr)}
+ .buyer-wallet-page #claim-form button{grid-column:auto}
+ .buyer-wallet-page #history-panel .history,
+ .buyer-wallet-page #offers-panel .history,
+ .buyer-wallet-page #fee-quote-panel .history{grid-template-columns:minmax(0,1fr)}
+}
