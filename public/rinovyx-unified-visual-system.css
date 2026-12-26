@@ -1,0 +1,95 @@
+/* RINOVYX unified visual language — founder-approved lilac / violet / electric magenta.
+   Presentation layer only: no workflow, API, permission, or financial behavior changes. */
+:root{
+ color-scheme:light;
+ --rvx-canvas:#F7F1FF;--rvx-canvas-2:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-2:#F5EDFF;
+ --rvx-ink:#2D1748;--rvx-ink-2:#54218B;--rvx-muted:#76628B;--rvx-line:#E5D8F5;
+ --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;
+ --rvx-champagne:#D8BD83;--rvx-shadow:0 12px 34px rgba(74,34,112,.09);
+ --rvx-glow:0 0 24px rgba(139,53,214,.20);
+}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{
+ color:var(--rvx-ink)!important;
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.62),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+ font-family:Tahoma,"Segoe UI",sans-serif;
+}
+a{color:var(--rvx-violet)}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:3px solid rgba(112,40,216,.55)!important;outline-offset:3px}
+::selection{background:rgba(168,121,255,.32);color:#321052}
+header,nav,.topbar,.top,.site-header,.app-header{
+ backdrop-filter:blur(18px);
+}
+header:not(.sidebar),.topbar,.site-header,.app-header{
+ background:rgba(252,249,255,.88);
+ border-color:var(--rvx-line);
+}
+h1,h2,h3,h4,.title,.heading,.section-title{color:var(--rvx-ink-2)}
+p,.muted,.subtitle,.description,.helper-text,.hint{color:var(--rvx-muted)}
+button,.button,.btn,[role=button],.primary,.primary-button,.cta,.room-action{
+ background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+ border:1px solid var(--rvx-violet)!important;color:#fff!important;
+ border-radius:13px;box-shadow:0 8px 22px rgba(112,40,216,.17);
+ transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+button:hover,.button:hover,.btn:hover,[role=button]:hover,.primary:hover,.primary-button:hover,.cta:hover,.room-action:hover{
+ transform:translateY(-1px);box-shadow:0 12px 28px rgba(112,40,216,.24);filter:brightness(1.04)
+}
+button:disabled{background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important}
+.secondary,.secondary-button,.outline,.ghost,.top-note,.tab,.filter-chip{
+ background:#fff!important;color:var(--rvx-ink-2)!important;border:1px solid var(--rvx-line)!important;box-shadow:none!important
+}
+.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet{
+ background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
+ border:1px solid var(--rvx-line)!important;border-radius:20px;
+ box-shadow:var(--rvx-shadow);
+ color:var(--rvx-ink);
+}
+.card:hover,.product-card:hover,.seller-card:hover,.market-card:hover,.room:hover{
+ border-color:#C8A8EB!important;box-shadow:0 16px 38px rgba(79,35,120,.13)
+}
+input,select,textarea,.field,.form-control{
+ color:var(--rvx-ink)!important;background:#fff!important;border:1px solid #DCCBEF!important;border-radius:11px
+}
+input::placeholder,textarea::placeholder{color:#9A89AA!important}
+input:focus,select:focus,textarea:focus{border-color:var(--rvx-purple)!important;box-shadow:0 0 0 3px rgba(139,53,214,.13)!important}
+table{border-color:var(--rvx-line)}
+th{background:#F3EAFE!important;color:#6E5A82!important}
+td{color:#45215F;border-color:#EEE5F7!important}
+.badge,.pill,.chip,.tag,.status{border-radius:999px}
+.success,.positive,.trend-up,[data-kind=success],[data-status=success]{
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+.warning,[data-kind=warning]{color:#8B5C18!important;background:#FFF8E9!important;border-color:#E9D6AE!important}
+.error,[data-kind=error],[data-status=error]{color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important}
+.sidebar,.side-nav,.app-sidebar{
+ background:linear-gradient(180deg,#321052 0%,#241039 100%)!important;color:#FBF7FF!important;
+ border-color:rgba(220,190,255,.18)!important
+}
+.sidebar a,.side-nav a,.app-sidebar a{color:#F8F1FF!important}
+.sidebar a.active,.side-nav a.active,.app-sidebar a.active{
+ background:linear-gradient(100deg,rgba(168,85,247,.32),rgba(192,38,211,.18))!important;
+ border-color:rgba(220,190,255,.30)!important;box-shadow:inset -3px 0 var(--rvx-champagne)
+}
+.logo,.brand-mark,.mark{box-shadow:0 8px 24px rgba(112,40,216,.18)}
+/* Marketplace: warm product discovery without introducing unrelated hues. */
+.marketplace,.marketplace-page,.catalog,.catalog-page{color:var(--rvx-ink)}
+.product-image,.product-media,.seller-avatar,.avatar{background:#F1E7FF;border-color:#E5D8F5}
+.price,.product-price,.amount,.wallet-balance{color:#7028D8!important}
+.search,.search-box{background:#fff!important;border:1px solid var(--rvx-line)!important;border-radius:16px}
+.filter-chip.active,.tab.active,.category.active,.category-chip.active{
+ background:#7028D8!important;color:#fff!important;border-color:#7028D8!important
+}
+/* Avoid inherited legacy blue/cyan/green tokens in generic UI components. */
+:root{--blue:#7028D8;--cyan:#A020C8;--green:#7028D8;--success:#7028D8;--accent:#7028D8;--primary:#7028D8}
+@media(max-width:760px){
+ .card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card{border-radius:16px}
+ button,.button,.btn,.primary,.primary-button,.cta{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
