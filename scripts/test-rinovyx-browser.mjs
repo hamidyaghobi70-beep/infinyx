@@ -569,6 +569,23 @@ async function openSellerRoom(page, roomId) {
 }
 
 try {
+  // The new public homepage is a distinct eight-room hub; the seller workspace remains the test root.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.goto(`${origin}/home`);
+    assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
+    assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#ff6a00");
+    await page.goto(`${origin}/marketplace`);
+    const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
+    assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
+    const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=1`);
+    assert.equal(marketplaceStylesheet.status(), 200);
+    assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
+    await context.close();
+  }
+
   // Authenticated seller workspace exposes logout and sends the BFF CSRF token before clearing local UI state.
   {
     const test = await newPage({ status: 200, body: { workspaces: [
