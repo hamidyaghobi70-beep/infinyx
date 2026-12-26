@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createRinovyxSellerTermsRouter } from "../../src/api/rinovyx-seller-terms-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
-import { RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V10_VERSION } from "../../src/core/rinovyx-commission-terms.js";
+import { RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST, RINOVYX_COMMISSION_POLICY_V11_VERSION } from "../../src/core/rinovyx-commission-terms.js";
 
 const userId = "10000000-0000-4000-8000-000000000001";
 const tenantId = "seller-terms-tenant";
@@ -100,7 +100,7 @@ describe("RINOVYX gated seller deposit terms API", () => {
           return { rows: [{ contract_version: contractVersion, contract_snapshot: snapshot, contract_sha256: contractSha256 }], rowCount: 1 };
         }
         if (sql.includes("FROM public.rinovyx_commission_policy_versions")) {
-          return { rows: [{ terms_digest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST }], rowCount: 1 };
+          return { rows: [{ terms_digest: RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST }], rowCount: 1 };
         }
         if (sql.includes("FROM public.rinovyx_store_commission_policy_acceptances")) {
           return { rows: [{ acceptance_id: "10000000-0000-4000-8000-000000000066" }], rowCount: 1 };
@@ -129,8 +129,8 @@ describe("RINOVYX gated seller deposit terms API", () => {
       .send({
         contractVersion,
         contractSha256,
-        commissionPolicyVersion: RINOVYX_COMMISSION_POLICY_V10_VERSION,
-        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+        commissionPolicyVersion: RINOVYX_COMMISSION_POLICY_V11_VERSION,
+        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
         otpEventId,
         phoneE164: phone
       });
@@ -157,8 +157,8 @@ describe("RINOVYX gated seller deposit terms API", () => {
       .send({
         contractVersion: "rinovyx-approved-seller-terms-v1",
         contractSha256: "a".repeat(64),
-        commissionPolicyVersion: "rinovyx-flat-7-percent-universal-categories-v5",
-        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
+        commissionPolicyVersion: "rinovyx-flat-7-percent-eight-approved-categories-v7",
+        commissionTermsDigest: RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
         otpEventId: "10000000-0000-4000-8000-000000000099",
         phoneE164: "+989121234567"
       });
