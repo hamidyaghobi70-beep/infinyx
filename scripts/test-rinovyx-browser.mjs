@@ -577,6 +577,8 @@ try {
     assert.equal(await page.locator(".room").count(), 8, "homepage must expose eight clear navigation rooms");
     assert.equal(await page.locator(".room.market").count(), 1, "marketplace room must be distinct");
     assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#d83a00");
+    await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
