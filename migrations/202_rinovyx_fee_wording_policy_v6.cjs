@@ -3,9 +3,37 @@ exports.shorthands = undefined;
 /**
  * Publishes the same founder-approved 7% V1 money flow with clearer
  * customer/seller terminology: "کارمزد رینوویکس". Previous versions
- * and acceptance records remain immutable; sellers must accept v6.
+ * and acceptance records remain immutable; sellers must accept the new version.
  */
 exports.up = pgm => pgm.sql(`
+  CREATE OR REPLACE FUNCTION public.enforce_rinovyx_universal_commission_rate()
+  RETURNS trigger LANGUAGE plpgsql
+  SET search_path = pg_catalog, public
+  AS $function$
+  BEGIN
+    IF NEW.rate_bps IS DISTINCT FROM 700
+       OR NOT (
+         NEW.policy_version LIKE 'rinovyx-flat-7-percent-universal-categories-%'
+         OR (
+           NEW.policy_version LIKE 'rinovyx-flat-7-percent-eight-approved-categories-%'
+           AND NEW.category_code IN (
+             'apparel_bags_shoes',
+             'jewelry_accessories',
+             'home_kitchen_decor',
+             'handicrafts_art',
+             'beauty_personal_care',
+             'food_grocery',
+             'toys_children',
+             'books_stationery'
+           )
+         )
+       ) THEN
+      RAISE EXCEPTION 'Every newly published RINOVYX category commission rate must use an approved seven-percent policy family and approved category set'
+        USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+  END;
+  $function$;
   INSERT INTO public.rinovyx_commission_policy_versions
     (policy_version, title, terms_digest, effective_at)
   VALUES (
