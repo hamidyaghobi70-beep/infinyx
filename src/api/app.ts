@@ -431,6 +431,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.status(200).json({ status: "ok" });
   });
 
+  // The companion experience is deferred from V1; do not expose its client bundle
+  // through the generic static-asset allowlist.
+  application.get("/companion.js", (_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
+
   // Serve public asset file types only. HTML documents remain behind explicit
   // routes so protected demo files cannot be fetched directly as /demo.html.
   const publicAssets = express.static(resolve(process.cwd(), "public"), {
