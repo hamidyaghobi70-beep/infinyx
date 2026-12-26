@@ -48,6 +48,8 @@ services:
         value: require
       - key: DATABASE_URL
         sync: false
+      - key: RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL
+        sync: false
       - key: DATABASE_SSL_CA
         sync: false
       - key: DATABASE_SSL_SERVERNAME

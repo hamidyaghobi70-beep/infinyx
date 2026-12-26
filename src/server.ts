@@ -11,6 +11,7 @@ import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-r
 import { createRinovyxProductImageCleanupWorkerModule } from "./core/rinovyx-product-image-cleanup-worker.js";
 import { isRinovyxProductImageStorageConfigured } from "./storage/rinovyx-product-image-storage.js";
 import { createRinovyxWalletReservationExpiryWorkerModule } from "./core/rinovyx-wallet-reservation-expiry-worker.js";
+import { createSessionRevocationWorkerModule } from "./core/session-revocation-worker.js";
 import { isRinovyxRefundEvidenceStorageConfigured } from "./storage/rinovyx-refund-evidence-storage.js";
 import { createRinovyxOrderInventoryCapability } from "./core/rinovyx-order-inventory-capability.js";
 import { createRinovyxOrderStateTransitionCapability } from "./core/rinovyx-order-state-transition-capability.js";
@@ -41,8 +42,10 @@ let core: CoreEngine;
 let apiApp = defaultApp;
 let closePostgresPool: (() => Promise<void>) | undefined;
 let closeFinancialWorkerPool: (() => Promise<void>) | undefined;
+let closeSessionRevocationWorkerPool: (() => Promise<void>) | undefined;
 let closeRinaProspectWorkerPool: (() => Promise<void>) | undefined;
 let rinovyxCoreModules: readonly CoreModule[] = [];
+let sessionRevocationWorkerModule: CoreModule | undefined;
 
 try {
   if (config.RINOVYX_AUTHENTICATED_API_ENABLED) {
@@ -163,6 +166,27 @@ try {
       });
     }
 
+    if (config.RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL) {
+      const sessionRevocationWorkerPool = createPostgresPool({
+        ...process.env,
+        DATABASE_URL: config.RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL,
+        DATABASE_POOL_MAX: "2"
+      });
+      let closeSessionRevocationPromise: Promise<void> | undefined;
+      closeSessionRevocationWorkerPool = () => {
+        closeSessionRevocationPromise ??= sessionRevocationWorkerPool.end();
+        return closeSessionRevocationPromise;
+      };
+      await sessionRevocationWorkerPool.query("SELECT 1");
+      core.register({
+        id: "rinovyx-session-revocation-worker-postgres-pool",
+        version: "1.0.0",
+        dependencies: ["rinovyx-postgres-pool"],
+        stop: () => closeSessionRevocationWorkerPool!()
+      });
+      sessionRevocationWorkerModule = createSessionRevocationWorkerModule(sessionRevocationWorkerPool, logger);
+    }
+
     let rinaProspectWorkerPool: ReturnType<typeof createPostgresPool> | undefined;
     let rinaProspectWorkerModule: CoreModule | undefined;
     if (config.RINOVYX_RINA_PROSPECT_WORKER_ENABLED) {
@@ -247,6 +271,7 @@ try {
       marketingAgentCapability.module,
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
       ...(rinaProspectWorkerModule ? [rinaProspectWorkerModule] : []),
+      ...(sessionRevocationWorkerModule ? [sessionRevocationWorkerModule] : []),
       ...(config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED
         ? [createRinovyxDeliveryDeadlineWorkerModule(pool, logger)]
         : []),
@@ -305,6 +330,13 @@ try {
   if (closeFinancialWorkerPool) {
     try {
       await closeFinancialWorkerPool();
+    } catch {
+      // Preserve the original startup failure.
+    }
+  }
+  if (closeSessionRevocationWorkerPool) {
+    try {
+      await closeSessionRevocationWorkerPool();
     } catch {
       // Preserve the original startup failure.
     }

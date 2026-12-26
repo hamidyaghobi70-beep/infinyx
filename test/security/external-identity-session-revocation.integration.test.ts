@@ -60,6 +60,8 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       current_user: string;
       identity_completion_execute: boolean;
       account_completion_execute: boolean;
+      identity_failure_execute: boolean;
+      account_failure_execute: boolean;
     }>(`
       SELECT current_user,
              has_function_privilege(current_user,
@@ -69,21 +71,27 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     `);
     expect(runtime.rows[0]?.identity_completion_execute).toBe(false);
     expect(runtime.rows[0]?.account_completion_execute).toBe(false);
+    expect(runtime.rows[0]?.identity_failure_execute).toBe(false);
+    expect(runtime.rows[0]?.account_failure_execute).toBe(false);
 
     const functions = await adminPool.query<{
       proname: string;
       owner: string;
       app_execute: boolean;
       executor_execute: boolean;
+      worker_execute: boolean;
     }>(`
       SELECT p.proname,
              pg_get_userbyid(p.proowner) AS owner,
              has_function_privilege('infinyx_app', p.oid, 'EXECUTE') AS app_execute,
-             has_function_privilege('infinyx_session_revocation_executor', p.oid, 'EXECUTE') AS executor_execute
+             has_function_privilege('infinyx_session_revocation_executor', p.oid, 'EXECUTE') AS executor_execute,
+             has_function_privilege('infinyx_session_revocation_worker', p.oid, 'EXECUTE') AS worker_execute
         FROM pg_catalog.pg_proc p
        WHERE p.oid IN (
          'public.complete_identity_session_revocation(uuid,uuid)'::regprocedure,
-         'public.complete_user_account_session_revocation(uuid,uuid)'::regprocedure
+         'public.complete_user_account_session_revocation(uuid,uuid)'::regprocedure,
+         'public.record_identity_session_revocation_failure(uuid,uuid)'::regprocedure,
+         'public.record_user_account_session_revocation_failure(uuid,uuid)'::regprocedure
        )
        ORDER BY p.proname
     `);
@@ -92,18 +100,35 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         proname: "complete_identity_session_revocation",
         owner: "infinyx_session_revocation_executor",
         app_execute: false,
-        executor_execute: true
+        executor_execute: true,
+        worker_execute: true
       },
       {
         proname: "complete_user_account_session_revocation",
         owner: "infinyx_session_revocation_executor",
         app_execute: false,
-        executor_execute: true
+        executor_execute: true,
+        worker_execute: true
+      },
+      {
+        proname: "record_identity_session_revocation_failure",
+        owner: "infinyx_session_revocation_executor",
+        app_execute: false,
+        executor_execute: true,
+        worker_execute: true
+      },
+      {
+        proname: "record_user_account_session_revocation_failure",
+        owner: "infinyx_session_revocation_executor",
+        app_execute: false,
+        executor_execute: true,
+        worker_execute: true
       }
     ]);
 
     const role = await adminPool.query<{
       can_login: boolean;
+      noinherit: boolean;
       is_superuser: boolean;
       can_create_db: boolean;
       can_create_role: boolean;
@@ -119,6 +144,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
              r.rolcreaterole AS can_create_role,
              r.rolreplication AS can_replicate,
              r.rolbypassrls AS bypasses_rls,
+             NOT r.rolinherit AS noinherit,
              has_schema_privilege(r.rolname, 'public', 'CREATE') AS has_create_schema,
              pg_has_role(r.rolname, 'infinyx_app', 'USAGE') AS inherits_app,
              CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_app')
@@ -133,9 +159,51 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       can_create_role: false,
       can_replicate: false,
       bypasses_rls: false,
+      noinherit: true,
       has_create_schema: false,
       inherits_app: false,
       inherits_migration_login: false
+    });
+
+    const workerRole = await adminPool.query<{
+      can_login: boolean;
+      noinherit: boolean;
+      is_superuser: boolean;
+      can_create_db: boolean;
+      can_create_role: boolean;
+      can_replicate: boolean;
+      bypasses_rls: boolean;
+      has_create_schema: boolean;
+      inherits_app: boolean;
+      inherits_executor: boolean;
+      has_role_memberships: boolean;
+    }>(`
+      SELECT r.rolcanlogin AS can_login,
+             NOT r.rolinherit AS noinherit,
+             r.rolsuper AS is_superuser,
+             r.rolcreatedb AS can_create_db,
+             r.rolcreaterole AS can_create_role,
+             r.rolreplication AS can_replicate,
+             r.rolbypassrls AS bypasses_rls,
+             has_schema_privilege(r.rolname, 'public', 'CREATE') AS has_create_schema,
+             pg_has_role(r.rolname, 'infinyx_app', 'USAGE') AS inherits_app,
+             pg_has_role(r.rolname, 'infinyx_session_revocation_executor', 'USAGE') AS inherits_executor,
+             EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) AS has_role_memberships
+        FROM pg_catalog.pg_roles r
+       WHERE r.rolname = 'infinyx_session_revocation_worker'
+    `);
+    expect(workerRole.rows[0]).toEqual({
+      can_login: true,
+      noinherit: true,
+      is_superuser: false,
+      can_create_db: false,
+      can_create_role: false,
+      can_replicate: false,
+      bypasses_rls: false,
+      has_create_schema: false,
+      inherits_app: false,
+      inherits_executor: false,
+      has_role_memberships: false
     });
 
     const grants = await adminPool.query<{
@@ -154,6 +222,30 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       account_outbox_requested_at_select: boolean;
       account_outbox_attempts_select: boolean;
       account_outbox_completed_at_update: boolean;
+      worker_identity_table_select: boolean;
+      worker_identity_table_update: boolean;
+      worker_identity_outbox_id_select: boolean;
+      worker_identity_user_id_select: boolean;
+      worker_identity_completed_at_select: boolean;
+      worker_identity_requested_at_select: boolean;
+      worker_identity_attempts_select: boolean;
+      worker_identity_attempts_update: boolean;
+      worker_identity_last_error_update: boolean;
+      worker_identity_completed_at_update: boolean;
+      worker_account_table_select: boolean;
+      worker_account_table_update: boolean;
+      worker_account_outbox_id_select: boolean;
+      worker_account_user_id_select: boolean;
+      worker_account_completed_at_select: boolean;
+      worker_account_requested_at_select: boolean;
+      worker_account_attempts_select: boolean;
+      worker_account_attempts_update: boolean;
+      worker_account_last_error_update: boolean;
+      worker_account_completed_at_update: boolean;
+      worker_web_sessions_select: boolean;
+      worker_web_sessions_update: boolean;
+      worker_any_table_privileges: boolean;
+      worker_any_sequence_privileges: boolean;
     }>(`
       SELECT
         has_table_privilege('infinyx_session_revocation_executor','public.web_sessions','SELECT') AS web_sessions_table_select,
@@ -170,7 +262,43 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         has_table_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','UPDATE') AS account_outbox_table_update,
         has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','requested_at','SELECT') AS account_outbox_requested_at_select,
         has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','attempts','SELECT') AS account_outbox_attempts_select,
-        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','completed_at','UPDATE') AS account_outbox_completed_at_update
+        has_column_privilege('infinyx_session_revocation_executor','public.user_account_session_revocation_outbox','completed_at','UPDATE') AS account_outbox_completed_at_update,
+        has_table_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','SELECT') AS worker_identity_table_select,
+        has_table_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','UPDATE') AS worker_identity_table_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','outbox_id','SELECT') AS worker_identity_outbox_id_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','user_id','SELECT') AS worker_identity_user_id_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','completed_at','SELECT') AS worker_identity_completed_at_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','requested_at','SELECT') AS worker_identity_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','attempts','SELECT') AS worker_identity_attempts_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','attempts','UPDATE') AS worker_identity_attempts_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','last_error_code','UPDATE') AS worker_identity_last_error_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.identity_session_revocation_outbox','completed_at','UPDATE') AS worker_identity_completed_at_update,
+        has_table_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','SELECT') AS worker_account_table_select,
+        has_table_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','UPDATE') AS worker_account_table_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','outbox_id','SELECT') AS worker_account_outbox_id_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','user_id','SELECT') AS worker_account_user_id_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','completed_at','SELECT') AS worker_account_completed_at_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','requested_at','SELECT') AS worker_account_requested_at_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','attempts','SELECT') AS worker_account_attempts_select,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','attempts','UPDATE') AS worker_account_attempts_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','last_error_code','UPDATE') AS worker_account_last_error_update,
+        has_column_privilege('infinyx_session_revocation_worker','public.user_account_session_revocation_outbox','completed_at','UPDATE') AS worker_account_completed_at_update,
+        has_table_privilege('infinyx_session_revocation_worker','public.web_sessions','SELECT') AS worker_web_sessions_select,
+        has_table_privilege('infinyx_session_revocation_worker','public.web_sessions','UPDATE') AS worker_web_sessions_update,
+        EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                 WHERE n.nspname='public' AND c.relkind IN ('r','p') AND
+                   (has_table_privilege('infinyx_session_revocation_worker',c.oid,'SELECT')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'INSERT')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'UPDATE')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'DELETE')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'TRUNCATE')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'REFERENCES')
+                    OR has_table_privilege('infinyx_session_revocation_worker',c.oid,'TRIGGER'))) AS worker_any_table_privileges,
+        EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                 WHERE n.nspname='public' AND c.relkind='S' AND
+                   (has_sequence_privilege('infinyx_session_revocation_worker',c.oid,'USAGE')
+                    OR has_sequence_privilege('infinyx_session_revocation_worker',c.oid,'SELECT')
+                    OR has_sequence_privilege('infinyx_session_revocation_worker',c.oid,'UPDATE'))) AS worker_any_sequence_privileges
     `);
     expect(grants.rows[0]).toEqual({
       web_sessions_table_select: false,
@@ -187,7 +315,31 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       account_outbox_table_update: false,
       account_outbox_requested_at_select: true,
       account_outbox_attempts_select: true,
-      account_outbox_completed_at_update: true
+      account_outbox_completed_at_update: true,
+      worker_identity_table_select: false,
+      worker_identity_table_update: false,
+      worker_identity_outbox_id_select: true,
+      worker_identity_user_id_select: true,
+      worker_identity_completed_at_select: true,
+      worker_identity_requested_at_select: true,
+      worker_identity_attempts_select: true,
+      worker_identity_attempts_update: false,
+      worker_identity_last_error_update: false,
+      worker_identity_completed_at_update: false,
+      worker_account_table_select: false,
+      worker_account_table_update: false,
+      worker_account_outbox_id_select: true,
+      worker_account_user_id_select: true,
+      worker_account_completed_at_select: true,
+      worker_account_requested_at_select: true,
+      worker_account_attempts_select: true,
+      worker_account_attempts_update: false,
+      worker_account_last_error_update: false,
+      worker_account_completed_at_update: false,
+      worker_web_sessions_select: false,
+      worker_web_sessions_update: false,
+      worker_any_table_privileges: false,
+      worker_any_sequence_privileges: false
     });
   });
 
@@ -197,7 +349,7 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
     const subject = `subject-${randomUUID()}`;
     const session = newSession(userId, issuer, subject);
     const store = new PostgresWebSessionStore(appPool, encryptionKey);
-    const executorClient = await adminPool.connect();
+    const workerClient = await adminPool.connect();
 
     try {
       await adminPool.query("INSERT INTO users (id) VALUES ($1::uuid)", [userId]);
@@ -239,19 +391,43 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       );
       expect(accountOutbox.rows).toHaveLength(1);
 
-      await executorClient.query("BEGIN");
-      await executorClient.query("SET LOCAL ROLE infinyx_session_revocation_executor");
-      const identityResult = await executorClient.query<{ completed: boolean }>(
-        "SELECT public.complete_identity_session_revocation($1::uuid, $2::uuid) AS completed",
+      await workerClient.query("BEGIN");
+      await workerClient.query("SET LOCAL ROLE infinyx_session_revocation_worker");
+      const identityWork = await workerClient.query<{ outbox_id: string; user_id: string }>(
+        `SELECT outbox_id::text, user_id::text
+           FROM public.identity_session_revocation_outbox
+          WHERE outbox_id = $1::uuid AND user_id = $2::uuid AND completed_at IS NULL`,
         [identityOutbox.rows[0]!.outbox_id, userId]
       );
-      const accountResult = await executorClient.query<{ completed: boolean }>(
-        "SELECT public.complete_user_account_session_revocation($1::uuid, $2::uuid) AS completed",
+      const accountWork = await workerClient.query<{ outbox_id: string; user_id: string }>(
+        `SELECT outbox_id::text, user_id::text
+           FROM public.user_account_session_revocation_outbox
+          WHERE outbox_id = $1::uuid AND user_id = $2::uuid AND completed_at IS NULL`,
         [accountOutbox.rows[0]!.outbox_id, userId]
+      );
+      expect(identityWork.rows).toHaveLength(1);
+      expect(accountWork.rows).toHaveLength(1);
+      const identityFailureRecorded = await workerClient.query<{ recorded: boolean }>(
+        "SELECT public.record_identity_session_revocation_failure($1::uuid, $2::uuid) AS recorded",
+        [identityWork.rows[0]!.outbox_id, identityWork.rows[0]!.user_id]
+      );
+      const accountFailureRecorded = await workerClient.query<{ recorded: boolean }>(
+        "SELECT public.record_user_account_session_revocation_failure($1::uuid, $2::uuid) AS recorded",
+        [accountWork.rows[0]!.outbox_id, accountWork.rows[0]!.user_id]
+      );
+      expect(identityFailureRecorded.rows[0]?.recorded).toBe(true);
+      expect(accountFailureRecorded.rows[0]?.recorded).toBe(true);
+      const identityResult = await workerClient.query<{ completed: boolean }>(
+        "SELECT public.complete_identity_session_revocation($1::uuid, $2::uuid) AS completed",
+        [identityWork.rows[0]!.outbox_id, identityWork.rows[0]!.user_id]
+      );
+      const accountResult = await workerClient.query<{ completed: boolean }>(
+        "SELECT public.complete_user_account_session_revocation($1::uuid, $2::uuid) AS completed",
+        [accountWork.rows[0]!.outbox_id, accountWork.rows[0]!.user_id]
       );
       expect(identityResult.rows[0]?.completed).toBe(true);
       expect(accountResult.rows[0]?.completed).toBe(true);
-      await executorClient.query("COMMIT");
+      await workerClient.query("COMMIT");
 
       const persisted = await adminPool.query<{
         revoked_at: Date | null;
@@ -259,12 +435,15 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
         identity_attempts: number;
         account_completed_at: Date | null;
         account_attempts: number;
+        account_last_error_code: string | null;
       }>(
         `SELECT session.revoked_at,
                 identity.completed_at AS identity_completed_at,
                 identity.attempts AS identity_attempts,
+                identity.last_error_code AS identity_last_error_code,
                 account.completed_at AS account_completed_at,
-                account.attempts AS account_attempts
+                account.attempts AS account_attempts,
+                account.last_error_code AS account_last_error_code
            FROM web_sessions session
            JOIN identity_session_revocation_outbox identity ON identity.user_id = session.user_id
            JOIN user_account_session_revocation_outbox account ON account.user_id = session.user_id
@@ -274,14 +453,16 @@ integrationDescribe("PostgreSQL external-identity session revocation boundary", 
       expect(persisted.rows).toHaveLength(1);
       expect(persisted.rows[0]?.revoked_at).not.toBeNull();
       expect(persisted.rows[0]?.identity_completed_at).not.toBeNull();
-      expect(persisted.rows[0]?.identity_attempts).toBe(1);
+      expect(persisted.rows[0]?.identity_attempts).toBe(2);
+      expect(persisted.rows[0]?.identity_last_error_code).toBeNull();
       expect(persisted.rows[0]?.account_completed_at).not.toBeNull();
-      expect(persisted.rows[0]?.account_attempts).toBe(1);
+      expect(persisted.rows[0]?.account_attempts).toBe(2);
+      expect(persisted.rows[0]?.account_last_error_code).toBeNull();
     } catch (error) {
-      try { await executorClient.query("ROLLBACK"); } catch { /* preserve original failure */ }
+      try { await workerClient.query("ROLLBACK"); } catch { /* preserve original failure */ }
       throw error;
     } finally {
-      executorClient.release();
+      workerClient.release();
       await adminPool.query("DELETE FROM web_sessions WHERE user_id = $1::uuid", [userId]);
     }
   }, 15_000);

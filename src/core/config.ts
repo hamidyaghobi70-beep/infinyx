@@ -13,6 +13,7 @@ const environmentSchema = z.object({
   RINOVYX_AUTHENTICATED_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_FINANCIAL_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
+  RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   RINOVYX_RINA_PROSPECT_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   RINOVYX_RINA_PROSPECT_WORKER_DATABASE_URL: z.string().min(1).max(4096).optional(),
   DATABASE_SSL: z.enum(["require", "disable"]).optional(),
@@ -39,6 +40,43 @@ const environmentSchema = z.object({
   RINOVYX_RINA_PROVIDER_MODEL: z.string().min(1).max(160).optional(),
   RINOVYX_RINA_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(90_000).default(60_000)
 }).superRefine((config, context) => {
+  if (config.RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL) {
+    if (!config.RINOVYX_AUTHENTICATED_API_ENABLED || !config.DATABASE_URL) {
+      context.addIssue({
+        code: "custom",
+        path: ["RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL"],
+        message: "The isolated session-revocation worker connection requires the authenticated RINOVYX runtime."
+      });
+    } else {
+      try {
+        const appDatabase = new URL(config.DATABASE_URL);
+        const workerDatabase = new URL(config.RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL);
+        if (!["postgres:", "postgresql:"].includes(workerDatabase.protocol) ||
+            !workerDatabase.hostname || !workerDatabase.username || !workerDatabase.password ||
+            workerDatabase.username !== "infinyx_session_revocation_worker" ||
+            workerDatabase.hostname !== appDatabase.hostname ||
+            workerDatabase.port !== appDatabase.port ||
+            workerDatabase.pathname !== appDatabase.pathname ||
+            workerDatabase.username === appDatabase.username ||
+            [...workerDatabase.searchParams.keys()].some(key => key.toLowerCase().startsWith("ssl"))) {
+          throw new Error("Invalid isolated session-revocation worker database identity.");
+        }
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL"],
+          message: "Session-revocation worker URL must target the same PostgreSQL database through the dedicated infinyx_session_revocation_worker login and must not override TLS options."
+        });
+      }
+    }
+  } else if (["private-staging", "free-staging"].includes(config.RINOVYX_DEPLOYMENT_ENV)) {
+    context.addIssue({
+      code: "custom",
+      path: ["RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL"],
+      message: "Authenticated staging requires the dedicated session-revocation worker login; session revocation must not silently remain queued."
+    });
+  }
+
   if (config.RINOVYX_FINANCIAL_WORKER_DATABASE_URL) {
     if (!config.RINOVYX_AUTHENTICATED_API_ENABLED || !config.DATABASE_URL) {
       context.addIssue({

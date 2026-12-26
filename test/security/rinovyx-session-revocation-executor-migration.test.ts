@@ -22,9 +22,20 @@ describe("session-revocation executor least-privilege migration 201", () => {
     expect(sql).toContain("Session-revocation executor prerequisites are missing");
   });
 
-  it("creates a dedicated non-login, non-privileged, non-BYPASSRLS owner", () => {
+  it("creates a non-login executor and a separately constrained worker login", () => {
     const sql = migrationSql();
     expect(sql).toContain("CREATE ROLE infinyx_session_revocation_executor");
+    expect(sql).toContain("CREATE ROLE infinyx_session_revocation_worker");
+    expect(sql).toContain("LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE");
+    expect(sql).toContain("NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2");
+    expect(sql).not.toContain("PASSWORD");
+    expect(sql).toContain("record_identity_session_revocation_failure(uuid, uuid)");
+    expect(sql).toContain("record_user_account_session_revocation_failure(uuid, uuid)");
+    expect(sql).toContain("AND attempts < 8");
+    expect(sql).not.toContain("p_max_attempts");
+    expect(sql).toContain("SET row_security = off");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.complete_identity_session_revocation(uuid, uuid)");
+    expect(sql).toContain("TO infinyx_session_revocation_worker");
     expect(sql).toContain("NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE");
     expect(sql).toContain("NOREPLICATION NOBYPASSRLS");
     expect(sql).toContain("GRANT infinyx_session_revocation_executor TO CURRENT_USER");
@@ -53,18 +64,28 @@ describe("session-revocation executor least-privilege migration 201", () => {
     const sql = migrationSql();
     expect(sql).toContain("GRANT SELECT (outbox_id, user_id, completed_at, requested_at, attempts)");
     expect(sql).toContain("GRANT UPDATE (completed_at, attempts, last_error_code)");
+    expect(sql).toContain("GRANT SELECT (outbox_id, user_id, completed_at, requested_at, attempts)");
+    expect(sql).not.toMatch(/GRANT UPDATE\s*\([^)]*\)\s*ON public\.(?:identity_session_revocation_outbox|user_account_session_revocation_outbox)\s*TO infinyx_session_revocation_worker/iu);
+    expect(sql).not.toContain("GRANT infinyx_session_revocation_executor TO infinyx_session_revocation_worker");
     expect(sql).toContain("GRANT SELECT (user_id, revoked_at)");
     expect(sql).toContain("GRANT UPDATE (revoked_at)");
     expect(sql).toContain("REVOKE CREATE ON SCHEMA public");
     expect(sql).not.toMatch(/GRANT\s+(SELECT|UPDATE)\s+ON\s+public\.(web_sessions|identity_session_revocation_outbox|user_account_session_revocation_outbox)\s+TO\s+infinyx_session_revocation_executor/i);
   });
 
-  it("revokes both completion routines from PUBLIC and the general application/runtime roles", () => {
+  it("revokes all completion and retry routines from PUBLIC and the general application/runtime roles", () => {
     const sql = migrationSql();
     expect(sql).toContain("FROM PUBLIC");
     expect(sql).toContain("FROM infinyx_app");
     expect(sql).toContain("FROM rinovyx_runtime");
-    expect(sql).not.toContain("GRANT EXECUTE");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.record_identity_session_revocation_failure(uuid, uuid)");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.record_user_account_session_revocation_failure(uuid, uuid)");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.complete_identity_session_revocation(uuid, uuid)");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.complete_user_account_session_revocation(uuid, uuid)");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.record_identity_session_revocation_failure(uuid, uuid)");
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION public.record_user_account_session_revocation_failure(uuid, uuid)");
+    expect(sql).not.toMatch(/GRANT EXECUTE ON FUNCTION[\s\S]*?TO (?:infinyx_app|rinovyx_runtime)/u);
+    expect(sql).not.toContain("GRANT UPDATE (attempts, last_error_code) ON public.identity_session_revocation_outbox TO infinyx_session_revocation_worker");
   });
 
   it("is forward-only", () => {

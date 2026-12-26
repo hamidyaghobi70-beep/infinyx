@@ -36,7 +36,8 @@ function privateStagingEnvironment() {
     RINOVYX_DEPLOYMENT_ENV: "private-staging",
     HOST: "0.0.0.0",
     AUDIT_DB_PATH: "/data/audit.sqlite",
-    DATABASE_URL: "postgresql://rinovyx_stage:stage-only@db.staging.example.test:5432/rinovyx_stage",
+    DATABASE_URL: "postgresql://rinovyx_runtime:runtime-only@db.staging.example.test:5432/rinovyx_stage",
+    RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: "postgresql://infinyx_session_revocation_worker:worker-only@db.staging.example.test:5432/rinovyx_stage",
     DATABASE_SSL: "require",
     DATABASE_SSL_CA: "-----BEGIN CERTIFICATE-----\\nSTAGING-CA\\n-----END CERTIFICATE-----",
     DATABASE_SSL_SERVERNAME: "db.staging.example.test",
@@ -102,6 +103,32 @@ describe("Private Alpha runtime configuration", () => {
       ...privateRuntimeEnvironment(),
       DATABASE_URL: "postgres://rinovyx_app:migration-only-test@127.0.0.1:5432/rinovyx_test"
     })).toThrow(/migration-only/u);
+  });
+
+  it("requires a distinct session-revocation worker login for every authenticated staging mode", () => {
+    const workerUrl = "postgres://infinyx_session_revocation_worker:worker-only@db.staging.example.test:5432/rinovyx_stage";
+    expect(loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: workerUrl
+    })).toMatchObject({ RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: workerUrl });
+
+    expect(() => loadConfig({
+      ...privateStagingEnvironment(),
+      RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: undefined
+    })).toThrow(/session-revocation worker login/u);
+
+    for (const invalidUrl of [
+      "postgres://rinovyx_runtime:runtime-only@db.staging.example.test:5432/rinovyx_stage",
+      "postgres://infinyx_session_revocation_worker:@db.staging.example.test:5432/rinovyx_stage",
+      "postgres://infinyx_session_revocation_worker:worker-only@other-db.invalid:5432/rinovyx_stage",
+      "postgres://infinyx_session_revocation_worker:worker-only@db.staging.example.test:5432/other_db",
+      "postgres://infinyx_session_revocation_worker:worker-only@db.staging.example.test:5432/rinovyx_stage?sslmode=disable"
+    ]) {
+      expect(() => loadConfig({
+        ...privateStagingEnvironment(),
+        RINOVYX_SESSION_REVOCATION_WORKER_DATABASE_URL: invalidUrl
+      })).toThrow();
+    }
   });
 
   it("accepts only the explicit, fully configured private staging deployment mode", () => {
