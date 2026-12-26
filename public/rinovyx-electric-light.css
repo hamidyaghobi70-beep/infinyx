@@ -52,7 +52,7 @@ body :is(:focus-visible){outline-color:#741bff}
 .seller-room{--room-accent:#741bff;display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;min-height:190px;height:100%;padding:17px;border:1px solid #ded6ef;border-top:4px solid var(--room-accent);border-radius:17px;background:linear-gradient(155deg,#fff 50%,#f5f0ff);box-shadow:0 8px 22px rgba(67,35,130,.08);color:#211b35;text-decoration:none!important}
 .seller-room:nth-child(4n+2){--room-accent:#075dff;background:linear-gradient(155deg,#fff 50%,#edf4ff)}
 .seller-room:nth-child(4n+3){--room-accent:#bd00d8;background:linear-gradient(155deg,#fff 50%,#ffeffb)}
-.seller-room:nth-child(4n+4){--room-accent:#008dbb;background:linear-gradient(155deg,#fff 50%,#eafaff)}
+.seller-room:nth-child(4n+4){--room-accent:#006b8d;background:linear-gradient(155deg,#fff 50%,#eafaff)}
 .seller-room-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:color-mix(in srgb,var(--room-accent) 11%,white);color:var(--room-accent);font-size:22px}
 .seller-room strong{font-size:14px;color:#211b35}
 .seller-room small{font-size:11px;line-height:1.9;color:#514a65}
@@ -176,3 +176,33 @@ body.marketplace-page .more,
 body.marketplace-page .nav a:hover{color:#a51f46!important}
 body.marketplace-page .price b{color:#a51f46!important;text-shadow:none!important}
 body.marketplace-page #marketplace-status{color:#514a65!important}
+
+/* Seller workspace: keep secondary actions light and primary electric buttons readable. */
+body:has(.layout) .auth-entry,
+body:has(.layout) .seller-quickstart-actions .seller-quickstart-primary,
+body:has(.layout) .action-button,
+body:has(.layout) .seller-product-save{
+  background:linear-gradient(110deg,#7438d5,#b82e8d 48%,#245fc4)!important;
+  border-color:transparent!important;color:#fff!important;
+}
+body:has(.layout) .seller-marketplace-entry__link{
+  background:linear-gradient(115deg,#7438d5,#b82e8d 58%,#245fc4)!important;
+  color:#fff!important;
+}
+body:has(.layout) .seller-marketplace-entry__cta{
+  background:linear-gradient(100deg,#7438d5,#b52d8a 65%,#245fc4)!important;
+  color:#fff!important;
+}
+body:has(.layout) :is(.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-help-close){
+  background:#fff!important;border:1px solid #dfd2e8!important;color:#7438d5!important;
+  box-shadow:none!important;
+}
+body:has(.layout) .seller-product-cancel{
+  background:#fff1f4!important;border:1px solid #f1c7d2!important;color:#a51f46!important;
+}
+body:has(.layout) .context-help-trigger{
+  background:#f4eaff!important;border-color:#d9c4ed!important;color:#7438c0!important;
+}
+body:has(.layout) :is(.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-help-close):hover{
+  background:#f4eaff!important;border-color:#cdb4e9!important;color:#572878!important;
+}
