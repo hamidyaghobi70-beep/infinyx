@@ -28,7 +28,7 @@ const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-officia
 const artDirectionAssets = new Map(await Promise.all([
   "rinovyx-marketplace-hero.svg", "rinovyx-product-jam.svg", "rinovyx-product-pottery.svg",
   "rinovyx-product-bakery.svg", "rinovyx-product-textile.svg", "rinovyx-product-care.svg",
-  "rinovyx-product-decor.svg"
+  "rinovyx-product-decor.svg", "rinovyx-rina-avatar.svg", "rinovyx-seller-dashboard-art.svg"
 ].map(async name => [`/assets/${name}`, await readFile(new URL(`../public/assets/${name}`, import.meta.url))])));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
@@ -1594,6 +1594,8 @@ try {
       "marketplace must render the original RINOVYX hero artwork");
     assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
       "marketplace product cards must use the original category artwork");
+    assert.match(await page.locator(".rina .face").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-rina-avatar\.svg/,
+      "RINA marketing assistant must use the official illustrated avatar");
     const visualAssetResponse = await page.request.get(`${origin}/assets/rinovyx-product-jam.svg`);
     assert.equal(visualAssetResponse.status(), 200, "original marketplace artwork must be served by the browser test host");
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
