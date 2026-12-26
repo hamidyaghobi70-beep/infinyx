@@ -595,7 +595,7 @@ try {
     await page.screenshot({ path: "artifacts/rinovyx-home-mobile.png", fullPage: true });
 
 
-    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#7028D8");
     await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
     await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
@@ -604,7 +604,7 @@ try {
 
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
-    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /112, 40, 216/, "marketplace CTA must keep its accessible warm gradient");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /112, 40, 216/, "marketplace CTA must use the shared violet gradient");
     const categoryChipColor = await page.evaluate(() => {
       const normal = document.createElement("button");
       normal.className = "category-chip";
@@ -616,7 +616,7 @@ try {
     assert.equal(categoryChipColor, "rgb(84, 33, 139)");
     assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(112, 40, 216)");
 
-    assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must retain its warm yellow/orange visual identity");
+    assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must use the shared lilac canvas");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
