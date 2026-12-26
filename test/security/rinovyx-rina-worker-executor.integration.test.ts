@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { assertRinaWorkerDatabaseReadiness } from "../../src/core/rinovyx-rina-worker-readiness.js";
 
 const enabled = Boolean(process.env.DATABASE_URL);
 const describePostgres = enabled ? describe : describe.skip;
@@ -320,6 +321,9 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
         current_user: "rinovyx_rina_worker",
         session_user: "rinovyx_rina_worker"
       });
+
+      // Exercise the exact startup gate used by server.ts under the worker identity.
+      await assertRinaWorkerDatabaseReadiness(client);
 
       await client.query("BEGIN");
       transactionStarted = true;
