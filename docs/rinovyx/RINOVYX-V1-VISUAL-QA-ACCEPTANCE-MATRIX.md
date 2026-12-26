@@ -131,3 +131,16 @@ Previous screenshots were reviewed for the home hub and seller dashboard at desk
 - [ ] Verify the repository logo candidate against the founder-approved saved reference; do not certify its binary provenance until verified.
 - [ ] Confirm the separate app icon asset from its approved source; do not use a demo icon as the production icon.
 - [ ] Design sign-off remains pending until the latest preview is visually checked in a hosted browser.
+
+### Additional page-level palette pass — 2026-12-26
+
+- [x] Buyer wallet body, cards, entries, forms, disclaimer, amount and status accents now use light lilac/white surfaces and violet/purple accents.
+- [x] Seller contextual-help dialog no longer uses a black/dark panel or orange accents.
+- [x] Marketplace decorative stalls and promotional strips no longer use green, yellow, blue or orange fills; they use pale lilac and white.
+- [x] Home-hub blue/cyan/indigo room accents are remapped to violet/magenta/lilac.
+- [x] Public page hero and top navigation surfaces are remapped to the approved light palette.
+- [ ] Verify all page-level overrides in an actual browser at mobile, tablet and desktop widths.
+- [ ] Verify the CSS cascade does not hide content, break dialogs or reduce text contrast.
+- [ ] Latest exact-head CI, Core Engine and Browser E2E must all pass before sign-off.
+
+Latest CSS commit: `e3934f3b169e56851c2863ab87af7c27b8f3d2c0`.
