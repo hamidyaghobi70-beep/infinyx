@@ -1,5 +1,6 @@
 import express, { type Express, type RequestHandler, type Router } from "express";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { resolve } from "node:path";
 import { rateLimit, type Store } from "express-rate-limit";
 import { errorHandler } from "../shared/http/error-handler.js";
 import { RINOVYX_IOS_TOUCH_ICON_BASE64 } from "../assets/rinovyx-ios-touch-icon.js";
@@ -68,6 +69,14 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  };
+
+  const setApplicationDocumentSecurityHeaders = (res: express.Response): void => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; worker-src 'self' blob:; manifest-src 'self'");
   };
 
   const signSession = (expiresAt: number, subject = "rinovyx-demo"): string => {
@@ -261,9 +270,16 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/seller", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setApplicationDocumentSecurityHeaders(res);
     res.sendFile("public/index.html", { root: process.cwd() });
   });
+
+  const sendSellerPanel = (_req: express.Request, res: express.Response) => {
+    setApplicationDocumentSecurityHeaders(res);
+    res.sendFile("public/seller-panel.html", { root: process.cwd() });
+  };
+  application.get("/seller-panel", sendSellerPanel);
+  application.get("/seller-panel.html", sendSellerPanel);
 
   application.get("/rinovyx-seller-panel.css", (_req, res) => {
     res.type("text/css");
@@ -280,12 +296,12 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/seller/invite", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setApplicationDocumentSecurityHeaders(res);
     res.sendFile("public/seller-invite.html", { root: process.cwd() });
   });
 
   application.get("/seller/growth", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setApplicationDocumentSecurityHeaders(res);
     res.sendFile("public/index.html", { root: process.cwd() });
   });
 
@@ -333,7 +349,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/demo", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
+    setApplicationDocumentSecurityHeaders(res);
     res.sendFile("public/demo.html", { root: process.cwd() });
   });
 
@@ -381,11 +397,30 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
   });
 
   application.get("/platform/finance", financeSession, (_req, res) => {
+    setApplicationDocumentSecurityHeaders(res);
     res.sendFile("public/platform-finance.html", { root: process.cwd() });
   });
 
   application.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
+  });
+
+  // Serve only public asset file types. HTML documents remain behind explicit
+  // routes so private demo files cannot be fetched directly as /demo.html.
+  const publicAssets = express.static(resolve(process.cwd(), "public"), {
+    index: false,
+    dotfiles: "deny",
+    fallthrough: true,
+    setHeaders: (res) => {
+      res.setHeader("Cache-Control", "public, max-age=300");
+      res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    }
+  });
+  application.use((req, res, next) => {
+    if (!/\\.(?:css|js|svg|webp|png|jpe?g|gif|ico|woff2?|ttf|otf)$/i.test(req.path)) return next();
+    return publicAssets(req, res, next);
   });
 
   application.use((_req, res) => {
