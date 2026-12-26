@@ -143,3 +143,26 @@
 .marketplace-page .rx-town-art{height:94px;letter-spacing:0;font-size:0;background:url('/assets/rinovyx-marketplace-village.svg') center bottom/cover no-repeat;opacity:1}
 .marketplace-page .rx-why-card{padding-bottom:105px}
 @media(max-width:650px){.marketplace-page .rx-hero-person img{height:250px;object-position:32% 28%}.marketplace-page .rx-rocket{height:145px}.marketplace-page .rx-town-art{height:80px}}
+
+/* Founder direction: replace the rocket motif with a cozy handmade-market vignette. */
+.marketplace-page .rx-promo-card{
+ background:
+  radial-gradient(circle at 82% 18%,rgba(245,218,255,.25),transparent 30%),
+  linear-gradient(155deg,#7D0FBC 0%,#9226C5 52%,#5A0C91 100%)!important;
+}
+.marketplace-page .rx-rocket{
+ width:100%;height:190px;margin:12px 0 24px;
+ font-size:0;transform:none;align-self:stretch;
+ background:url('/assets/rinovyx-marketplace-bazaar-art.svg') center bottom/contain no-repeat;
+ filter:drop-shadow(0 10px 12px #28004b30);
+}
+.marketplace-page .rx-clouds{
+ bottom:-55px;opacity:.34;
+ background:
+  radial-gradient(ellipse at 18% 80%,#F0D8FF 0 23%,transparent 24%),
+  radial-gradient(ellipse at 55% 95%,#E8C7FA 0 33%,transparent 34%),
+  radial-gradient(ellipse at 88% 83%,#D7A5F0 0 28%,transparent 29%);
+}
+.marketplace-page .rx-promo-copy h3{letter-spacing:-.3px}
+.marketplace-page .rx-promo-link{box-shadow:0 6px 16px #35065c35}
+@media(max-width:650px){.marketplace-page .rx-rocket{height:155px;margin:8px 0 18px}}
