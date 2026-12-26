@@ -144,3 +144,21 @@ A file-level integration candidate has been assembled on `fix/rinovyx-v1-integra
 - PR #380 was closed as a duplicate candidate after PR #381 was created; it was not merged.
 
 The candidate is still draft. Do not merge PR #369 or #381, deploy, or apply migrations to a live database until exact-head CI, Core Engine, Browser E2E and the combined migration rehearsal all pass and the UI/design ancestry is reconciled.
+
+## UI/design file-level integration candidate (2026-12-26)
+
+A separate draft stack PR #382 has been created on top of PR #381:
+- Branch: `fix/rinovyx-v1-ui-design-integration-20261226`
+- It transplants 37 reviewed UI/design, route and test files rather than importing the 146-commit design-branch ancestry.
+- It includes the lilac visual system, marketplace and seller pages, buyer wallet/saved items, order support, platform cases/finance, seller invite, and approved SVG artwork.
+- It includes only the necessary `src/api/app.ts` and route tests from the design branch to serve the new pages.
+- The V2 companion/Ario page and its tests are excluded; the browser E2E script now tests the V1 RINA path and does not load the deferred companion assets.
+- Seller-facing fee text and the homepage commission explanation are aligned to the eight approved V1 categories and the term "کارمزد رینوویکس".
+- The seller workspace browser theme color is set to the light lilac brand background; the official logo asset is reused without modification.
+
+PR #382 runs on its exact head `592e71658ae372e59a249fca2fd26f49f7144ca0`:
+- Core Engine v1: `51970762419`
+- Browser E2E: `51970762420`
+- CI: `51970762487`
+
+At the time of this note, all three PR #382 workflows were pending/in progress. The previous PR #381 combined backend candidate had successful PostgreSQL RLS, historical migration upgrade, OIDC/PostgreSQL interoperability, Browser RTL and WebKit E2E; its remaining CI macOS job was still queued. No merge or deployment has occurred.
