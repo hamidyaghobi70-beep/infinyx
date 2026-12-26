@@ -1224,8 +1224,9 @@ body.marketplace-page{
   radial-gradient(ellipse at 8% 18%,rgba(240,68,165,.05),transparent 36%),
   linear-gradient(180deg,#F7F1FF 0%,#FCF9FF 58%,#F2E9FC 100%)!important;
 }
-html body.seller-panel-page{
- /* Match the higher-specificity legacy/unified selector so this approved canvas wins the cascade. */
+html body.seller-panel-page,
+html body:has(.rooms){
+ /* The root route's eight-room seller hub uses :has(.rooms), not the seller-panel-page body class. */
  background-color:#F7F1FF!important;
  background-image:
   radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.08),transparent 34%),
