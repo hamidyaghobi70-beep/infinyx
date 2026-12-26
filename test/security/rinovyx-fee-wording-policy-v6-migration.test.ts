@@ -18,6 +18,18 @@ describe("RINOVYX fee wording policy migration 202", () => {
     expect(sql).toContain("eight approved v1 categories");
   });
 
+  it("extends the immutable category-rate guard only for the eight approved V1 categories", () => {
+    const sql = migrationSql();
+    expect(sql).toContain("create or replace function public.enforce_rinovyx_universal_commission_rate()");
+    expect(sql).toContain("new.policy_version like 'rinovyx-flat-7-percent-eight-approved-categories-%'");
+    for (const category of [
+      "apparel_bags_shoes", "jewelry_accessories", "home_kitchen_decor", "handicrafts_art",
+      "beauty_personal_care", "food_grocery", "toys_children", "books_stationery"
+    ]) expect(sql).toContain("'" + category + "'");
+    expect(sql).toContain("new.rate_bps is distinct from 700");
+    expect(sql).toContain("approved category set");
+  });
+
   it("seeds all eight categories at exactly 700 basis points", () => {
     const sql = migrationSql();
     expect(sql.match(/'rinovyx-flat-7-percent-eight-approved-categories-v7', '[a-z_]+', 700/g)).toHaveLength(8);
