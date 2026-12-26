@@ -207,3 +207,20 @@ Fresh exact-head checks:
 - CI: `51972609427`
 
 All three runs were queued at the time of this note. Earlier exact-head browser RTL/WebKit runs passed after correcting the RINA image-element assertion; the latest head must still pass again.
+
+## Founder-palette QA correction and latest validation (2026-12-26)
+
+A further inspection found legacy electric-light and seller CSS still contained old blue/cyan/green tokens and dark/amber rules, even though the lilac art-direction stylesheet is loaded later. To prevent those legacy tokens from leaking into interface states, the UI branch now has a final palette guard in `public/rinovyx-art-direction.css`:
+- remaps legacy blue/cyan/green/success/info/warning semantic variables to violet/purple/magenta;
+- remaps common success, info, warning, metric and status accents to lilac/violet;
+- keeps green absent and reserves blue/cyan/turquoise for the unchanged logo only;
+- retains the very light lilac page canvas, white/pale-lilac surfaces, and the approved restrained purple/magenta accents.
+
+The visual QA matrix was rewritten to reflect the founder's latest direction: very light lilac page backgrounds (not medium lilac), white/pale-lilac cards, no dark page or navigation surfaces, no green, no blue/cyan outside the logo, and champagne gold only as a tiny optional detail. The matrix explicitly keeps latest-head screenshot review as pending.
+
+Current PR #382 exact head: `9c1b5f82a0ab004ee03a92822a3fe293c3a731c1`
+- CI: `51973082719` — Windows 22 in progress; remaining jobs queued.
+- Core Engine: `51973082732` — all three platform jobs queued.
+- Browser E2E: `51973082762` — RTL and WebKit jobs queued.
+
+PR #379 current CI `51972132664`: all completed jobs passed; macOS 24 remained queued. Core Engine `51972133110`: Ubuntu and Windows passed; macOS remained queued. Browser E2E `51972132954` passed. PR #381's previous browser run `51972163327` passed; its CI and Core Engine runs remained queued at last refresh. None of these candidates is merged.
