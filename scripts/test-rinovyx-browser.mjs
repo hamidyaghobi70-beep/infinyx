@@ -601,6 +601,11 @@ try {
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    await page.goto(origin);
+    assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
+    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
+    assert.equal(await page.locator(".action-button").first().evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
     await page.goto(`${origin}/order-support`);
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
