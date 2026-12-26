@@ -412,6 +412,7 @@ describe("HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.headers["cache-control"]).toBe("no-store");
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     expect(response.text).toContain("امور مالی مستقل پلتفرم");
     expect(response.text).toContain("PLATFORM FINANCE");
     expect(response.text).toContain('id="notification-list"');
