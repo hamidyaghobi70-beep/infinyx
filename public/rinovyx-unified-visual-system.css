@@ -240,3 +240,11 @@ body.marketplace-page .category-chip.selected{
 body .heading h1, body .section-head h2, body .panel h3, body .empty strong{
  color:#54218B!important;
 }
+
+
+/* Browser E2E hardening: seller page title must retain the approved deep-violet contrast. */
+html body.seller-panel-page h1#page-title,
+html body.seller-panel-page .heading h1#page-title{
+ color:#54218B!important;
+ text-shadow:none!important;
+}
