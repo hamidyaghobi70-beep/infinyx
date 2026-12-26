@@ -98,3 +98,17 @@ body.marketplace-page .price b{color:#a51f46}
 body.marketplace-page .seller,
 body.marketplace-page .primary,
 body.marketplace-page .category-chip.selected{background:linear-gradient(110deg,#d83a00,#cf1744);color:#fff!important}
+
+/* Do not force white text onto the marketplace's light secondary controls. */
+body.marketplace-page :is(.category-chip,.page-button,.save-product,.save-seller){
+  color:#5d4654!important;
+}
+body.marketplace-page .category-chip.selected{
+  color:#fff!important;
+}
+body.marketplace-page :is(.save-product,.save-seller){
+  background:#fff4f6!important;border-color:#ffc4d2!important;
+}
+body.marketplace-page :is(.save-product.saved,.save-seller.saved){
+  background:#e8f6ec!important;border-color:#c4e7ce!important;color:#36794b!important;
+}
