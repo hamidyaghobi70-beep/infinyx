@@ -316,13 +316,26 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina worker source registry column grants are incomplete';
     END IF;
 
-    IF EXISTS (
-      SELECT 1 FROM pg_catalog.pg_auth_members m
-       WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
-          OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
-    ) THEN
-      RAISE EXCEPTION 'Rina worker login must not inherit or grant any role membership';
-    END IF;
+    DECLARE
+      v_worker_memberships text;
+    BEGIN
+      SELECT string_agg(
+        format('member=%s role=%s grantor=%s admin=%s set=%s inherit=%s',
+          pg_catalog.pg_get_userbyid(m.member),
+          pg_catalog.pg_get_userbyid(m.roleid),
+          pg_catalog.pg_get_userbyid(m.grantor),
+          m.admin_option, m.set_option, m.inherit_option
+        ),
+        '; '
+      ) INTO v_worker_memberships
+      FROM pg_catalog.pg_auth_members m
+      WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
+         OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker');
+
+      IF v_worker_memberships IS NOT NULL THEN
+        RAISE EXCEPTION 'Rina worker login must not inherit or grant any role membership: %', v_worker_memberships;
+      END IF;
+    END;
 
     IF EXISTS (
       SELECT 1 FROM pg_catalog.pg_class c
