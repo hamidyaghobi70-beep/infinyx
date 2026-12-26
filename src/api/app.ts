@@ -259,7 +259,7 @@ export function createApiApp(options: ApiAppOptions = {}): Express {
     const hashes = getInlineScriptHashes(fileName);
     const scriptSource = hashes.length > 0 ? `'self' ${hashes.join(" ")}` : "'self'";
     res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Content-Security-Policy", `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; worker-src 'self' blob:; manifest-src 'self'`);
