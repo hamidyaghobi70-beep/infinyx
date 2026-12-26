@@ -219,10 +219,10 @@ body.seller-panel-page{
 }
 
 /* Disabled seller controls stay visibly inactive without reverting to dark or low-contrast surfaces. */
-body.seller-panel-page :is(input,select,textarea):disabled{
+body.seller-panel-page .layout :is(input,select,textarea):disabled{
   background:#f0ebf5!important;color:#5e5268!important;border-color:#d6c9e2!important;opacity:1!important;
 }
-body.seller-panel-page button:disabled{
+body.seller-panel-page .layout button:disabled{
   background:#eee7f5!important;color:#5e5268!important;border-color:#d6c9e2!important;
   opacity:1!important;filter:none!important;box-shadow:none!important;
 }
