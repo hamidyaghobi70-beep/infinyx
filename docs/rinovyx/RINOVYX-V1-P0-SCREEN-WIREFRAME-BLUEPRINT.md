@@ -197,11 +197,13 @@ Pending confirmation; confirmed; seller response pending; accepted; cancelled/cl
 
 ## Visual composition rules
 
-- Page canvas: `#FBF8FF` / `#F2E8FF` light-lilac family.
-- Cards and form surfaces: white or very pale lavender.
-- Primary text: deep aubergine/navy.
-- Electric pink: controlled highlight and focus accent.
-- Purple/magenta gradient: primary CTA only, with white text.
+The latest approved direction supersedes earlier near-white palette notes in this blueprint.
+
+- Page canvas: medium lilac `#CDB9EE`, with tonal section bands around `#DCCCF4`.
+- Cards and panels: lilac `#E9DDF8`; raised inputs and small insets: `#F1E9FB`. Pure white must not dominate the page.
+- Primary text: dark purple `#43206F`; headings: deeper purple `#321052`; secondary text: `#684B8C`.
+- Electric pink `#F044A5`: controlled highlight, selected state and focus accent only.
+- Purple-to-magenta treatment: primary CTA only, with label contrast checked.
 - No dark panels, green, gold, cyan or turquoise.
 - Photography should lead product discovery. Decorative vector artwork must never be mistaken for real seller inventory.
 - Official logo must be used unchanged.
