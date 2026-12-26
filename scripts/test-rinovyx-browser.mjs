@@ -632,7 +632,7 @@ try {
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(247, 241, 255)", "seller workspace canvas must remain very light lilac");
+    assert.match(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage), /247,\s*241,\s*255/, "seller workspace canvas gradient must remain very light lilac");
     assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
@@ -712,6 +712,7 @@ try {
       const body = getComputedStyle(document.body);
       return {
         background: body.backgroundColor,
+        backgroundImage: body.backgroundImage,
         foreground: body.color,
         purple: root.getPropertyValue("--rvx-purple").trim(),
         red: root.getPropertyValue("--rvx-red").trim(),
@@ -719,7 +720,7 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(247, 241, 255)");
+    assert.match(sellerTheme.backgroundImage, /247,\s*241,\s*255/, "seller workspace must use the very light lilac canvas gradient");
     assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
     assert.equal(sellerTheme.purple, "#8B35D6");
     assert.equal(sellerTheme.red, "#A02068");
