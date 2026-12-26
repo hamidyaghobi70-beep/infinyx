@@ -1117,3 +1117,31 @@ html body :is(.notice.warning,.warning,[data-kind="warning"],[data-status="warni
 html body :is(.success,.positive,[data-kind="success"],[data-status="success"]) :is(svg,i,.icon){
  color:#7028D8!important;
 }
+
+/* Marketplace-specific hard override for retired warm/green/blue legacy illustrations and saved states. */
+body.marketplace-page .product:nth-child(n) .photo{
+ background-image:linear-gradient(135deg,#F0E7FF 0%,#FCEEFF 100%)!important;
+ background-color:#F0E7FF!important;
+}
+body.marketplace-page .product:nth-child(n) .photo .photo-fallback{color:#7028D8!important}
+body.marketplace-page .shop,
+body.marketplace-page .shop:nth-child(n){
+ background:linear-gradient(145deg,#FFFFFF 0%,#F8F1FF 100%)!important;
+ border-color:#DED4F0!important;
+}
+body.marketplace-page .shop .avatar{
+ background:linear-gradient(145deg,#F0E7FF,#FCEEFF)!important;
+ color:#7028D8!important;
+}
+body.marketplace-page :is(.save-product.saved,.save-seller.saved){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+body.marketplace-page :is(.save-product,.save-seller):disabled{
+ color:#716888!important;background:#F3EAFE!important;border-color:#DED4F0!important;
+}
+body.marketplace-page .more,
+body.marketplace-page .links .back{color:#7028D8!important}
+body.marketplace-page .search input:focus,
+body.marketplace-page :is(.category-chip,.page-button):focus-visible{
+ border-color:#8B35D6!important;outline-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
+}
