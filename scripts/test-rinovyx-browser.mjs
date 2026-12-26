@@ -1577,6 +1577,10 @@ try {
       "marketplace product descriptions must meet the approved readable muted-purple token");
     assert.equal(await page.locator("#marketplace-products .product").first().evaluate(element => getComputedStyle(element).borderBottomColor), "rgb(222, 212, 240)",
       "marketplace cards must not use legacy red, green or blue category borders");
+    assert.equal(await page.locator(".category-chip.selected").first().evaluate(element => getComputedStyle(element).borderBottomColor), "rgb(168, 121, 216)",
+      "selected category chips must use violet rather than legacy gold");
+    assert.equal(await page.locator("#marketplace-products .product").first().locator(".price").evaluate(element => getComputedStyle(element).borderTopColor), "rgb(222, 212, 240)",
+      "product price dividers must use lilac rather than warm legacy accents");
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, left: 0, behavior: "auto" }); });
     await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({ path: "artifacts/rinovyx-marketplace-desktop-top.png" });
