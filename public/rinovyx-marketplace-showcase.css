@@ -166,3 +166,110 @@
 .marketplace-page .rx-promo-copy h3{letter-spacing:-.3px}
 .marketplace-page .rx-promo-link{box-shadow:0 6px 16px #35065c35}
 @media(max-width:650px){.marketplace-page .rx-rocket{height:155px;margin:8px 0 18px}}
+
+
+/* Final bazaar craft pass: illustrated storefront details and richer product merchandising. */
+.marketplace-page .hero.rx-showcase-hero{
+ background:
+  radial-gradient(circle at 82% 18%,#FBEAFF 0 7%,transparent 7.5%),
+  radial-gradient(circle at 12% 80%,#A84BDA55 0 18%,transparent 18.5%),
+  linear-gradient(108deg,#7C1AB4 0%,#D99BEF 38%,#F2D8F9 62%,#E8C8F5 100%);
+}
+.marketplace-page .rx-hero-person{isolation:isolate}
+.marketplace-page .rx-hero-person:after{
+ content:"";position:absolute;z-index:0;right:5%;bottom:-34px;width:210px;height:110px;
+ border-radius:100% 100% 0 0;background:linear-gradient(180deg,#F9DFFF,#D9B3F0);
+ opacity:.65;
+}
+.marketplace-page .rx-hero-person img{z-index:1}
+.marketplace-page .category-filter{padding:10px 2px 18px}
+.marketplace-page .category-chip{
+ position:relative;overflow:hidden;min-height:108px;
+ background:linear-gradient(145deg,#F8F0FF 0%,#E8D7F8 100%)!important;
+ border:1px solid #D5B8EC!important;
+ box-shadow:0 7px 16px #59218b18, inset 0 1px 0 #fff!important;
+ transition:transform .18s ease,box-shadow .18s ease;
+}
+.marketplace-page .category-chip:before{
+ width:52px;height:48px;display:grid;place-items:center;
+ border-radius:17px;background:linear-gradient(145deg,#F5DFFF,#DAB8F2);
+ box-shadow:inset 0 2px 5px #fff,0 4px 9px #68249d20;
+ font-size:29px;line-height:1;
+}
+.marketplace-page .category-chip:hover{transform:translateY(-3px);box-shadow:0 12px 20px #59218b25,inset 0 1px 0 #fff!important}
+.marketplace-page .category-chip.selected{
+ background:linear-gradient(155deg,#7419B2,#4D087C)!important;
+ color:#fff!important;box-shadow:0 9px 18px #4d087c40!important;
+}
+.marketplace-page .category-chip.selected:before{background:#9B48C9;box-shadow:inset 0 1px 5px #fff5}
+.marketplace-page .rx-why-card{
+ background:
+  url('/assets/rinovyx-marketplace-village.svg') center bottom/100% auto no-repeat,
+  linear-gradient(160deg,#F5E9FF 0%,#E6D0F7 76%,#D8B9EF 100%);
+}
+.marketplace-page .rx-why-card li{display:flex;align-items:center;gap:7px}
+.marketplace-page .rx-why-card li:before{
+ content:"✿";flex:0 0 27px;width:27px;height:27px;display:grid;place-items:center;
+ border-radius:50%;background:#E4C8F5;color:#7928B5;font-size:16px;margin:0;
+}
+.marketplace-page .rx-promo-card{
+ background:
+  radial-gradient(circle at 50% 80%,#D88AF0 0 1%,transparent 38%),
+  linear-gradient(155deg,#8119B9 0%,#A12BCB 55%,#5A0C91 100%)!important;
+}
+.marketplace-page .rx-rocket{
+ height:205px;background-position:center bottom;background-size:100% auto;
+ filter:drop-shadow(0 13px 15px #28004b42);
+}
+.marketplace-page .rx-promo-card:before,.marketplace-page .rx-promo-card:after{
+ content:"";position:absolute;border:1px solid #F6D7FF55;border-radius:50%;pointer-events:none;
+}
+.marketplace-page .rx-promo-card:before{width:190px;height:190px;right:-95px;top:105px}
+.marketplace-page .rx-promo-card:after{width:130px;height:130px;left:-75px;bottom:40px}
+.marketplace-page .product{
+ position:relative;isolation:isolate;
+ background:linear-gradient(180deg,#F9F3FF 0%,#EBDDFA 100%)!important;
+}
+.marketplace-page .product .photo{
+ box-shadow:inset 0 0 0 1px #fff9,0 5px 12px #51208014;
+}
+.marketplace-page .product .photo:after{
+ content:"";position:absolute;inset:auto 0 0;height:26%;
+ background:linear-gradient(180deg,transparent,#51208012);pointer-events:none;
+}
+.marketplace-page .product .pbody{min-height:180px}
+.marketplace-page .product .store{display:inline-flex;align-items:center;gap:5px}
+.marketplace-page .product .store:before{content:"⌂";font-size:14px;color:#8C45BD}
+.marketplace-page .product .price b{font-weight:900;letter-spacing:-.2px}
+.marketplace-page .product .save-product{
+ background:linear-gradient(100deg,#6B16B0,#8C2DC5)!important;
+ box-shadow:0 5px 12px #5A0C9130;
+}
+.marketplace-page .product .save-product.saved{background:#EADCF7!important;color:#512080!important;box-shadow:none}
+.marketplace-page .shops .shop{
+ border:1px solid #DCC4F0;
+ background:linear-gradient(120deg,#F6ECFF,#E9D9F8);
+ box-shadow:0 6px 15px #59218b14;
+}
+.marketplace-page .shops .avatar{
+ border:2px solid #fff;background:linear-gradient(145deg,#F1D9FF,#C18BE4);
+ color:#5A168E;box-shadow:0 4px 10px #59218b20;
+}
+.marketplace-page .rina{
+ position:relative;overflow:hidden;
+ background:
+  radial-gradient(circle at 5% 10%,#fff8 0 10%,transparent 10.5%),
+  linear-gradient(110deg,#E7D3F8,#F6E9FF 58%,#F4D6EF)!important;
+}
+.marketplace-page .rina:after{
+ content:"RINA";position:absolute;left:20px;bottom:-22px;
+ color:#8A43B9;font-size:74px;font-weight:900;letter-spacing:5px;opacity:.07;pointer-events:none;
+}
+.marketplace-page .rina .rina-photo{position:relative;z-index:1;flex:0 0 104px;width:104px;height:104px;border-radius:24px;object-position:center 25%}
+@media(max-width:650px){
+ .marketplace-page .category-chip{min-height:88px;flex-basis:96px}
+ .marketplace-page .category-chip:before{width:43px;height:40px;font-size:25px}
+ .marketplace-page .rx-rocket{height:165px}
+ .marketplace-page .product .pbody{min-height:166px}
+ .marketplace-page .rina .rina-photo{flex-basis:76px;width:76px;height:76px;border-radius:20px}
+}
