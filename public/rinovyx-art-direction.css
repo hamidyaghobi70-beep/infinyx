@@ -1288,3 +1288,7 @@ body.marketplace-page .products .product .photo{
 body:has(.layout) .stat:nth-child(n){
  border-top-color:#A879D8!important;
 }
+
+
+/* Sidebar navigation glyphs are vector strokes so emoji fonts cannot inject off-palette colors. */
+body.seller-panel-page .layout > aside.sidebar .nav-icon svg{width:18px;height:18px;display:block;margin:auto;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
