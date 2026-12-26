@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { Script } from "node:vm";
 import request from "supertest";
 import express from "express";
 import { app, createApiApp } from "../../src/api/app.js";
+
+const expectInlineScriptsAuthorized = (html: string, contentSecurityPolicy: string): void => {
+  const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1] ?? "")
+    .filter((script) => script.trim().length > 0);
+  expect(inlineScripts.length).toBeGreaterThan(0);
+  for (const script of inlineScripts) {
+    const hash = `'sha256-${createHash("sha256").update(script).digest("base64")}'`;
+    expect(contentSecurityPolicy).toContain(hash);
+  }
+  expect(contentSecurityPolicy).not.toMatch(/script-src[^;]*unsafe-inline/);
+};
 
 describe("HTTP foundation", () => {
   const demoApp = createApiApp({ demoAccessPassword: "test-secret", demoSessionSecret: "test-session-secret-that-is-at-least-32-bytes", demoOnly: true });
@@ -52,6 +65,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain('id="growth-engine"');
     expect(response.text).toContain('id="growth-link-form"');
     expect(response.text).toContain('id="growth-link-list"');
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
@@ -64,6 +78,7 @@ describe("HTTP foundation", () => {
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.text).toContain("دعوت فروشنده به RINOVYX");
     expect(response.text).toContain("rinovyx_seller_ref");
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
     expect(() => new Script(inlineScript ?? "")).not.toThrow();
@@ -81,6 +96,7 @@ describe("HTTP foundation", () => {
     expect(response.text).toContain("Authorization");
     expect(response.text).toContain("withdraw_request");
     expect(response.text).toContain("closed_no_order_change");
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     expect(response.text).not.toContain("localStorage");
     const inlineScript = response.text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
     expect(inlineScript).toBeDefined();
@@ -169,6 +185,11 @@ describe("HTTP foundation", () => {
     expect(seller.status).toBe(200);
     expect(seller.text).toContain("<title>رینوویکس | فروشگاه من</title>");
     expect(seller.text).toContain('id="auth-entry"');
+    expect(seller.headers["referrer-policy"]).toBe("no-referrer");
+    expectInlineScriptsAuthorized(seller.text, seller.headers["content-security-policy"] ?? "");
+    const sellerAlias = await request(app).get("/seller-panel");
+    expect(sellerAlias.status).toBe(200);
+    expect(sellerAlias.text).toContain("<title>رینوویکس | فروشگاه من</title>");
     expect(marketplace.status).toBe(200);
     expect(marketplace.text).toContain("بازارچه <em>دوست‌داشتنی</em> رینوویکس");
   });
@@ -200,6 +221,40 @@ describe("HTTP foundation", () => {
     expect(electricTheme.text).toContain("body.marketplace-page");
     expect(electricTheme.text).toContain("body.buyer-wallet-page");
     expect(electricTheme.text).toContain("body.order-support-page");
+  });
+
+  it("serves the V1 design system and product artwork from Express without exposing protected HTML files", async () => {
+    const [artDirection, unifiedSystem, potteryArtwork, jamArtwork, bakeryArtwork, textileArtwork, careArtwork, decorArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork, privateDemo, rawIndex] = await Promise.all([
+      request(app).get("/rinovyx-art-direction.css"),
+      request(app).get("/rinovyx-unified-visual-system.css"),
+      request(app).get("/assets/rinovyx-product-pottery.svg"),
+      request(app).get("/assets/rinovyx-product-jam.svg"),
+      request(app).get("/assets/rinovyx-product-bakery.svg"),
+      request(app).get("/assets/rinovyx-product-textile.svg"),
+      request(app).get("/assets/rinovyx-product-care.svg"),
+      request(app).get("/assets/rinovyx-product-decor.svg"),
+      request(app).get("/assets/rinovyx-rina-avatar.svg"),
+      request(app).get("/assets/rinovyx-seller-dashboard-art.svg"),
+      request(app).get("/assets/rinovyx-product-toys.svg"),
+      request(app).get("/assets/rinovyx-product-books.svg"),
+      request(app).get("/demo.html"),
+      request(app).get("/index.html")
+    ]);
+    for (const stylesheet of [artDirection, unifiedSystem]) {
+      expect(stylesheet.status).toBe(200);
+      expect(stylesheet.headers["content-type"]).toContain("text/css");
+      expect(stylesheet.headers["cache-control"]).toBe("public, max-age=300");
+      expect(stylesheet.headers["x-content-type-options"]).toBe("nosniff");
+      expect(stylesheet.headers["cross-origin-resource-policy"]).toBe("same-origin");
+    }
+    for (const artwork of [potteryArtwork, jamArtwork, bakeryArtwork, textileArtwork, careArtwork, decorArtwork, rinaAvatar, sellerArtwork, toysArtwork, booksArtwork]) {
+      expect(artwork.status).toBe(200);
+      expect(artwork.headers["content-type"]).toContain("image/svg+xml");
+      expect(artwork.headers["x-content-type-options"]).toBe("nosniff");
+      expect(artwork.body.toString("utf8")).toContain("<svg");
+    }
+    expect(privateDemo.status).toBe(404);
+    expect(rawIndex.status).toBe(404);
   });
 
   it("trusts exactly one reverse-proxy hop for Render request IP handling", () => {
@@ -244,6 +299,7 @@ describe("HTTP foundation", () => {
     const response = await request(demoApp).get("/demo").set("Cookie", cookie.split(";")[0] ?? "");
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     expect(response.text).toContain("RINOVYX");
     expect(response.text).toContain("نسخه نمایشی");
     expect(response.text).toContain('name="apple-mobile-web-app-capable" content="yes"');
@@ -364,6 +420,7 @@ describe("HTTP foundation", () => {
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/html");
     expect(response.headers["cache-control"]).toBe("no-store");
+    expectInlineScriptsAuthorized(response.text, response.headers["content-security-policy"] ?? "");
     expect(response.text).toContain("امور مالی مستقل پلتفرم");
     expect(response.text).toContain("PLATFORM FINANCE");
     expect(response.text).toContain('id="notification-list"');
