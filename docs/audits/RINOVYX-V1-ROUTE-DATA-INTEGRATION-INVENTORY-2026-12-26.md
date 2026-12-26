@@ -164,3 +164,45 @@ All three PRs below are open, draft and unmerged, each based directly on the sam
 - Reconcile PR #369/#370/#371 into one isolated branch without touching PR #377 design files.
 - Expand this partial route inventory into a machine-checked endpoint matrix containing handler permission, tenant context, RLS dependency, idempotency behavior and named test coverage per route.
 - Build a complete table/function/RLS/executor-role/API reader-writer map from migrations and SQL tests. Do not infer live Neon state from source or CI.
+
+
+## 7. Permission, tenant and replay-control observations
+
+The following permission identifiers are present in the corresponding handler source. This is a module-level summary; each route still needs its own final endpoint row in the machine-checked acceptance matrix.
+
+| Router | Observed permissions / access boundary |
+|---|---|
+| Store | `product.read`, `product.create`, `product.update`, `tenant.read`, `tenant.settings.manage` |
+| Inventory | `product.read`, `product.update` |
+| Orders | `order.read`, `order.create`, `order.update`, `order.buyer_contact.read`, `order.shipping_details.read` |
+| Fulfilment | `order.read`, `order.update` |
+| Customers | `customer.read`, `customer.create`, `customer.update` |
+| Follow-up | `customer.read`, `customer.followup.manage` |
+| Order cases | `order.read`, `order.update` |
+| Seller reviews | `order.read`, `order.update` |
+| Growth | `marketing.read`, `marketing.manage` |
+| Dashboard | `report.read` |
+| Commission / seller terms | `tenant.read`, `tenant.settings.manage` |
+| Tenant membership | `tenant.read`, `tenant.members.read`, `tenant.members.manage` |
+| RINA | `marketing.read`, `marketing.manage`; tenant context, audit sink and idempotency key |
+| Buyer wallet / engagement | Authenticated buyer principal and buyer-context transaction wrappers; do not substitute seller tenant permission checks |
+| Platform finance | Explicit platform permission including `platform.finance.payment.verify`, separate finance session and MFA step-up |
+| Other platform review/identity routes | Platform principal/authorization gates; the exact per-action permission mapping must be added to the endpoint matrix |
+
+### Idempotency and tests
+
+- RINA conversation requires an `Idempotency-Key`; its durable AI-usage reservation and settlement path is tenant-scoped and audited.
+- Buyer fee-checkout reservation and cash-declaration handlers validate idempotency keys, but their feature flags are false. Capture is also false. A route's presence is not permission to enable it.
+- Fulfilment transitions carry idempotency handling in the route implementation. Public order-intent and declaration flows have persisted idempotency handling in the public storefront/database-function lineage. Refund operations use a durable idempotency/reconciliation path in the platform-finance implementation and integration tests.
+- A source scan found no explicit `Idempotency-Key` header read in the order router itself; do not infer that every order mutation is idempotent merely because adjacent finance/fulfilment paths are.
+- Existing direct API test files are present for store, order, fulfilment, public storefront, review, buyer wallet, buyer engagement, marketing agent, commission, seller terms, platform finance, seller identity and authenticated-router composition. The audited PR #365 file inventory did not show dedicated direct API test files named for the inventory, customer, follow-up, order-case, platform purchase-notification or platform review-moderation routers. Some behavior may be covered by integration/security tests; those modules need explicit coverage mapping before the endpoint matrix is called complete.
+- PostgreSQL integration coverage includes RLS, buyer-private-contact, deposit ledger, refund idempotency, platform wallet, buyer wallet and saved-item boundaries. The CI result is meaningful evidence for the tested disposable database, not proof that all routes or the live Neon schema are correct.
+
+## 8. Current exact-head CI after this inventory commit
+
+The inventory was added as documentation-only commit `a927abaab093724bce9376dcbb422aab027828c7` on the engineering branch. GitHub started a fresh CI and Browser E2E run for that exact SHA:
+
+- CI: [run 51956403780](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/51956403780)
+- Browser E2E: [run 51956403786](https://github.com/hamidyaghobi70-beep/infinyx/actions/runs/51956403786)
+
+At the last inspection, dependency security audit had passed; PostgreSQL historical migration upgrade, PostgreSQL RLS, Linux/Windows verification and both Browser E2E engines were still running; Keycloak interoperability and macOS verification were queued. No final conclusion is recorded until these exact-head jobs complete.
