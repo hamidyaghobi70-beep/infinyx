@@ -601,14 +601,17 @@ try {
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
     await page.goto(origin);
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
     assert.equal(await page.locator(".action-button").first().evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
     await page.goto(`${origin}/order-support`);
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
     const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=1`);
     assert.equal(marketplaceStylesheet.status(), 200);
     assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
