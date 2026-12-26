@@ -646,7 +646,7 @@ try {
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
     assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
-    const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=4`);
+    const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=5`);
     assert.equal(marketplaceStylesheet.status(), 200);
     assert.match(marketplaceStylesheet.headers()["content-type"] ?? "", /text\/css/);
     await context.close();
