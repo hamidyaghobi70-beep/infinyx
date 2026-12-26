@@ -53,14 +53,14 @@ exports.up = pgm => pgm.sql(`
   GRANT USAGE ON SCHEMA public
     TO infinyx_session_revocation_executor;
 
-  GRANT SELECT (outbox_id, user_id, completed_at, requested_at)
+  GRANT SELECT (outbox_id, user_id, completed_at, requested_at, attempts)
     ON public.identity_session_revocation_outbox
     TO infinyx_session_revocation_executor;
   GRANT UPDATE (completed_at, attempts, last_error_code)
     ON public.identity_session_revocation_outbox
     TO infinyx_session_revocation_executor;
 
-  GRANT SELECT (outbox_id, user_id, completed_at, requested_at)
+  GRANT SELECT (outbox_id, user_id, completed_at, requested_at, attempts)
     ON public.user_account_session_revocation_outbox
     TO infinyx_session_revocation_executor;
   GRANT UPDATE (completed_at, attempts, last_error_code)
