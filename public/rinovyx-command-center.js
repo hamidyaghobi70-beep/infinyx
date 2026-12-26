@@ -89,8 +89,8 @@ async function refreshDashboard() {
     ]);
     const realIssues = issues.filter((item) => !item.pull_request);
     const workflowRuns = runs.workflow_runs || [];
-    $("open-pr-count").textContent = pulls.length;
-    $("open-issue-count").textContent = realIssues.length;
+    $("open-pr-count").textContent = pulls.length === 100 ? "۱۰۰+" : pulls.length;
+    $("open-issue-count").textContent = realIssues.length === 100 ? "۱۰۰+" : realIssues.length;
     renderPulls(pulls);
     renderIssues(realIssues);
     renderRuns(workflowRuns);
