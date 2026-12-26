@@ -631,13 +631,17 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
       "seller workspace must render the original dashboard artwork");
-    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
+    await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده", { exact: true }).waitFor();
     assert.match(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage), /247,\s*241,\s*255/, "seller workspace canvas gradient must remain very light lilac");
     assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
     assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
+    const navIconStrokeColors = await page.locator(".sidebar .nav-icon svg").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).stroke));
+    assert.equal(navIconStrokeColors.length, 9, "seller navigation must use nine vector icons");
+    assert.ok(navIconStrokeColors.every(color => ["rgb(113, 54, 181)", "rgb(138, 40, 122)"].includes(color)),
+      "seller navigation icons must remain violet/magenta, never blue or green");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
