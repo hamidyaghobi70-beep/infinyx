@@ -1077,3 +1077,43 @@ body.seller-panel-page [data-status="error"]{
 body.seller-panel-page .seller-help-fab{
  background:#E9DDF8!important;border-color:#B49AD9!important;color:#7136B5!important;
 }
+
+/* Final founder-palette guard: no green, no interface blue/cyan, and no gold UI accents. */
+:root{
+ --blue:var(--rvx-violet)!important;
+ --cyan:var(--rvx-purple)!important;
+ --green:var(--rvx-magenta)!important;
+ --rvx-blue:var(--rvx-violet)!important;
+ --rvx-cyan:var(--rvx-purple)!important;
+ --rvx-green:var(--rvx-magenta)!important;
+ --rvx-electric-blue:var(--rvx-violet)!important;
+ --rvx-electric-cyan:var(--rvx-purple)!important;
+ --success:var(--rvx-violet)!important;
+ --success-color:var(--rvx-violet)!important;
+ --info:var(--rvx-purple)!important;
+ --warning:var(--rvx-purple)!important;
+}
+html body :is(.text-success,.success,.positive,.status.success,.status-dot.success,.success-dot,.notice-dot.success,[data-kind="success"],[data-status="success"],.text-info,.info,.status.info,[data-kind="info"]){
+ color:#7028D8!important;
+ background-color:#F0E7FF!important;
+ border-color:#DCC5F4!important;
+}
+html body :is(.success-dot,.notice-dot.success,.status-dot.success,.pulse,.notice-dot,.status-dot){
+ background:#A978E8!important;
+ box-shadow:0 0 0 3px rgba(169,120,232,.12)!important;
+}
+html body :is(.stat-blue,.stat-cyan,.stat-green,.badge-blue,.badge-cyan,.badge-green,.tag-blue,.tag-cyan,.tag-green) :is(.stat-icon,.icon,.badge,.tag),
+html body :is(.stat-blue .stat-icon,.stat-cyan .stat-icon,.stat-green .stat-icon){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+html body :is(.seller-room:nth-child(4n+2),.seller-room:nth-child(4n+4)){
+ --room-accent:#7028D8!important;
+ background:linear-gradient(155deg,#FFFFFF 50%,#F5EDFF)!important;
+}
+html body :is(.seller-room,.seller-room-panel) :is(.nav-icon,.room-icon,.glyph){color:#7028D8!important}
+html body :is(.notice.warning,.warning,[data-kind="warning"],[data-status="warning"]){
+ color:#684B8C!important;background:#F5EDFF!important;border-color:#DCC5F4!important;
+}
+html body :is(.success,.positive,[data-kind="success"],[data-status="success"]) :is(svg,i,.icon){
+ color:#7028D8!important;
+}
