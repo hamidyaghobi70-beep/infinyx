@@ -1512,6 +1512,20 @@ try {
       "marketplace must render the original RINOVYX hero artwork");
     assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
       "marketplace product cards must use the original category artwork");
+    const expectedCategoryArtwork = [
+      "rinovyx-product-jam.svg",
+      "rinovyx-product-pottery.svg",
+      "rinovyx-product-bakery.svg",
+      "rinovyx-product-textile.svg",
+      "rinovyx-product-care.svg",
+      "rinovyx-product-decor.svg"
+    ];
+    for (const [index, artwork] of expectedCategoryArtwork.entries()) {
+      const backgroundImage = await page.locator("#marketplace-products .product").nth(index)
+        .locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage);
+      assert.ok(backgroundImage.includes(artwork),
+        `marketplace category card ${index + 1} must render ${artwork}`);
+    }
     const rinaAvatar = page.locator(".rina .rina-photo");
     assert.equal(await rinaAvatar.getAttribute("src"), "/assets/rinovyx-rina-avatar.svg",
       "RINA marketing assistant must use the approved RINA avatar asset");
