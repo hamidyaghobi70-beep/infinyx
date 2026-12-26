@@ -846,3 +846,158 @@ body:has(.layout){
     #050407!important;
   background-color:#050407!important;
 }
+
+
+/* RINOVYX Founder-approved visual system — pale lilac canvas, violet energy, restrained champagne details. */
+:root{
+  color-scheme:light!important;
+  --rvx-bg:#F7F1FF;
+  --rvx-panel:#FFFFFF;
+  --rvx-panel-raised:#FBF8FF;
+  --rvx-line:#E5D8F5;
+  --rvx-white:#2D1748;
+  --rvx-muted:#6E5A82;
+  --rvx-purple:#7028D8;
+  --rvx-cyan:#A020C8;
+  --rvx-blue:#7028D8;
+  --rvx-cyan-deep:#8B35D6;
+  --rvx-focus:rgba(112,40,216,.22);
+  --rvx-champagne:#D8BD83;
+}
+html,body{background-color:#F7F1FF!important;color:#2D1748!important}
+body:has(.layout){
+  color-scheme:light!important;
+  background:
+    radial-gradient(ellipse at 86% -12%,rgba(192,132,252,.20),transparent 38%),
+    radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.72),transparent 36%),
+    linear-gradient(180deg,#F7F1FF 0%,#FBF8FF 58%,#F3EAFE 100%)!important;
+  color:#2D1748!important;
+}
+.layout{background:transparent!important}
+.sidebar{
+  background:linear-gradient(180deg,#321052 0%,#241039 100%)!important;
+  border-left:1px solid rgba(220,190,255,.18)!important;
+  box-shadow:8px 0 34px rgba(65,28,105,.10);
+}
+.brand strong,.brand small{color:#FFF!important}
+.brand .logo{background:rgba(255,255,255,.10)!important;border:1px solid rgba(220,190,255,.30)!important;color:#E9D5FF!important}
+.nav-label,.seller-nav-group-title{color:#D8BD83!important}
+.seller-nav-group a{color:#F8F1FF!important}
+.seller-nav-group a .nav-icon{color:#DCC3FF!important}
+.seller-nav-group a:hover,.seller-nav-group a:focus-visible{
+  background:rgba(210,170,255,.13)!important;border-color:rgba(220,190,255,.25)!important;
+}
+.seller-nav-group a.active{
+  background:linear-gradient(100deg,rgba(168,85,247,.30),rgba(192,38,211,.16))!important;
+  border-color:rgba(220,190,255,.34)!important;
+  box-shadow:inset -3px 0 #D8BD83!important;
+}
+.side-note{background:rgba(255,255,255,.08)!important;border-color:rgba(220,190,255,.20)!important}
+.side-note b{color:#E8D5FF!important}.side-note p{color:#F7EEFF!important;opacity:.82}
+main{color:#2D1748!important}
+.topbar{
+  background:rgba(251,248,255,.88)!important;
+  border-bottom:1px solid #E5D8F5!important;
+  backdrop-filter:blur(18px);
+}
+.crumb,.heading p,.section-head span,.panel-sub,.mvp-hint,.stat-foot{color:#6E5A82!important;opacity:1!important}
+.heading h1,.section-head h2,.panel>h2,.panel h3,.table-title h3{color:#54218B!important;text-shadow:none!important}
+.eyebrow{color:#8B35D6!important}
+.mode,.workspace-control,.profile,.date-chip{
+  border-color:#E5D8F5!important;background:#FFFFFF!important;color:#54218B!important;
+}
+.notice{
+  border-color:rgba(216,189,131,.58)!important;
+  background:linear-gradient(110deg,#FFFDF8,#F7F0FF)!important;
+  box-shadow:0 10px 28px rgba(80,40,120,.06)!important;
+}
+.notice b,.notice-mark{color:#8B35D6!important}
+.notice p{color:#6E5A82!important;opacity:1!important}
+.seller-quickstart{
+  border-color:#DCC5F4!important;
+  background:linear-gradient(115deg,#FFFFFF 0%,#F5ECFF 62%,#FDF9FF 100%)!important;
+  box-shadow:0 16px 38px rgba(91,44,142,.09)!important;
+}
+.seller-quickstart h2{color:#54218B!important}
+.seller-quickstart p{color:#6E5A82!important;opacity:1!important}
+.seller-quickstart-actions a{
+  background:#FFFFFF!important;border-color:#E5D8F5!important;color:#45215F!important;
+  box-shadow:0 5px 16px rgba(91,44,142,.05);
+}
+.seller-quickstart-actions a span{color:#8B35D6!important}
+.seller-quickstart-actions a:hover{border-color:#A879D8!important;background:#FBF7FF!important}
+.seller-quickstart-actions .seller-quickstart-primary{
+  background:linear-gradient(115deg,#7028D8,#A020C8)!important;
+  border-color:#7028D8!important;color:#FFFFFF!important;
+  box-shadow:0 8px 24px rgba(112,40,216,.20)!important;
+}
+.seller-quickstart-actions .seller-quickstart-primary span{color:#F4E9FF!important}
+.stat,.panel{
+  background:linear-gradient(155deg,#FFFFFF 0%,#FCF9FF 100%)!important;
+  border:1px solid #E5D8F5!important;
+  box-shadow:0 10px 28px rgba(79,35,120,.065)!important;
+}
+.stat:hover,.panel:hover{border-color:#C8A8EB!important;box-shadow:0 14px 34px rgba(79,35,120,.10)!important}
+.stat-label,.stat-foot,.panel-sub,.mvp-hint{color:#6E5A82!important}
+.stat-icon{
+  color:#7028D8!important;background:#F1E7FF!important;
+  border:1px solid #E2D0F8!important;
+}
+.stat-value{color:#321052!important}
+.mvp-form label,.seller-product-edit-form label{color:#54218B!important}
+.mvp-form input,.mvp-form select,.mvp-form textarea,.workspace-control select,
+.seller-product-edit-form input,.seller-product-edit-form textarea{
+  background:#FFFFFF!important;color:#321052!important;border:1px solid #DCCBEF!important;
+}
+.mvp-form input::placeholder,.mvp-form textarea::placeholder{color:#927FA5!important}
+.mvp-form input:focus,.mvp-form select:focus,.mvp-form textarea:focus,
+.workspace-control select:focus,.seller-product-edit-form input:focus,.seller-product-edit-form textarea:focus{
+  border-color:#8B35D6!important;box-shadow:0 0 0 3px rgba(139,53,214,.14)!important;
+}
+.action-button{
+  background:linear-gradient(115deg,#7028D8,#A020C8)!important;
+  border:1px solid #7028D8!important;color:#FFFFFF!important;
+  box-shadow:0 7px 18px rgba(112,40,216,.17)!important;
+}
+.action-button:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 9px 22px rgba(112,40,216,.22)!important}
+.action-button:disabled{background:#E8DDF3!important;border-color:#D8C8E8!important;color:#79668B!important;box-shadow:none!important}
+.mvp-row,.follow-row,.order-count,.seller-member-row{
+  background:#FBF8FF!important;border-color:#E5D8F5!important;color:#45215F!important;
+}
+.mvp-row-main b,.mvp-row-main span,.follow-row span,.follow-row b,.order-count span,.order-count b{color:#45215F!important}
+.mvp-row-actions button,.retry-button,.seller-member-actions button,.seller-product-cancel{
+  background:#F3EAFE!important;border-color:#DCCBEF!important;color:#54218B!important;
+}
+.mvp-row-actions button:hover,.retry-button:hover,.seller-member-actions button:hover:not(:disabled),.seller-product-cancel:hover{border-color:#8B35D6!important}
+.table-title{border-bottom-color:#E5D8F5!important}
+th{background:#F4ECFC!important;color:#6E5A82!important}
+td{color:#45215F!important;border-bottom-color:#EEE5F7!important}
+.empty{color:#6E5A82!important;opacity:1!important}
+.empty strong{color:#7028D8!important}
+.form-status{color:#6E5A82!important}
+.form-status[data-kind="error"]{color:#A02068!important}
+.form-status[data-kind="success"]{color:#7028D8!important}
+.footnote{background:#FBF8FF!important;border-color:#E5D8F5!important;color:#6E5A82!important}
+.seller-help-fab{background:linear-gradient(120deg,#7028D8,#A020C8)!important;border-color:#7028D8!important;color:#FFFFFF!important}
+.seller-help-fab .help-glyph{color:#FFFFFF!important}
+.seller-help-panel{background:#FFFFFF!important;border-color:#E5D8F5!important}
+.context-help-trigger{color:#7028D8!important}
+.seller-product-edit{border-top-color:#E5D8F5!important}
+.seller-product-edit summary{color:#7028D8!important;border-color:#DCCBEF!important}
+.seller-product-edit-form input,.seller-product-edit-form textarea{background:#FFFFFF!important;color:#321052!important;border-color:#DCCBEF!important}
+.seller-product-media-picker{color:#54218B!important;background:#F3EAFE!important;border-color:#DCCBEF!important}
+.seller-terms-summary article{background:#FBF8FF!important;border-color:#E5D8F5!important}
+.seller-terms-summary article:nth-child(n){border-top-color:#A879D8!important}
+.seller-terms-summary strong{color:#54218B!important}
+.seller-terms-summary p{color:#6E5A82!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid rgba(112,40,216,.55)!important;outline-offset:3px!important;
+}
+::selection{background:rgba(168,121,255,.35);color:#321052}
+@media(max-width:820px){
+  .sidebar{background:linear-gradient(180deg,#321052 0%,#241039 100%)!important}
+  .topbar{background:rgba(251,248,255,.96)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
