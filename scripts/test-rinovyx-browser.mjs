@@ -614,7 +614,7 @@ try {
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
-    assert.equal(await page.locator(".action-button").first().evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".auth-entry").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
     await page.goto(`${origin}/order-support`);
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
