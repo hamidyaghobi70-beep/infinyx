@@ -28,7 +28,9 @@ describe("RINOVYX Rina worker least-privilege migration 202", () => {
     expect(sql).toContain("LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE");
     expect(sql).toContain("NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2");
     expect(sql).not.toContain("PASSWORD");
-    expect(sql).toContain("must not have role memberships");
+    expect(sql).toContain("Pre-existing Rina worker or executor role memberships are not permitted");
+    expect(sql).toContain("REVOKE rinovyx_rina_worker FROM CURRENT_USER");
+    expect(sql).toContain("REVOKE infinyx_rina_worker_executor FROM CURRENT_USER");
     expect(sql).toContain("GRANT CONNECT ON DATABASE");
   });
 
