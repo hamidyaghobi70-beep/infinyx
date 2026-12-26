@@ -11,7 +11,8 @@ export type RinovyxDepositLedgerEvent =
       readonly idempotencyKey: string;
       readonly orderId: string;
       readonly amountMinorUnits: string;
-      readonly bankTransactionId: string;
+      readonly actorType: "admin" | "bank" | "system";
+      readonly bankTransactionId: string | null;
       readonly occurredAt: string;
     }
   | {
@@ -77,6 +78,8 @@ export type RinovyxDepositLedgerErrorCode =
   | "deposit_not_verified"
   | "refund_exceeds_available_deposit"
   | "refund_reference_mismatch"
+  | "refund_before_verified_deposit"
+  | "refund_completed_before_initiated"
   | "refund_not_pending"
   | "refund_in_progress"
   | "refund_after_platform_share_requires_reversal"
@@ -125,7 +128,12 @@ function requireValidEvent(event: RinovyxDepositLedgerEvent): void {
   if ("amountMinorUnits" in event && !isAmount(event.amountMinorUnits)) {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
-  if (event.type === "deposit_verified" && !event.bankTransactionId.trim()) {
+  if (event.type === "deposit_verified" && (
+      !["admin", "bank", "system"].includes(event.actorType) ||
+      (event.actorType === "admin" && event.bankTransactionId !== null) ||
+      ((event.actorType === "bank" || event.actorType === "system") &&
+        (typeof event.bankTransactionId !== "string" || !event.bankTransactionId.trim()))
+  )) {
     throw new RinovyxDepositLedgerError("invalid_event");
   }
   if ((event.type === "refund_initiated" || event.type === "refund_completed") &&
@@ -152,9 +160,11 @@ export function reduceRinovyxDepositLedger(
   let snapshot = EMPTY_SNAPSHOT(orderId);
   let pendingRefundReference: string | null = null;
   let pendingRefundAmount = 0n;
+  let pendingRefundInitiatedAt: number | null = null;
   let refundInitiated = 0n;
   let refundCompleted = 0n;
   let recognizedShare = 0n;
+  let platformShareEvidenceRecorded = false;
 
   for (const event of events) {
     requireValidEvent(event);
@@ -169,10 +179,12 @@ export function reduceRinovyxDepositLedger(
         if (snapshot.verifiedDepositMinorUnits !== null) {
           throw new RinovyxDepositLedgerError("deposit_already_verified");
         }
-        if (bankTransactionIds.has(event.bankTransactionId)) {
-          throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
+        if (event.bankTransactionId !== null) {
+          if (bankTransactionIds.has(event.bankTransactionId)) {
+            throw new RinovyxDepositLedgerError("duplicate_bank_transaction");
+          }
+          bankTransactionIds.add(event.bankTransactionId);
         }
-        bankTransactionIds.add(event.bankTransactionId);
         recognizedShare = BigInt(event.amountMinorUnits);
         snapshot = {
           ...snapshot,
@@ -188,6 +200,10 @@ export function reduceRinovyxDepositLedger(
         if (pendingRefundReference !== null) {
           throw new RinovyxDepositLedgerError("refund_not_pending");
         }
+        if (snapshot.depositVerifiedAt === null ||
+            new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
+          throw new RinovyxDepositLedgerError("refund_before_verified_deposit");
+        }
         const available = BigInt(snapshot.verifiedDepositMinorUnits) - refundCompleted - pendingRefundAmount;
         const amount = BigInt(event.amountMinorUnits);
         if (recognizedShare > 0n && amount !== BigInt(snapshot.verifiedDepositMinorUnits)) {
@@ -196,12 +212,17 @@ export function reduceRinovyxDepositLedger(
         if (amount > available) throw new RinovyxDepositLedgerError("refund_exceeds_available_deposit");
         pendingRefundReference = event.refundReference;
         pendingRefundAmount = amount;
+        pendingRefundInitiatedAt = new Date(event.occurredAt).getTime();
         refundInitiated += amount;
         break;
       }
       case "refund_completed": {
         if (pendingRefundReference === null || pendingRefundAmount === 0n) {
           throw new RinovyxDepositLedgerError("refund_not_pending");
+        }
+        if (pendingRefundInitiatedAt === null ||
+            new Date(event.occurredAt).getTime() < pendingRefundInitiatedAt) {
+          throw new RinovyxDepositLedgerError("refund_completed_before_initiated");
         }
         if (event.refundReference !== pendingRefundReference) {
           throw new RinovyxDepositLedgerError("refund_reference_mismatch");
@@ -215,6 +236,7 @@ export function reduceRinovyxDepositLedger(
         }
         pendingRefundReference = null;
         pendingRefundAmount = 0n;
+        pendingRefundInitiatedAt = null;
         break;
       }
       case "order_delivered": {
@@ -240,6 +262,9 @@ export function reduceRinovyxDepositLedger(
         break;
       }
       case "platform_share_recognized": {
+        if (platformShareEvidenceRecorded) {
+          throw new RinovyxDepositLedgerError("platform_share_already_recognized");
+        }
         if (snapshot.verifiedDepositMinorUnits === null || snapshot.depositVerifiedAt === null ||
             new Date(event.occurredAt).getTime() < new Date(snapshot.depositVerifiedAt).getTime()) {
           throw new RinovyxDepositLedgerError("deposit_not_verified");
@@ -251,6 +276,7 @@ export function reduceRinovyxDepositLedger(
         }
         // This event is the append-only accounting evidence for revenue that was
         // recognized at deposit_verified; it does not recognize revenue a second time.
+        platformShareEvidenceRecorded = true;
         break;
       }
     }
