@@ -172,7 +172,7 @@ Make the 7% RINOVYX fee understandable before the buyer commits.
 Give sellers one approachable marketing assistant, with low cognitive load.
 
 ### Visual identity
-Use the founder-approved original photographic RINA image when it is committed and available. RINA is a blonde woman with the approved purple RINOVYX cap and purple hoodie. Do not use the rejected cartoon SVG as her face. Do not redesign her identity.
+Use the founder-approved original photographic RINA image at `public/images/rinovyx-rina-avatar.svg` (optimized 256px WebP embedded in SVG for static hosting). It is now used in the marketplace RINA entry card and the RINA workspace. RINA is a blonde woman with the approved purple RINOVYX cap and purple hoodie. Do not use the rejected cartoon SVG as her face. Do not redesign her identity. The current asset is a square portrait crop for compact cards; retain the original approved portrait for larger hero compositions.
 
 ### Entry card
 Title: «رینا کنارت تا بهتر رشد کنی»  
