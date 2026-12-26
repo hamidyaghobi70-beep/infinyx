@@ -13,14 +13,14 @@ function migrationSql(): string {
 describe("RINOVYX fee wording policy migration 202", () => {
   it("publishes the v6 policy with the exact terms digest", () => {
     const sql = migrationSql();
-    expect(sql).toContain("'rinovyx-flat-7-percent-universal-categories-v6'");
-    expect(sql).toContain("'4a649ffe8b23accc533c283a2ee8bb95e1df1779af4d5b3092886d2d72dc4b5e'");
+    expect(sql).toContain("'rinovyx-flat-7-percent-eight-approved-categories-v7'");
+    expect(sql).toContain("'d8254d16ea1ce76fc6bbb493a63d1887b9ca3bd002373e85d3f036ddbac36fb0'");
     expect(sql).toContain("eight approved v1 categories");
   });
 
   it("seeds all eight categories at exactly 700 basis points", () => {
     const sql = migrationSql();
-    expect(sql.match(/'rinovyx-flat-7-percent-universal-categories-v6', '[a-z_]+', 700/g)).toHaveLength(8);
+    expect(sql.match(/'rinovyx-flat-7-percent-eight-approved-categories-v7', '[a-z_]+', 700/g)).toHaveLength(8);
   });
 
   it("preserves previous policy and acceptance history and is forward-only", () => {
