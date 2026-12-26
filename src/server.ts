@@ -321,8 +321,8 @@ try {
                AND (pg_catalog.pg_get_userbyid(p.proowner) <> 'infinyx_rina_worker_executor'
                  OR p.prosecdef IS DISTINCT FROM true
                  OR NOT (COALESCE(p.proconfig, ARRAY[]::text[]) @>
-                   ARRAY['search_path=pg_catalog, public','row_security=on']::text[])
-          ) AS function_owners_safe,
+                   ARRAY['search_path=pg_catalog, public','row_security=on']::text[]))
+          )) AS function_owners_safe,
           pg_catalog.to_regprocedure('public.rinovyx_rina_worker_list_targets(integer)') IS NOT NULL AS has_target_function,
           pg_catalog.to_regprocedure('public.rinovyx_rina_worker_ingest_prospects(text,uuid,jsonb)') IS NOT NULL AS has_ingest_function,
           pg_catalog.to_regprocedure('public.reserve_rinovyx_rina_prospect_source_usage(varchar,text,varchar,uuid)') IS NOT NULL AS has_base_reserve_function,
