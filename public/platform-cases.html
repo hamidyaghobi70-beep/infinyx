@@ -45,6 +45,28 @@ h1{font-size:clamp(24px,4vw,34px);margin:9px 0}
 .footer{margin-top:20px;color:#77869e;font-size:10px;line-height:2;text-align:center}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.shell{padding:18px 13px 32px}.top{align-items:flex-start}.facts{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Internal operations screen — RINOVYX lilac visual language. */
+:root{color-scheme:light;--bg:#CDB9EE;--line:#B99DDC;--text:#43206F;--muted:#684B8C;--purple:#7136B5;--cyan:#7136B5;--orange:#7136B5;--green:#7136B5;--red:#B53D83;--amber:#684B8C}
+body{background:radial-gradient(ellipse at 85% -10%,#EADCF8,transparent 38%),radial-gradient(ellipse at 10% 35%,#E4D2F3,transparent 35%),linear-gradient(145deg,#CDB9EE,#DCCCF4)!important;color:#43206F!important}
+a{color:#7136B5!important}
+.logo{border:1px solid #B99DDC!important;color:#7136B5!important;box-shadow:0 0 20px #51208014!important;background:#E9DDF8}
+.brand small,.top a,.heading p,.sub,.status,.footer{color:#684B8C!important}
+.eyebrow{color:#7136B5!important}
+.notice{border:1px solid #C9AFE3!important;background:#F7E5F2!important;color:#68406F!important;border-radius:13px}
+.panel{background:linear-gradient(145deg,#F5EEFC,#E9DDF8)!important;border:1px solid #B99DDC!important;color:#43206F!important;box-shadow:0 10px 26px #48206e12,inset 0 1px 0 #fff9!important}
+.panel h2,.panel h3,.heading h1{color:#321052!important}
+.notification,.item,.fact,.note,.event,.case,.queue>div{background:linear-gradient(145deg,#F8F3FD,#E9DDF8)!important;border:1px solid #CBB2E4!important;color:#43206F!important}
+.notification-main span,.item span,.fact small,.event span,.case p{color:#684B8C!important}
+.notification.unread,.item:hover,.item[aria-current=true]{border-color:#D98BC2!important;background:#F7E5F2!important}
+.notification-count{background:#E4D4F2!important;color:#512080!important}
+.notification-read,.btn{border:1px solid #8E5DC1!important;background:linear-gradient(105deg,#7136B5,#512080)!important;color:#fff!important;border-radius:10px!important}
+.reject textarea,.panel textarea,.panel input,.panel select{background:#FBF8FE!important;color:#43206F!important;border:1px solid #B99DDC!important;border-radius:11px!important}
+.status[data-kind=success]{color:#512080!important}.status[data-kind=error]{color:#B53D83!important}
+.empty{color:#765B94!important}
+:focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:800px){.shell{padding:16px 12px 30px!important}.panel{padding:15px!important}}
+
 </style>
 <link rel="stylesheet" href="/rinovyx-unified-visual-system.css?v=20261226">
 <link rel="stylesheet" href="/rinovyx-art-direction.css?v=20261226">
