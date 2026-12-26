@@ -149,7 +149,7 @@ The candidate is still draft. Do not merge PR #369 or #381, deploy, or apply mig
 
 A separate draft stack PR #382 has been created on top of PR #381:
 - Branch: `fix/rinovyx-v1-ui-design-integration-20261226`
-- It transplants 37 reviewed UI/design, route and test files rather than importing the 146-commit design-branch ancestry.
+- It transplants the reviewed UI/design, route and test files rather than importing the 146-commit design-branch ancestry. The current PR diff shows 39 files: the UI/design set plus the two shared migration-202 guard/test sync files carried forward from the updated backend base.
 - It includes the lilac visual system, marketplace and seller pages, buyer wallet/saved items, order support, platform cases/finance, seller invite, and approved SVG artwork.
 - It includes only the necessary `src/api/app.ts` and route tests from the design branch to serve the new pages.
 - The V2 companion/Ario page and its tests are excluded; the browser E2E script now tests the V1 RINA path and does not load the deferred companion assets.
