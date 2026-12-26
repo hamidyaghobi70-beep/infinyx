@@ -413,3 +413,27 @@ body.seller-panel-page th{background:#3A2854!important;color:#EADDFC!important}
  body.marketplace-page .hero{background:linear-gradient(145deg,#EAD9FF,#F8F2FF)!important}
  body.marketplace-page .rina{padding:18px!important}
 }
+
+
+/* Contrast repair: force readable foregrounds throughout every dark component. */
+:root{--rvx-text-on-dark:#F8F1FF;--rvx-muted-on-dark:#DCCEEB}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart){
+ color:#F8F1FF!important
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart) :where(*):not(input):not(textarea):not(select):not(option):not(button):not(svg):not(path){
+ color:#F8F1FF!important
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart) :where(p,small,.muted,.description,.meta,.hint,.subtle,.secondary-text){
+ color:#DCCEEB!important
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart) :where(a){color:#E7C9FF!important}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart) :where(input,textarea,select,option){
+ color:#24143D!important;background:#FFF!important
+}
+body :is(.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet,.entry,.case,.fact,.item,.search-row,.event,.order-count,.follow-row,.mvp-row,.table-panel,.product,.shop,.rina,.seller-quickstart) :where(button,.button,.btn,.primary,.primary-button,.cta){
+ color:#FFF!important
+}
+body :is(.hero,.section,.footer,.category-filter,.pagination) :where(h1,h2,h3,h4,p,small,label,a,span,b,strong){
+ color:#352052!important
+}
+body :is(.hero,.section,.footer,.category-filter,.pagination) :where(.muted,.description,.meta,.hint){color:#6D5A80!important}
