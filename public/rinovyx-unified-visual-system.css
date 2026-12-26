@@ -193,7 +193,7 @@ body.marketplace-page .category-chip.selected{
 .workspace-control,.mvp-form label,.mvp-row-main span,.form-status{
   color:var(--rvx-muted)!important;
 }
-.heading h1,.section-head h2,.panel h3,.empty strong,.mvp-row-main b{color:var(--rvx-ink-2)!important}
+.heading h1,.section-head h2,.panel h3,.empty strong,.mvp-row-main b{color:#54218B!important}
 .notice b,.notice p,.notice-mark{color:var(--rvx-ink-2)!important}
 .stat,.panel,.order-count,.follow-row,.mvp-row,.side-note{
   background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
