@@ -643,7 +643,7 @@ try {
       "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
     assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
-    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(50, 16, 82)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
     assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
     assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
