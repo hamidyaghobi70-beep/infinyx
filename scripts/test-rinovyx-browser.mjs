@@ -679,7 +679,7 @@ try {
       assert.equal(await page.locator("#" + roomId).isVisible(), true);
     }
     const sellerTheme = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
+      const root = getComputedStyle(document.body);
       const body = getComputedStyle(document.body);
       return {
         background: body.backgroundColor,
@@ -690,12 +690,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(5, 4, 7)");
-    assert.equal(sellerTheme.foreground, "rgb(251, 249, 255)");
-    assert.equal(sellerTheme.purple, "#8b5cf6");
-    assert.equal(sellerTheme.red, "#fb365f");
-    assert.equal(sellerTheme.blue, "#3b82f6");
-    assert.equal(sellerTheme.violet, "#c026d3");
+    assert.equal(sellerTheme.background, "rgb(255, 250, 244)");
+    assert.equal(sellerTheme.foreground, "rgb(33, 27, 53)");
+    assert.equal(sellerTheme.purple, "#741bff");
+    assert.equal(sellerTheme.red, "#a51f46");
+    assert.equal(sellerTheme.blue, "#075dff");
+    assert.equal(sellerTheme.violet, "#bd00d8");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
