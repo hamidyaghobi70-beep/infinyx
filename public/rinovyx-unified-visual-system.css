@@ -234,3 +234,9 @@ body.marketplace-page .category-chip.selected{
   .sidebar{background:linear-gradient(180deg,#321052,#281044)!important}
   .nav{scrollbar-color:#A978E8 transparent}
 }
+
+
+/* Explicit seller title contrast token; keeps heading hierarchy consistent across themes. */
+body .heading h1, body .section-head h2, body .panel h3, body .empty strong{
+ color:#54218B!important;
+}
