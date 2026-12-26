@@ -159,3 +159,6 @@ body.marketplace-page .nav a:hover{color:#a51f46}
 body.marketplace-page .strip p{color:#514a65}
 body.marketplace-page .rina small{color:#5d4654!important}
 body.marketplace-page #marketplace-status{color:#514a65!important}
+
+body.buyer-wallet-page .status[data-kind="error"]{color:#b4233c!important}
+body.buyer-wallet-page .status[data-kind="success"]{color:#14734b!important}
