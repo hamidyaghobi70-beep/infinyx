@@ -13,7 +13,7 @@ This contract supersedes the earlier seller-remitted commission model. RINOVYX V
 - Every seller, product, all current categories and every category added in the future use exactly **7% (700 basis points)**. The database defaults new category-rate rows to 700 bps and rejects any new non-700 rate; order-item snapshots must match the immutable policy row.
 - Commission eligibility uses a **30-day** window from a valid, auditable RINOVYX attribution event. A view or impression alone is not proof of purchase and cannot independently trigger commission attribution. The event identity and timestamp must be recorded server-side; this does not restore the superseded campaign-only rule or create category-specific rates.
 - The buyer deposit is **7% of the merchandise subtotal**. Separately stated shipping and tax are excluded.
-- The buyer pays that deposit to the designated RINOVYX account. The buyer-facing label is "order deposit"; it is not a separate buyer fee.
+- The buyer pays that deposit to the designated RINOVYX account. The exact buyer-facing label is «کارمزد رینوویکس». Internal database/event names may retain “deposit” for compatibility; they do not change the customer-facing terminology.
 - The remaining merchandise amount is paid by the buyer directly to the seller. RINOVYX does not receive or transfer that remainder.
 - Upon actual receipt confirmed by authorized manual review and committed `deposit_verified`, the full 7% is immediately recognized as RINOVYX platform revenue. The seller is not the payee or debtor for this 7% and pays no second commission.
 - A legally/contractually valid refund of the platform 7% is a separately authorized and auditable revenue reversal linked to the original journal; it is not a pre-recognition customer-liability release.
@@ -37,13 +37,13 @@ The current bank account is expected to be held in the founder's legal name and 
 | order_intent_created | Buyer submits order details and accepts buyer terms | No payment and no revenue |
 | deposit_declared | Buyer submits transfer reference/amount | Unverified claim only |
 | deposit_verified | An authorized RINOVYX admin confirms actual receipt after manual review of available evidence and recipient-side account records; no bank API/provider observation is claimed | The full 7% is immediately recognized as RINOVYX platform revenue through the immutable balanced journal; seller order may proceed |
-| seller_accepted / seller_rejected | Seller accepts or rejects the order | No commission recognition |
+| seller_accepted / seller_rejected | Seller accepts or rejects the order | No additional fee recognition; the 7% RINOVYX fee was already recognized at `deposit_verified` |
 | seller_delivery_notice_recorded | Seller submits a valid delivery notice; server persists the authoritative timestamp and computes deadline = notice timestamp + 2 hours | Operational order state only; no change to the already-recognized 7% revenue |
 | buyer_receipt_confirmed | Buyer confirms receipt within the 2-hour window | Updates operational order/case status only; no new revenue recognition |
 | buyer_objection_recorded | Buyer files an objection within the 2-hour window | Atomically place an operational case-review hold; this does not reverse or defer the already-recognized platform 7% |
 | objection_window_expired | Server-side deadline worker confirms the 2-hour window elapsed with no buyer response or timely objection | Operational order/case transition only; the 7% was already recognized at `deposit_verified` |
 | commission_settlement_recognized | Legacy event retained only for historical compatibility where present | Must not be emitted for new orders; immediate platform revenue is recognized only at verified receipt |
-| refund_initiated / refund_completed | Deposit is returned for an unsuccessful order | Full refund obligation is tracked; no commission is earned |
+| refund_initiated / refund_completed | A refund is executed only where a valid legal/contractual basis has been established | Separately authorized revenue reversal of the RINOVYX fee; not an automatic refund for every unsuccessful order. The seller-direct 93% remains outside RINOVYX |
 
 A seller delivery notice alone is not successful delivery. Persist the server timestamp and deadline; do not trust client clocks. A buyer objection submitted within the 2-hour window atomically places a dispute hold. Expiry without objection may advance the order only under the accepted seller terms and applicable law. The 2-hour operational window never waives or shortens statutory consumer rights.
 
@@ -77,7 +77,7 @@ The V1 admin decision is recorded with reviewer identity, timestamp, decision an
 
 Implemented in source/CI:
 
-- Unified immutable 7% policy for all current and future categories, enforced by migration 148.
+- The 7% policy applies to the eight currently approved V1 categories only. Any future category requires a separately approved, versioned policy, a matching rate row, updated terms and valid seller acceptance; migration 202 preserves this boundary.
 - Server-side order-intent and deposit quote calculation with aggregate half-up rounding and deterministic line allocation.
 - Encrypted buyer contact storage and immutable deposit snapshots.
 - Append-only deposit ledger with uniqueness, tenant RLS and database chronology guards.
@@ -112,7 +112,7 @@ Not implemented or not proven:
 This override supersedes conflicting recognition timing and money-boundary statements elsewhere in this contract:
 
 - RINOVYX provides infrastructure only and does not manage the seller's commercial or fulfilment operations. Price, discounts, packaging, delivery method and shipping cost are set solely by the seller and buyer agreement; RINOVYX does not collect or settle those amounts.
-- The buyer pays the fixed 7% of eligible merchandise value to RINOVYX as the order deposit. Upon actual receipt, confirmed by the authorized V1 manual review and committed `deposit_verified` event, the entire 7% is recognized as RINOVYX platform revenue immediately. It is not held for the seller and is not contingent on delivery or the two-hour response window. The seller pays no second 7%.
+- The buyer pays the fixed 7% of eligible merchandise value to RINOVYX under the exact customer-facing label «کارمزد رینوویکس» (internal event/schema names may retain “deposit” for compatibility). Upon actual receipt, confirmed by the authorized V1 manual review and committed `deposit_verified` event, the entire 7% is recognized as RINOVYX platform revenue immediately. It is not held for the seller and is not contingent on delivery or the two-hour response window. The seller pays no second 7%.
 - The remaining 93% is paid directly by the buyer to the seller and is outside RINOVYX custody, revenue, expenses and settlement operations.
 - Delivery and the two-hour buyer confirmation/objection window govern operational order status and case handling, not the timing of the platform's 7% revenue recognition.
 - Any refund legally/contractually owed from the platform's 7% is a separate, explicitly authorized and auditable revenue reversal linked to the original recognition journal. It does not create custody or refund responsibility for the seller-direct 93%.
