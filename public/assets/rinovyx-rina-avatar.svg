@@ -1,1 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#f6eaff"/><stop offset="1" stop-color="#e4caff"/></linearGradient><linearGradient id="hair" x2="1" y2="1"><stop stop-color="#ffe89a"/><stop offset="1" stop-color="#d89a43"/></linearGradient><linearGradient id="coat" x2="1" y2="1"><stop stop-color="#a44bd4"/><stop offset="1" stop-color="#6224a8"/></linearGradient></defs><circle cx="120" cy="120" r="116" fill="url(#bg)"/><circle cx="120" cy="120" r="103" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/><path d="M37 220q8-58 52-67h62q44 9 52 67Z" fill="url(#coat)"/><path d="M66 110q-8-72 54-79 62 8 56 83l-12 54H77Z" fill="url(#hair)"/><path d="M79 102q0-49 41-53 43 2 43 53v39q-7 39-43 42-35-3-42-42Z" fill="#f3c9a7"/><path d="M75 100q-2-63 49-67 57 5 58 66-15-22-37-26-26-4-48 12-9 7-22 15Z" fill="url(#hair)"/><path d="M76 104q-13 9-8 32 5 13 14 8M165 104q13 9 8 32-5 13-14 8" fill="#f3c9a7"/><path d="M99 123h10m25 0h10" stroke="#58385f" stroke-width="5" stroke-linecap="round"/><path d="M110 149q11 9 22 0" fill="none" stroke="#a64d78" stroke-width="4" stroke-linecap="round"/><path d="M89 184q31 25 62 0l17 36H72Z" fill="#fff" opacity=".9"/><circle cx="187" cy="57" r="13" fill="#fff" opacity=".85"/><path d="m187 48 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#b14ad2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 760" role="img" aria-labelledby="title desc">
+<title id="title">RINA — RINOVYX character reference</title><desc id="desc">Friendly blonde woman with shoulder-length hair, purple RINOVYX cap and purple hoodie, on a light lilac background.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#F7EFFF"/><stop offset=".55" stop-color="#E9D7FF"/><stop offset="1" stop-color="#D8C0FA"/></linearGradient>
+ <linearGradient id="hood" x2=".9" y2="1"><stop stop-color="#842BEA"/><stop offset=".52" stop-color="#50149E"/><stop offset="1" stop-color="#28104F"/></linearGradient>
+ <linearGradient id="hair" x2="1" y2="1"><stop stop-color="#FFF0B8"/><stop offset=".45" stop-color="#E9B96C"/><stop offset="1" stop-color="#B87535"/></linearGradient>
+ <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#FFE0C8"/><stop offset="1" stop-color="#EFB99D"/></linearGradient>
+ <linearGradient id="cap" x2="1" y2="1"><stop stop-color="#8529EA"/><stop offset="1" stop-color="#35106F"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="640" height="760" rx="42" fill="url(#bg)"/>
+<circle cx="520" cy="130" r="115" fill="#fff" opacity=".22"/><circle cx="90" cy="560" r="145" fill="#fff" opacity=".18"/>
+<path d="M75 760q18-174 145-208h202q126 37 145 208Z" fill="url(#hood)"/>
+<path d="M218 520q102 72 204 0l44 240H174Z" fill="#5A1BA8"/>
+<path d="M185 306q-35-172 104-215 153-42 190 113l-21 245q-28 109-136 122-111-10-137-120Z" fill="url(#hair)"/>
+<path d="M218 180q-5-86 104-105 112 3 133 105l-18 83q-24-49-75-59-72-15-139 43Z" fill="url(#hair)"/>
+<path d="M233 206q-14 40-6 132 8 111 91 146 79 31 137-38 34-41 31-133-2-107-93-127-100-22-160 20Z" fill="url(#skin)"/>
+<path d="M224 236q-12-123 92-148 100-20 151 62-48-20-90-12-74 13-153 98Z" fill="url(#hair)"/>
+<path d="M222 259q-43 105 3 202l-44-31q-33-116 5-204Z" fill="url(#hair)"/><path d="M449 226q49 106 9 225l40-39q37-116-9-204Z" fill="url(#hair)"/>
+<path d="M275 322q23-17 46-2M374 320q23-16 46 2" fill="none" stroke="#67402F" stroke-width="8" stroke-linecap="round"/>
+<path d="M284 346q18 17 35 0M384 346q18 17 35 0" fill="none" stroke="#4A3151" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="301" cy="350" rx="6" ry="8" fill="#34233B"/><ellipse cx="402" cy="350" rx="6" ry="8" fill="#34233B"/>
+<path d="M352 361q-12 30 3 34" fill="none" stroke="#D18F7E" stroke-width="5" stroke-linecap="round"/>
+<path d="M315 423q39 34 79-2" fill="none" stroke="#B34F68" stroke-width="9" stroke-linecap="round"/><path d="M329 426q26 17 52 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<path d="M202 198q9-127 143-138 129 1 152 119l-42 36q-53-57-128-53-67 4-125 64Z" fill="url(#cap)"/>
+<path d="M186 205q117-80 286-34 40 14 55 42-140-5-280 53Z" fill="#3B116F"/>
+<path d="M308 119q38-27 79-1l-35 42-58-15Z" fill="#fff"/><path d="m335 118 36-9-16 25-35 10Z" fill="#23B9F2"/>
+<text x="355" y="180" fill="#fff" font-family="Arial,sans-serif" font-size="24" font-weight="700" text-anchor="middle">RINOVYX</text>
+<path d="M266 526q87 72 174 0l39 61q-126 103-251 0Z" fill="#401077"/>
+<path d="M278 550q72 59 145 0" fill="none" stroke="#B98BEA" stroke-width="8" opacity=".7"/>
+<path d="M246 606q-48 18-68 80M437 604q45 21 66 82" fill="none" stroke="#A85BEE" stroke-width="18" stroke-linecap="round"/>
+<path d="M295 600v95m92-95v95" stroke="#D7B5FF" stroke-width="6" stroke-linecap="round" opacity=".75"/>
+<text x="320" y="728" fill="#fff" font-family="Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle" letter-spacing="3">RINA</text>
+</svg>
