@@ -82,7 +82,7 @@ body.marketplace-page .stall .emoji{filter:saturate(.72);color:var(--rvx-violet)
 body.marketplace-page .stall b{color:var(--rvx-ink-strong)!important}
 body.marketplace-page .stall small{color:var(--rvx-muted)!important}
 body.marketplace-page .category-chip{color:var(--rvx-ink-strong)!important;background:#fff!important;border-color:var(--rvx-line)!important}
-body.marketplace-page .category-chip.selected{color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important}
+body.marketplace-page .category-chip.selected{color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;border-bottom-color:#A879D8!important}
 body.marketplace-page .strips .strip,body.marketplace-page .rina{
  color:var(--rvx-ink)!important;background:linear-gradient(120deg,#F5EDFF,#FCEEFF)!important;
  border:1px solid var(--rvx-line)!important;box-shadow:var(--rvx-shadow)
@@ -1258,6 +1258,7 @@ body.marketplace-page .products .product{
  box-shadow:0 12px 30px rgba(74,34,112,.08)!important;
 }
 body.marketplace-page .products .product:nth-child(n){border-bottom:1px solid #DED4F0!important}
+body.marketplace-page .products .product .price{border-top:1px dashed #DED4F0!important}
 body.marketplace-page .products .product .pbody{background:#FFFFFF!important}
 body.marketplace-page .products .product .pbody h3{color:#43206F!important}
 body.marketplace-page .products .product .pbody :is(.product-description,.store,.store-review-summary,.price small){
