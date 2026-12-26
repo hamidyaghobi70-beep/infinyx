@@ -131,3 +131,16 @@ The latest draft PR #379 head is `ceaff4f726b141e41f48a87e2792dd254e0e350f`. Fre
 - Browser E2E: `51968730591`
 
 The previous RLS run on commit `52d0bb3c38a56c87e051b87b26458f3f6317dea1` failed because the digest had been calculated from the TypeScript declaration prefix plus the template, rather than the exact template contents. The corrected digest is now `3c63df45725ebf01f55f609cc99c80d4478454533fc9de189a5cbbdce5e42273`. The historical migration rehearsal passed after the category-guard correction; the latest corrected run must still prove the digest and RLS path together.
+
+## Combined candidate staged on PR #381 (2026-12-26)
+
+A file-level integration candidate has been assembled on `fix/rinovyx-v1-integration-candidate-20261226`, based exactly on PR #369's head. It contains migrations 201, 202, 203 and 204 in numeric order, the corresponding API/core changes, tests and aligned financial documentation. PR #377 was not imported.
+
+- Draft PR #381 targets PR #369's fix branch so the full validation workflows are eligible to run.
+- CI run: `51969555907`
+- Browser E2E run: `51969555915`
+- Core Engine v1 run: `51969555997`
+- All three were active at the time of this note; no final result is claimed.
+- PR #380 was closed as a duplicate candidate after PR #381 was created; it was not merged.
+
+The candidate is still draft. Do not merge PR #369 or #381, deploy, or apply migrations to a live database until exact-head CI, Core Engine, Browser E2E and the combined migration rehearsal all pass and the UI/design ancestry is reconciled.
