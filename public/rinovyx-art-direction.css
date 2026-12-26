@@ -210,3 +210,26 @@ body:has(.controls) .palette.selected{border-color:#7028D8!important;background:
 body:has(.controls) .palette i{border-color:#E5D8F5!important}
 body:has(.controls) input[type="color"]{background:#fff!important}
 body:has(.controls) .intro-orb{background:radial-gradient(circle,#FCEEFF,#E8D6FF)!important;color:#7028D8!important}
+
+/* Signature RINA portrait and seller workspace illustration. */
+body.marketplace-page .rina{position:relative;overflow:hidden;padding:22px 26px!important}
+body.marketplace-page .rina .face{
+ display:block;flex:0 0 96px;width:96px;height:96px;border-radius:26px;
+ background:url('/assets/rinovyx-rina-avatar.svg') center/cover no-repeat!important;
+ color:transparent!important;font-size:0!important;box-shadow:0 10px 24px rgba(112,40,216,.18)
+}
+body.marketplace-page .rina h2{color:#54218B!important}
+body.marketplace-page .rina p,body.marketplace-page .rina small{color:var(--rvx-muted)!important}
+body.seller-panel-page .seller-quickstart{
+ background:
+  linear-gradient(90deg,rgba(255,255,255,.97) 0%,rgba(252,249,255,.94) 56%,rgba(248,240,255,.72) 100%),
+  url('/assets/rinovyx-seller-dashboard-art.svg') left center/auto 100% no-repeat!important;
+ border:1px solid var(--rvx-line)!important;box-shadow:var(--rvx-shadow)!important
+}
+body.seller-panel-page .seller-quickstart h2{color:#54218B!important}
+body.seller-panel-page .seller-quickstart p{color:var(--rvx-muted)!important}
+@media(max-width:540px){
+ body.marketplace-page .rina{align-items:flex-start;padding:17px!important}
+ body.marketplace-page .rina .face{flex-basis:72px;width:72px;height:72px;border-radius:20px}
+ body.seller-panel-page .seller-quickstart{background:linear-gradient(145deg,#fff,#F8F1FF)!important}
+}
