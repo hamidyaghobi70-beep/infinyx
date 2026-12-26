@@ -6,7 +6,7 @@ const fmtDate = (value) => {
   if (!value) return "زمان نامشخص";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "زمان نامشخص";
-  return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "medium" }).format(date);
 };
 const relativeDate = (value) => {
   if (!value) return "نامشخص";
@@ -50,7 +50,7 @@ function renderIssues(items) {
   if (!items.length) { root.innerHTML = '<div class="empty">فعلاً کار بازی در فهرست ثبت نشده.</div>'; return; }
   root.innerHTML = items.slice(0, 6).map((item) => `
     <a class="list-item" href="${safeText(item.html_url)}" target="_blank" rel="noopener noreferrer">
-      <span class="item-main"><span class="item-title">#${item.number} · ${safeText(item.title)}</span><span class="item-sub">${safeText((item.labels || []).slice(0,3).map((label) => label.name).join("، ") || "بدون برچسب")} · ${relativeDate(item.updated_at)}</span></span>
+      <span class="item-main"><span class="item-title">#${item.number} · ${safeText(item.title)}</span><span class="item-sub">${safeText((item.labels || []).slice(0,2).map((label) => label.name).join("، ") || "بدون برچسب")} · مسئول: ${safeText((item.assignees || []).map((person) => person.login).join("، ") || "تعیین نشده")} · ${relativeDate(item.updated_at)}</span></span>
       <span class="item-side"><span class="status neutral">باز</span></span>
     </a>`).join("");
 }
@@ -82,8 +82,8 @@ async function refreshDashboard() {
   showNotice("دارم آخرین وضعیت پروژه رو از GitHub می‌گیرم…");
   try {
     const [pulls, issues, runs, commits] = await Promise.all([
-      getJson("/pulls?state=open&per_page=30"),
-      getJson("/issues?state=open&per_page=30"),
+      getJson("/pulls?state=open&per_page=100"),
+      getJson("/issues?state=open&per_page=100"),
       getJson("/actions/runs?per_page=10"),
       getJson("/commits?per_page=5")
     ]);
