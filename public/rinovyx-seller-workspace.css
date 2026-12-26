@@ -182,3 +182,41 @@
  .seller-panel-page #product-workflow .mvp-grid,
  .seller-panel-page #order-workflow .mvp-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Seller CRM and personal follow-up forms share the same low-friction rhythm. */
+.seller-panel-page #customer-workflow .mvp-form,
+.seller-panel-page #followup-workflow .mvp-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
+}
+.seller-panel-page #customer-workflow .mvp-form>label,
+.seller-panel-page #followup-workflow .mvp-form>label{
+ display:flex;flex-direction:column;gap:7px;min-width:0;
+ color:#512080;font-size:13px;font-weight:800;line-height:1.8;
+}
+.seller-panel-page #customer-workflow .mvp-form .wide,
+.seller-panel-page #followup-workflow .mvp-form .wide{grid-column:1/-1}
+.seller-panel-page #customer-workflow .mvp-form :is(input,select,textarea),
+.seller-panel-page #followup-workflow .mvp-form :is(input,select,textarea){
+ width:100%;padding:10px 12px;font-size:14px;
+}
+.seller-panel-page #customer-workflow .mvp-form textarea,
+.seller-panel-page #followup-workflow .mvp-form textarea{min-height:96px;resize:vertical}
+.seller-panel-page #customer-workflow .mvp-list>*,
+.seller-panel-page #followup-workflow .mvp-list>*{
+ padding:13px 15px!important;border-radius:15px!important;
+ background:linear-gradient(145deg,#F7F0FD,#E9DDF8)!important;
+ border:1px solid #D1B9E8!important;
+}
+.seller-panel-page #storefront-management .panel,
+.seller-panel-page #marketing-agent .panel,
+.seller-panel-page #growth-engine .panel{
+ background:linear-gradient(145deg,#F5EDFC,#E8D9F6)!important;
+ border-color:#BFA6DE!important;
+}
+@media(max-width:680px){
+ .seller-panel-page #customer-workflow .mvp-form,
+ .seller-panel-page #followup-workflow .mvp-form{grid-template-columns:minmax(0,1fr)}
+ .seller-panel-page #customer-workflow .mvp-form .wide,
+ .seller-panel-page #followup-workflow .mvp-form .wide{grid-column:auto}
+}
