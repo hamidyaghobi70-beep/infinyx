@@ -104,3 +104,41 @@ td{color:#45215F;border-color:#EEE5F7!important}
 .room .tag,.room .glyph{color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important}
 .room h3{color:#54218B!important}.room>p,.room details{color:#76628B!important}
 .room summary{color:#7028D8!important}
+
+
+/* Final page-level normalization: legacy page skins must not override the approved brand system. */
+:root{
+ --rvx-red:#A02068;--rvx-blue:#7028D8;--rvx-violet:#7028D8;
+ --blue:#7028D8;--cyan:#A020C8;--green:#7028D8;--success:#7028D8;
+}
+body.marketplace-page,body.buyer-wallet-page{
+ color:var(--rvx-ink)!important;
+ background-color:var(--rvx-canvas)!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.62),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+}
+body.marketplace-page :is(.top,.bar,.hero,.stall,.strip,.shop,.rina,.product,.footer){
+ color:var(--rvx-ink)!important;background-color:transparent!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .top{background:rgba(252,249,255,.92)!important}
+body.marketplace-page :is(.seller,.primary,.category-chip.selected){
+ background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+ border-color:var(--rvx-violet)!important;color:#fff!important;
+}
+body.marketplace-page :is(.category-chip,.page-button,.save-product,.save-seller){
+ color:var(--rvx-ink-2)!important;background:#fff!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .category-chip.selected{color:#fff!important}
+body.marketplace-page :is(.price b,.hero h1 em,.more){color:var(--rvx-violet)!important}
+body.marketplace-page .rina{background:linear-gradient(120deg,#F5EDFF,#FCEEFF)!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page :is(.panel,.card,.wallet-card,.summary-card){background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page :is(.success,.positive,.trend-up,[data-kind=success],[data-status=success]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+body:not(.marketplace-page):not(.buyer-wallet-page){
+ background-color:var(--rvx-canvas)!important;
+}
+.footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
+.seller-mobile-menu{background:#fff!important;color:var(--rvx-ink-2)!important;border-color:var(--rvx-line)!important}
