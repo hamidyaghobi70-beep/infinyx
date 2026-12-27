@@ -331,3 +331,92 @@
  .seller-panel-page #product-workflow .seller-product-edit-form{grid-template-columns:minmax(0,1fr)}
  .seller-panel-page #product-workflow .seller-product-edit-form>label:nth-child(3){grid-column:auto}
 }
+
+
+/* Order lifecycle workspace: distinguish operational status, buyer cases and private delivery data. */
+.seller-panel-page #order-workflow #order-case-panel,
+.seller-panel-page #order-workflow #order-shipping-panel{
+ margin-top:17px;padding:clamp(16px,2.2vw,24px)!important;
+ border-radius:20px!important;
+}
+.seller-panel-page #order-workflow #order-case-panel{
+ background:linear-gradient(145deg,#F8EFFB 0%,#EADCF7 100%)!important;
+ border-color:#C99AD9!important;
+}
+.seller-panel-page #order-workflow #order-shipping-panel{
+ background:linear-gradient(145deg,#F4ECFC 0%,#E2D2F2 100%)!important;
+ border:1px solid #B99DDC!important;
+ box-shadow:0 12px 30px #51208017,inset 0 1px 0 #fff9!important;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding-bottom:12px;border-bottom:1px solid #D7C1E9;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head h3{
+ margin:0;color:#43206F!important;font-size:16px;font-weight:900;
+}
+.seller-panel-page #order-workflow :is(#order-case-order,#order-shipping-order){
+ display:inline-flex;align-items:center;justify-content:center;
+ padding:6px 10px;border-radius:999px;background:#E1CFF1;
+ color:#623A86;font-size:10px;font-weight:900;direction:rtl;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel)>.panel-sub{
+ margin:12px 0;padding:11px 13px;border:1px solid #D3BCE8;
+ border-radius:12px;background:#F5EDFB;color:#694A89!important;
+ font-size:11px;line-height:2;
+}
+.seller-panel-page #order-workflow #order-case-list,
+.seller-panel-page #order-workflow #order-shipping-list{
+ display:grid;gap:10px;margin-top:12px;
+}
+.seller-panel-page #order-workflow :is(#order-case-list,#order-shipping-list) .mvp-row{
+ padding:14px!important;border:1px solid #D1B8E7!important;
+ border-radius:15px!important;background:#F8F3FD!important;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-main>b{
+ color:#512080;font-size:13px;font-weight:900;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-main>span,
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row-main>span{
+ color:#765994;font-size:11px;line-height:2.1;overflow-wrap:anywhere;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+ gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #E1D2EF;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions button{
+ min-height:42px;padding:9px 10px;border:1px solid #CBB1E3!important;
+ border-radius:11px!important;background:#E9DCF6!important;color:#59347B!important;
+ font-size:10px;font-weight:900;white-space:normal;line-height:1.6;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions button:hover{
+ background:#7136B5!important;color:#fff!important;
+}
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row{
+ border-color:#C6A7E0!important;background:linear-gradient(145deg,#F9F4FD,#EEE3F8)!important;
+}
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row-main>b{
+ color:#512080;font-size:12px;font-weight:900;
+}
+.seller-panel-page #order-workflow #order-shipping-close{
+ margin-top:12px;min-height:44px;padding:10px 16px;
+ background:#E5D5F2!important;color:#512080!important;
+ border:1px solid #C4A5DF!important;border-radius:12px!important;
+}
+.seller-panel-page #order-workflow #order-case-status,
+.seller-panel-page #order-workflow #order-shipping-status{
+ min-height:22px;margin-top:10px;font-size:11px;line-height:1.9;
+}
+.seller-panel-page #order-workflow #order-list .mvp-row-main>span{
+ display:block;
+}
+@media(max-width:560px){
+ .seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel){padding:14px!important}
+ .seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head{
+  align-items:flex-start;flex-direction:column;
+ }
+ .seller-panel-page #order-workflow #order-case-list .mvp-row-actions{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .seller-panel-page #order-workflow #order-case-list .mvp-row-actions button{min-width:0}
+}
