@@ -1,0 +1,422 @@
+/* RINOVYX Seller Workspace — UX art direction layer. Presentation only. */
+.seller-panel-page{
+ --sw-canvas:#CDB9EE;--sw-canvas-2:#DCCCF4;--sw-surface:#E9DDF8;--sw-raised:#F1E9FB;
+ --sw-line:#B99DDC;--sw-ink:#321052;--sw-muted:#684B8C;--sw-purple:#7136B5;--sw-deep:#512080;--sw-pink:#F044A5;
+ background:
+  radial-gradient(ellipse at 86% 0%,#F5E9FF 0,transparent 28%),
+  radial-gradient(ellipse at 0% 50%,#B993E2 0,transparent 30%),
+  linear-gradient(145deg,#CDB9EE,#DCCCF4 55%,#C7AFE9)!important;
+ color:var(--sw-ink)!important;
+}
+.seller-panel-page .layout{grid-template-columns:258px minmax(0,1fr);gap:0}
+.seller-panel-page .sidebar{
+ background:linear-gradient(180deg,#EBDDFA 0%,#D4BDEC 100%)!important;
+ border-left:1px solid #B99DDC!important;box-shadow:-12px 0 34px #48206e10;
+ padding:25px 16px;
+}
+.seller-panel-page .brand{padding:4px 8px 26px;gap:12px}
+.seller-panel-page .brand .logo{background:linear-gradient(145deg,#7C37B8,#4F1C7D)!important;border:1px solid #A96DD2!important;box-shadow:0 7px 17px #51208032}
+.seller-panel-page .brand :is(strong,b,span){color:#43206F}
+.seller-panel-page .nav-label{color:#795B9B!important;font-size:11px;font-weight:800;letter-spacing:.3px}
+.seller-panel-page .nav{gap:7px}
+.seller-panel-page .nav a{
+ color:#573477!important;border:1px solid transparent;border-radius:14px;
+ padding:12px 13px;transition:background .18s ease,transform .18s ease;
+}
+.seller-panel-page .nav a:hover{background:#F2E8FC!important;transform:translateX(-2px)}
+.seller-panel-page .nav a.active{
+ color:#fff!important;background:linear-gradient(105deg,#7136B5,#512080)!important;
+ box-shadow:0 8px 18px #5120802c;border-color:#8F59C4;
+}
+.seller-panel-page .nav a.active .nav-icon{color:#F8D8F0!important}
+.seller-panel-page main{min-width:0;padding:24px clamp(14px,2.5vw,36px) 60px}
+.seller-panel-page .topbar{
+ position:sticky;top:10px;z-index:20;margin-bottom:24px;padding:13px 18px;
+ border:1px solid #B99DDC!important;border-radius:19px;
+ background:#F4ECFCED!important;backdrop-filter:blur(16px);
+ box-shadow:0 8px 25px #51208012;
+}
+.seller-panel-page .topbar :is(h1,h2,h3,strong){color:#321052!important}
+.seller-panel-page h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.7px}
+.seller-panel-page h2{font-size:clamp(19px,2.2vw,25px);letter-spacing:-.35px}
+.seller-panel-page h3{color:#43206F!important}
+.seller-panel-page .panel,.seller-panel-page .stat{
+ background:linear-gradient(150deg,#F5EEFC 0%,#E9DDF8 100%)!important;
+ border:1px solid #BFA6DE!important;border-radius:21px!important;
+ box-shadow:0 10px 26px #48206e12,inset 0 1px 0 #fff9!important;
+ color:#43206F!important;
+}
+.seller-panel-page .panel{padding:clamp(17px,2vw,25px)}
+.seller-panel-page .panel-sub,.seller-panel-page .stat-foot{color:#71558F!important;line-height:1.9}
+.seller-panel-page .section-head{align-items:center;gap:12px;margin-bottom:16px}
+.seller-panel-page .section-head>span{color:#795B9B!important;font-size:12px}
+.seller-panel-page .stats{gap:13px}
+.seller-panel-page .stat{padding:17px!important;position:relative;overflow:hidden}
+.seller-panel-page .stat:after{
+ content:"";position:absolute;left:-23px;bottom:-38px;width:100px;height:100px;border-radius:50%;
+ background:radial-gradient(circle,#D9B7F1 0%,transparent 70%);pointer-events:none;
+}
+.seller-panel-page .stat-icon{
+ background:linear-gradient(145deg,#E7D2F8,#D2B5ED)!important;color:#7136B5!important;
+ border:1px solid #C09DDF;border-radius:13px;
+}
+.seller-panel-page .stat-value{color:#512080!important;font-size:clamp(25px,3vw,34px);font-weight:900}
+.seller-panel-page :is(input,select,textarea){
+ background:#F8F3FD!important;color:#43206F!important;border:1px solid #B99DDC!important;
+ border-radius:12px!important;min-height:44px;
+}
+.seller-panel-page :is(input,select,textarea)::placeholder{color:#987EAF!important}
+.seller-panel-page :is(input,select,textarea):focus{outline:3px solid #D9B8F4!important;outline-offset:1px;border-color:#7136B5!important}
+.seller-panel-page button,.seller-panel-page .button,.seller-panel-page [type=submit]{
+ border-radius:13px!important;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.seller-panel-page button:hover,.seller-panel-page .button:hover{transform:translateY(-1px);filter:saturate(1.08)}
+.seller-panel-page :is(button.primary,.primary-button,.btn-primary,[type=submit]){
+ background:linear-gradient(105deg,#7136B5,#512080)!important;color:white!important;
+ box-shadow:0 7px 16px #5120802b;
+}
+.seller-panel-page .retry-button{background:#E7D6F6!important;color:#512080!important;border:1px solid #C5A7E2!important}
+.seller-panel-page .table-panel{overflow:hidden}
+.seller-panel-page table{border-collapse:separate;border-spacing:0;width:100%}
+.seller-panel-page th{background:#E3D1F4!important;color:#512080!important}
+.seller-panel-page td{border-color:#D7C2EB!important;color:#563675!important}
+.seller-panel-page tr:nth-child(even) td{background:#F2E9FA!important}
+.seller-panel-page .rina-chat-panel{
+ background:radial-gradient(circle at 8% 8%,#FCE4F3 0 12%,transparent 35%),linear-gradient(125deg,#E8D7F8,#F6EAFB 65%,#E7C9F0)!important;
+ border-color:#C99AD9!important;
+}
+.seller-panel-page .rina-panel-photo{
+ width:76px;height:76px;object-fit:cover;object-position:center 25%;
+ border-radius:22px;border:3px solid #F9EEFF;box-shadow:0 7px 17px #5120802d;
+}
+.seller-panel-page .rina-chat-panel .section-head{display:flex;flex-wrap:wrap}
+.seller-panel-page .mvp-list{gap:10px}
+.seller-panel-page .mvp-list>*{
+ background:#F7F0FD!important;border:1px solid #D1B9E8!important;border-radius:14px!important;
+}
+.seller-panel-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
+@media(max-width:900px){
+ .seller-panel-page .layout{grid-template-columns:1fr}
+ .seller-panel-page .sidebar{position:relative;height:auto;padding:12px 14px;border-left:0;border-bottom:1px solid #B99DDC}
+ .seller-panel-page .brand{padding:3px 6px 12px}
+ .seller-panel-page .nav{display:flex;overflow-x:auto;gap:7px;padding:3px 0 7px;scrollbar-width:thin}
+ .seller-panel-page .nav a{white-space:nowrap;flex:0 0 auto;padding:10px 12px}
+ .seller-panel-page .nav-label{display:none}
+ .seller-panel-page main{padding:15px 13px 42px}
+ .seller-panel-page .topbar{position:relative;top:auto}
+}
+@media(max-width:560px){
+ .seller-panel-page .stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .seller-panel-page .stat{padding:13px!important}
+ .seller-panel-page .panel{padding:15px!important;border-radius:17px!important}
+ .seller-panel-page .section-head{align-items:flex-start;flex-direction:column}
+ .seller-panel-page .rina-panel-photo{width:64px;height:64px}
+}
+@media(prefers-reduced-motion:reduce){
+ .seller-panel-page *{scroll-behavior:auto!important;transition:none!important}
+}
+
+
+/* Seller product, order and fee workflows — focused interaction hierarchy. */
+.seller-panel-page #product-workflow .mvp-grid,
+.seller-panel-page #order-workflow .mvp-grid{align-items:start;gap:18px}
+.seller-panel-page #product-workflow .mvp-grid>article:first-child,
+.seller-panel-page #order-workflow .mvp-grid>article:first-child{
+ background:linear-gradient(150deg,#F4EAFB 0%,#E6D5F5 100%)!important;
+}
+.seller-panel-page #product-workflow .mvp-grid>article:nth-child(2),
+.seller-panel-page #order-workflow .mvp-grid>article:nth-child(2){
+ background:linear-gradient(150deg,#F7F0FD 0%,#EADCF7 100%)!important;
+}
+.seller-panel-page #product-workflow .mvp-form,
+.seller-panel-page #order-workflow .mvp-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;
+}
+.seller-panel-page #product-workflow .mvp-form>label,
+.seller-panel-page #order-workflow .mvp-form>label{
+ display:flex;flex-direction:column;gap:8px;min-width:0;
+ color:#512080;font-size:13px;font-weight:800;line-height:1.8;
+}
+.seller-panel-page #product-workflow .mvp-form .wide,
+.seller-panel-page #order-workflow .mvp-form .wide{grid-column:1/-1}
+.seller-panel-page #product-workflow .mvp-form :is(input,select,textarea),
+.seller-panel-page #order-workflow .mvp-form :is(input,select,textarea){
+ width:100%;padding:11px 13px;font-size:14px;line-height:1.7;
+}
+.seller-panel-page #product-workflow .mvp-form textarea,
+.seller-panel-page #order-workflow .mvp-form textarea{min-height:112px;resize:vertical}
+.seller-panel-page #product-workflow .mvp-hint,
+.seller-panel-page #commission-workflow .mvp-hint{
+ display:block;padding:12px 14px;border:1px solid #C9AFE3;border-radius:13px;
+ background:#E5D5F3;color:#62417F;font-size:12px;line-height:2;
+}
+.seller-panel-page #product-workflow .action-button,
+.seller-panel-page #order-workflow .action-button{
+ min-height:48px;padding:12px 22px;font-weight:900;letter-spacing:-.2px;
+}
+.seller-panel-page #product-workflow .form-status,
+.seller-panel-page #order-workflow .form-status{min-height:24px;margin:9px 0 0;color:#512080;font-size:12px}
+.seller-panel-page #product-workflow .mvp-list,
+.seller-panel-page #order-workflow .mvp-list{display:grid;gap:11px}
+.seller-panel-page #product-workflow .mvp-list>*,
+.seller-panel-page #order-workflow .mvp-list>*{
+ padding:14px 15px!important;border-radius:16px!important;
+ box-shadow:0 4px 12px #5120800b;
+}
+.seller-panel-page #commission-workflow>.panel{
+ background:linear-gradient(145deg,#F4EAFB,#E4D2F3)!important;
+ border-color:#B99DDC!important;
+}
+.seller-panel-page #commission-workflow .panel-sub{
+ color:#573477!important;font-size:13px;line-height:2.1;
+}
+.seller-panel-page #commission-workflow #commission-policy-terms{
+ background:#F5EDFB;border:1px solid #C9AFE3;border-radius:14px;
+ padding:15px!important;color:#563675!important;
+}
+@media(max-width:680px){
+ .seller-panel-page #product-workflow .mvp-form,
+ .seller-panel-page #order-workflow .mvp-form{grid-template-columns:minmax(0,1fr);gap:12px}
+ .seller-panel-page #product-workflow .mvp-form .wide,
+ .seller-panel-page #order-workflow .mvp-form .wide{grid-column:auto}
+ .seller-panel-page #product-workflow .mvp-grid,
+ .seller-panel-page #order-workflow .mvp-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+
+/* Seller CRM and personal follow-up forms share the same low-friction rhythm. */
+.seller-panel-page #customer-workflow .mvp-form,
+.seller-panel-page #followup-workflow .mvp-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;
+}
+.seller-panel-page #customer-workflow .mvp-form>label,
+.seller-panel-page #followup-workflow .mvp-form>label{
+ display:flex;flex-direction:column;gap:7px;min-width:0;
+ color:#512080;font-size:13px;font-weight:800;line-height:1.8;
+}
+.seller-panel-page #customer-workflow .mvp-form .wide,
+.seller-panel-page #followup-workflow .mvp-form .wide{grid-column:1/-1}
+.seller-panel-page #customer-workflow .mvp-form :is(input,select,textarea),
+.seller-panel-page #followup-workflow .mvp-form :is(input,select,textarea){
+ width:100%;padding:10px 12px;font-size:14px;
+}
+.seller-panel-page #customer-workflow .mvp-form textarea,
+.seller-panel-page #followup-workflow .mvp-form textarea{min-height:96px;resize:vertical}
+.seller-panel-page #customer-workflow .mvp-list>*,
+.seller-panel-page #followup-workflow .mvp-list>*{
+ padding:13px 15px!important;border-radius:15px!important;
+ background:linear-gradient(145deg,#F7F0FD,#E9DDF8)!important;
+ border:1px solid #D1B9E8!important;
+}
+.seller-panel-page #storefront-management .panel,
+.seller-panel-page #marketing-agent .panel,
+.seller-panel-page #growth-engine .panel{
+ background:linear-gradient(145deg,#F5EDFC,#E8D9F6)!important;
+ border-color:#BFA6DE!important;
+}
+@media(max-width:680px){
+ .seller-panel-page #customer-workflow .mvp-form,
+ .seller-panel-page #followup-workflow .mvp-form{grid-template-columns:minmax(0,1fr)}
+ .seller-panel-page #customer-workflow .mvp-form .wide,
+ .seller-panel-page #followup-workflow .mvp-form .wide{grid-column:auto}
+}
+
+
+/* Product cards: make the real image, product facts and safe editing controls easy to scan. */
+.seller-panel-page #product-workflow #product-list .seller-product-row{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(170px,.58fr);
+ align-items:start;gap:14px!important;
+ padding:16px!important;
+ background:linear-gradient(145deg,#F8F2FD,#E9DDF8)!important;
+ border:1px solid #C7ADE2!important;border-radius:18px!important;
+ box-shadow:0 7px 18px #51208010;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-main{
+ min-width:0;display:grid;gap:7px;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-main>b{
+ color:#321052;font-size:15px;line-height:1.7;font-weight:900;
+ overflow-wrap:anywhere;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-main>span{
+ color:#71558F;font-size:11px;line-height:2;overflow-wrap:anywhere;
+}
+.seller-panel-page #product-workflow .seller-product-media{
+ min-width:0;display:grid;grid-template-columns:104px minmax(0,1fr);
+ align-items:center;gap:11px;padding:9px;
+ border:1px solid #D3BDE9;border-radius:15px;background:#F3EAFB;
+}
+.seller-panel-page #product-workflow .seller-product-media-stage{
+ position:relative;width:104px;height:86px;overflow:hidden;
+ display:grid;place-items:center;border:1px dashed #B99DDC;
+ border-radius:12px;background:linear-gradient(145deg,#E7D7F5,#D9C4EE);
+}
+.seller-panel-page #product-workflow .seller-product-media-placeholder{
+ color:#765894;font-size:11px;font-weight:800;text-align:center;padding:8px;
+}
+.seller-panel-page #product-workflow .seller-product-media-preview{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+}
+.seller-panel-page #product-workflow .seller-product-media-heading{display:grid;gap:5px;min-width:0}
+.seller-panel-page #product-workflow .seller-product-media-heading>b{
+ color:#512080;font-size:11px;font-weight:900;
+}
+.seller-panel-page #product-workflow .seller-product-media-heading>span{
+ color:#80689B;font-size:9px;line-height:1.9;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-actions{
+ grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;align-items:center;padding-top:12px;border-top:1px solid #D9C6EA;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-actions select,
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-actions input{
+ width:100%;min-width:0;min-height:42px;padding:8px 10px;font-size:11px;
+}
+.seller-panel-page #product-workflow .seller-product-row .mvp-row-actions button,
+.seller-panel-page #product-workflow .seller-product-edit-actions button{
+ min-height:42px;padding:9px 12px;font-size:11px;font-weight:800;
+ background:linear-gradient(110deg,#7136B5,#512080)!important;color:#fff!important;
+}
+.seller-panel-page #product-workflow .seller-product-row button:disabled{
+ opacity:.48;filter:grayscale(.12);cursor:not-allowed;transform:none;
+}
+.seller-panel-page #product-workflow .seller-product-edit{
+ grid-column:1/-1;min-width:0;border:1px solid #CDB5E4;
+ border-radius:14px;background:#F5EDFB;overflow:hidden;
+}
+.seller-panel-page #product-workflow .seller-product-edit>summary{
+ cursor:pointer;list-style:none;padding:12px 14px;color:#65368F;
+ font-size:12px;font-weight:900;
+}
+.seller-panel-page #product-workflow .seller-product-edit>summary::-webkit-details-marker{display:none}
+.seller-panel-page #product-workflow .seller-product-edit>summary:after{
+ content:"＋";float:left;color:#D12E91;font-size:16px;line-height:1;
+}
+.seller-panel-page #product-workflow .seller-product-edit[open]>summary:after{content:"−"}
+.seller-panel-page #product-workflow .seller-product-edit-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;
+ padding:13px;border-top:1px solid #DCC9EC;
+}
+.seller-panel-page #product-workflow .seller-product-edit-form>label{
+ display:grid;gap:6px;min-width:0;color:#60377F;font-size:11px;font-weight:800;
+}
+.seller-panel-page #product-workflow .seller-product-edit-form>label:nth-child(3){grid-column:1/-1}
+.seller-panel-page #product-workflow .seller-product-edit-form :is(input,textarea){
+ width:100%;min-width:0;padding:9px 11px;font-size:12px;
+}
+.seller-panel-page #product-workflow .seller-product-edit-form textarea{min-height:82px}
+.seller-panel-page #product-workflow .seller-product-edit-actions{
+ grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;
+}
+.seller-panel-page #product-workflow .seller-product-edit-actions .seller-product-cancel{
+ background:#E7D8F4!important;color:#512080!important;border:1px solid #C6A9E1!important;
+}
+@media(max-width:680px){
+ .seller-panel-page #product-workflow #product-list .seller-product-row{
+  grid-template-columns:minmax(0,1fr);gap:11px!important;
+ }
+ .seller-panel-page #product-workflow .seller-product-row .mvp-row-actions{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .seller-panel-page #product-workflow .seller-product-row .mvp-row-actions select:nth-of-type(1){
+  grid-column:1/-1;
+ }
+ .seller-panel-page #product-workflow .seller-product-media{
+  grid-template-columns:88px minmax(0,1fr);
+ }
+ .seller-panel-page #product-workflow .seller-product-media-stage{width:88px;height:78px}
+}
+@media(max-width:390px){
+ .seller-panel-page #product-workflow .seller-product-edit-form{grid-template-columns:minmax(0,1fr)}
+ .seller-panel-page #product-workflow .seller-product-edit-form>label:nth-child(3){grid-column:auto}
+}
+
+
+/* Order lifecycle workspace: distinguish operational status, buyer cases and private delivery data. */
+.seller-panel-page #order-workflow #order-case-panel,
+.seller-panel-page #order-workflow #order-shipping-panel{
+ margin-top:17px;padding:clamp(16px,2.2vw,24px)!important;
+ border-radius:20px!important;
+}
+.seller-panel-page #order-workflow #order-case-panel{
+ background:linear-gradient(145deg,#F8EFFB 0%,#EADCF7 100%)!important;
+ border-color:#C99AD9!important;
+}
+.seller-panel-page #order-workflow #order-shipping-panel{
+ background:linear-gradient(145deg,#F4ECFC 0%,#E2D2F2 100%)!important;
+ border:1px solid #B99DDC!important;
+ box-shadow:0 12px 30px #51208017,inset 0 1px 0 #fff9!important;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding-bottom:12px;border-bottom:1px solid #D7C1E9;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head h3{
+ margin:0;color:#43206F!important;font-size:16px;font-weight:900;
+}
+.seller-panel-page #order-workflow :is(#order-case-order,#order-shipping-order){
+ display:inline-flex;align-items:center;justify-content:center;
+ padding:6px 10px;border-radius:999px;background:#E1CFF1;
+ color:#623A86;font-size:10px;font-weight:900;direction:rtl;
+}
+.seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel)>.panel-sub{
+ margin:12px 0;padding:11px 13px;border:1px solid #D3BCE8;
+ border-radius:12px;background:#F5EDFB;color:#694A89!important;
+ font-size:11px;line-height:2;
+}
+.seller-panel-page #order-workflow #order-case-list,
+.seller-panel-page #order-workflow #order-shipping-list{
+ display:grid;gap:10px;margin-top:12px;
+}
+.seller-panel-page #order-workflow :is(#order-case-list,#order-shipping-list) .mvp-row{
+ padding:14px!important;border:1px solid #D1B8E7!important;
+ border-radius:15px!important;background:#F8F3FD!important;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-main>b{
+ color:#512080;font-size:13px;font-weight:900;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-main>span,
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row-main>span{
+ color:#765994;font-size:11px;line-height:2.1;overflow-wrap:anywhere;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+ gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #E1D2EF;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions button{
+ min-height:42px;padding:9px 10px;border:1px solid #CBB1E3!important;
+ border-radius:11px!important;background:#E9DCF6!important;color:#59347B!important;
+ font-size:10px;font-weight:900;white-space:normal;line-height:1.6;
+}
+.seller-panel-page #order-workflow #order-case-list .mvp-row-actions button:hover{
+ background:#7136B5!important;color:#fff!important;
+}
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row{
+ border-color:#C6A7E0!important;background:linear-gradient(145deg,#F9F4FD,#EEE3F8)!important;
+}
+.seller-panel-page #order-workflow #order-shipping-list .mvp-row-main>b{
+ color:#512080;font-size:12px;font-weight:900;
+}
+.seller-panel-page #order-workflow #order-shipping-close{
+ margin-top:12px;min-height:44px;padding:10px 16px;
+ background:#E5D5F2!important;color:#512080!important;
+ border:1px solid #C4A5DF!important;border-radius:12px!important;
+}
+.seller-panel-page #order-workflow #order-case-status,
+.seller-panel-page #order-workflow #order-shipping-status{
+ min-height:22px;margin-top:10px;font-size:11px;line-height:1.9;
+}
+.seller-panel-page #order-workflow #order-list .mvp-row-main>span{
+ display:block;
+}
+@media(max-width:560px){
+ .seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel){padding:14px!important}
+ .seller-panel-page #order-workflow :is(#order-case-panel,#order-shipping-panel) .section-head{
+  align-items:flex-start;flex-direction:column;
+ }
+ .seller-panel-page #order-workflow #order-case-list .mvp-row-actions{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .seller-panel-page #order-workflow #order-case-list .mvp-row-actions button{min-width:0}
+}

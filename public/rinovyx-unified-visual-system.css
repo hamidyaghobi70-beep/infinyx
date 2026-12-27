@@ -1,0 +1,333 @@
+/* RINOVYX unified visual language — founder-approved lilac / violet / electric magenta.
+   Presentation layer only: no workflow, API, permission, or financial behavior changes. */
+:root{
+ color-scheme:light;
+ --rvx-canvas:#F7F1FF;--rvx-canvas-2:#FCF9FF;--rvx-surface:#FFFFFF;--rvx-surface-2:#F5EDFF;
+ --rvx-ink:#2D1748;--rvx-ink-2:#54218B;--rvx-muted:#76628B;--rvx-line:#E5D8F5;
+ --rvx-violet:#7028D8;--rvx-purple:#8B35D6;--rvx-magenta:#C026D3;--rvx-lilac:#DCC5FF;
+ --rvx-champagne:#D8BD83;--rvx-shadow:0 12px 34px rgba(74,34,112,.09);
+ --rvx-glow:0 0 24px rgba(139,53,214,.20);
+}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{
+ color:var(--rvx-ink)!important;
+ background:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.62),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+ font-family:Tahoma,"Segoe UI",sans-serif;
+}
+a{color:var(--rvx-violet)}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:3px solid rgba(112,40,216,.55)!important;outline-offset:3px}
+::selection{background:rgba(168,121,255,.32);color:#321052}
+header,nav,.topbar,.top,.site-header,.app-header{
+ backdrop-filter:blur(18px);
+}
+header:not(.sidebar),.topbar,.site-header,.app-header{
+ background:rgba(252,249,255,.88);
+ border-color:var(--rvx-line);
+}
+h1,h2,h3,h4,.title,.heading,.section-title{color:var(--rvx-ink-2)}
+p,.muted,.subtitle,.description,.helper-text,.hint{color:var(--rvx-muted)}
+button,.button,.btn,[role=button],.primary,.primary-button,.cta,.room-action{
+ background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+ border:1px solid var(--rvx-violet)!important;color:#fff!important;
+ border-radius:13px;box-shadow:0 8px 22px rgba(112,40,216,.17);
+ transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+}
+button:hover,.button:hover,.btn:hover,[role=button]:hover,.primary:hover,.primary-button:hover,.cta:hover,.room-action:hover{
+ transform:translateY(-1px);box-shadow:0 12px 28px rgba(112,40,216,.24);filter:brightness(1.04)
+}
+button:disabled{background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important}
+.secondary,.secondary-button,.outline,.ghost,.top-note,.tab,.filter-chip{
+ background:#fff!important;color:var(--rvx-ink-2)!important;border:1px solid var(--rvx-line)!important;box-shadow:none!important
+}
+.card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card,.wallet-card,.summary-card,.metric-card,.surface,.modal,.dialog,.sheet{
+ background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
+ border:1px solid var(--rvx-line)!important;border-radius:20px;
+ box-shadow:var(--rvx-shadow);
+ color:var(--rvx-ink);
+}
+.card:hover,.product-card:hover,.seller-card:hover,.market-card:hover,.room:hover{
+ border-color:#C8A8EB!important;box-shadow:0 16px 38px rgba(79,35,120,.13)
+}
+input,select,textarea,.field,.form-control{
+ color:var(--rvx-ink)!important;background:#fff!important;border:1px solid #DCCBEF!important;border-radius:11px
+}
+input::placeholder,textarea::placeholder{color:#9A89AA!important}
+input:focus,select:focus,textarea:focus{border-color:var(--rvx-purple)!important;box-shadow:0 0 0 3px rgba(139,53,214,.13)!important}
+table{border-color:var(--rvx-line)}
+th{background:#F3EAFE!important;color:#6E5A82!important}
+td{color:#45215F;border-color:#EEE5F7!important}
+.badge,.pill,.chip,.tag,.status{border-radius:999px}
+.success,.positive,.trend-up,[data-kind=success],[data-status=success]{
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+.warning,[data-kind=warning]{color:#8B5C18!important;background:#FFF8E9!important;border-color:#E9D6AE!important}
+.error,[data-kind=error],[data-status=error]{color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important}
+.sidebar,.side-nav,.app-sidebar{
+ background:linear-gradient(180deg,#321052 0%,#241039 100%)!important;color:#FBF7FF!important;
+ border-color:rgba(220,190,255,.18)!important
+}
+.sidebar a,.side-nav a,.app-sidebar a{color:#F8F1FF!important}
+.sidebar a.active,.side-nav a.active,.app-sidebar a.active{
+ background:linear-gradient(100deg,rgba(168,85,247,.32),rgba(192,38,211,.18))!important;
+ border-color:rgba(220,190,255,.30)!important;box-shadow:inset -3px 0 var(--rvx-champagne)
+}
+.logo,.brand-mark,.mark{box-shadow:0 8px 24px rgba(112,40,216,.18)}
+/* Marketplace: warm product discovery without introducing unrelated hues. */
+.marketplace,.marketplace-page,.catalog,.catalog-page{color:var(--rvx-ink)}
+.product-image,.product-media,.seller-avatar,.avatar{background:#F1E7FF;border-color:#E5D8F5}
+.price,.product-price,.amount,.wallet-balance{color:#7028D8!important}
+.search,.search-box{background:#fff!important;border:1px solid var(--rvx-line)!important;border-radius:16px}
+.filter-chip.active,.tab.active,.category.active,.category-chip.active{
+ background:#7028D8!important;color:#fff!important;border-color:#7028D8!important
+}
+/* Avoid inherited legacy blue/cyan/green tokens in generic UI components. */
+:root{--blue:#7028D8;--cyan:#A020C8;--green:#7028D8;--success:#7028D8;--accent:#7028D8;--primary:#7028D8}
+@media(max-width:760px){
+ .card,.panel,.stat,.tile,.room,.product-card,.seller-card,.market-card{border-radius:16px}
+ button,.button,.btn,.primary,.primary-button,.cta{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+/* Legacy room palette normalization: every destination uses the approved violet family. */
+.room.market,.room.blue,.room.cyan,.room.indigo,.room.pink{
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important;
+}
+.room.purple,.room.lilac,.room.magenta,.room.violet{
+ --accent:#7028D8!important;--accent2:#C026D3!important;--wash:#F0E7FF!important;
+}
+.room:before{background:linear-gradient(90deg,#7028D8,#C026D3,#DCC5FF)!important}
+.room .tag,.room .glyph{color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important}
+.room h3{color:#54218B!important}.room>p,.room details{color:#76628B!important}
+.room summary{color:#7028D8!important}
+
+
+/* Final page-level normalization: legacy page skins must not override the approved brand system. */
+:root{
+ --rvx-red:#A02068;--rvx-blue:#7028D8;--rvx-violet:#7028D8;
+ --blue:#7028D8;--cyan:#A020C8;--green:#7028D8;--success:#7028D8;
+}
+body.marketplace-page,body.buyer-wallet-page{
+ color:var(--rvx-ink)!important;
+ background-color:var(--rvx-canvas)!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.22),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.62),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+}
+body.marketplace-page :is(.top,.bar,.hero,.stall,.strip,.shop,.rina,.product,.footer){
+ color:var(--rvx-ink)!important;background-color:transparent!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .top{background:rgba(252,249,255,.92)!important}
+body.marketplace-page :is(.seller,.primary,.category-chip.selected){
+ background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+ border-color:var(--rvx-violet)!important;color:#fff!important;
+}
+body.marketplace-page :is(.category-chip,.page-button,.save-product,.save-seller){
+ color:var(--rvx-ink-2)!important;background:#fff!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .category-chip.selected{color:#fff!important}
+body.marketplace-page :is(.price b,.hero h1 em,.more){color:var(--rvx-violet)!important}
+body.marketplace-page .rina{background:linear-gradient(120deg,#F5EDFF,#FCEEFF)!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page :is(.panel,.card,.wallet-card,.summary-card){background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+body.buyer-wallet-page :is(.success,.positive,.trend-up,[data-kind=success],[data-status=success]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important
+}
+body:not(.marketplace-page):not(.buyer-wallet-page){
+ background-color:var(--rvx-canvas)!important;
+}
+.footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
+.seller-mobile-menu{background:#fff!important;color:var(--rvx-ink-2)!important;border-color:var(--rvx-line)!important}
+
+/* Green legacy success/saved states are intentionally mapped to violet. */
+body.marketplace-page :is(.save-product.saved,.save-seller.saved){
+ background:#F0E7FF!important;border-color:#DCC5F4!important;color:#7028D8!important;
+}
+body.buyer-wallet-page :is(.status[data-kind="success"],.success,.text-success,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+body :is(.text-success,.success,.positive,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;background-color:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+
+.action-button:disabled{
+ background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important;
+}
+
+
+/* RINOVYX product-surface refinement — seller workspace + marketplace controls.
+   Explicit legacy selectors are normalized here; behavior and business logic remain untouched. */
+body.marketplace-page .category-chip:not(.selected){
+  color:var(--rvx-ink-2)!important;background:#fff!important;border-color:var(--rvx-line)!important;
+}
+body.marketplace-page .category-chip.selected{
+  color:#fff!important;background:linear-gradient(112deg,var(--rvx-violet),var(--rvx-magenta))!important;
+}
+
+/* Seller workspace: replace the legacy dark teal / orange skin with the approved lilac system. */
+.layout{background:transparent!important}
+.sidebar{
+  background:linear-gradient(180deg,#321052 0%,#281044 58%,#211039 100%)!important;
+  border-color:rgba(220,197,255,.18)!important;
+  box-shadow:12px 0 34px rgba(49,16,82,.10)!important;
+}
+.brand strong,.brand small{color:#FBF7FF!important}
+.logo{background:rgba(255,255,255,.10)!important;border:1px solid rgba(220,197,255,.22)!important;color:#F1DFFF!important}
+.nav-label{color:#CBB3E7!important}
+.nav a{color:#E9DDF7!important;border:1px solid transparent!important}
+.nav a:hover,.nav a:focus-visible,.nav a.active{
+  background:linear-gradient(100deg,rgba(168,85,247,.30),rgba(192,38,211,.18))!important;
+  color:#fff!important;border-color:rgba(220,197,255,.22)!important;
+  box-shadow:inset -3px 0 #DCC5FF!important;
+}
+.nav-icon,.eyebrow,.stat-icon{color:#D8B5FF!important}
+.side-note,.profile,.avatar,.date-chip,.mode,.notice,.notice-mark{
+  background:#F8F3FF!important;color:var(--rvx-ink-2)!important;border-color:var(--rvx-line)!important;
+}
+.side-note p,.crumb,.heading p,.stat-label,.stat-foot,.panel-sub,.order-count span,
+.follow-row span,.table-panel td,.empty span,.footnote,.footer,.mvp-hint,
+.workspace-control,.mvp-form label,.mvp-row-main span,.form-status{
+  color:var(--rvx-muted)!important;
+}
+.heading h1,.section-head h2,.panel h3,.empty strong,.mvp-row-main b{color:#54218B!important}
+.notice b,.notice p,.notice-mark{color:var(--rvx-ink-2)!important}
+.stat,.panel,.order-count,.follow-row,.mvp-row,.side-note{
+  background:linear-gradient(155deg,#fff 0%,#FCF9FF 100%)!important;
+  border:1px solid var(--rvx-line)!important;
+  box-shadow:var(--rvx-shadow)!important;
+  color:var(--rvx-ink)!important;
+}
+.stat-icon,.avatar,.logo{
+  background:linear-gradient(145deg,#F0E7FF,#FBEFFF)!important;
+  border:1px solid #E5D8F5!important;color:#7028D8!important;
+}
+.stat-value,.totals b{color:#7028D8!important}
+.order-count{background:#F8F3FF!important}
+.totals{border-color:#DCCBEF!important}
+.totals span{color:var(--rvx-muted)!important}
+.table-panel th{background:#F3EAFE!important;color:#6E5A82!important}
+.table-panel td{border-color:#EEE5F7!important}
+.empty{color:var(--rvx-muted)!important}
+.empty strong{color:var(--rvx-ink-2)!important}
+.footnote{background:#F5EDFF!important;color:#54218B!important;border-color:var(--rvx-line)!important}
+.action-button,.mvp-row-actions button,.retry-button{
+  background:linear-gradient(112deg,#7028D8,#C026D3)!important;
+  color:#fff!important;border:1px solid #7028D8!important;
+  box-shadow:0 8px 22px rgba(112,40,216,.16)!important;border-radius:12px!important;
+}
+.action-button:hover,.mvp-row-actions button:hover,.retry-button:hover{
+  box-shadow:0 12px 28px rgba(112,40,216,.24)!important;filter:brightness(1.04)!important;
+}
+.action-button:disabled{background:#E9DFF3!important;color:#806C95!important;border-color:#DCCBEF!important;box-shadow:none!important}
+.mvp-row-actions select,.workspace-control select,.mvp-form input,.mvp-form select,.mvp-form textarea{
+  color:var(--rvx-ink)!important;background:#fff!important;border:1px solid #DCCBEF!important;
+}
+.form-status[data-kind="success"]{color:#7028D8!important}
+.form-status[data-kind="error"]{color:#A02068!important}
+.follow-dot{background:#A978E8!important}
+.mode i{background:#A978E8!important}
+@media(max-width:760px){
+  .sidebar{background:linear-gradient(180deg,#321052,#281044)!important}
+  .nav{scrollbar-color:#A978E8 transparent}
+}
+
+
+/* Explicit seller title contrast token; keeps heading hierarchy consistent across themes. */
+body .heading h1, body .section-head h2, body .panel h3, body .empty strong{
+ color:#54218B!important;
+}
+
+
+/* Browser E2E hardening: seller page title must retain the approved deep-violet contrast. */
+html body.seller-panel-page h1#page-title,
+html body.seller-panel-page .heading h1#page-title{
+ color:#54218B!important;
+ text-shadow:none!important;
+}
+
+/* Seller workspace footnote must stay within the lilac design tokens. */
+html body.seller-panel-page .footnote{
+ background:#F5EDFF!important;
+ color:#54218B!important;
+ border-color:rgba(112,40,216,.18)!important;
+}
+html body.seller-panel-page .footnote *{color:#54218B!important}
+
+
+/* High-specificity disabled state: keep seller actions visibly inactive in all engines. */
+html body.seller-panel-page .layout button.action-button:disabled,
+html body.seller-panel-page .layout .action-button:disabled{
+ background:#E9DFF3!important;
+ background-image:none!important;
+ color:#806C95!important;
+ border-color:#DCCBEF!important;
+ box-shadow:none!important;
+ filter:none!important;
+ transform:none!important;
+ cursor:not-allowed!important;
+}
+
+
+/* Cross-experience legacy skin normalization — all public workspaces share one lilac canvas. */
+html body{
+ color:var(--rvx-ink)!important;
+ background-color:var(--rvx-canvas)!important;
+ background-image:
+  radial-gradient(ellipse at 92% -8%,rgba(192,132,252,.18),transparent 34%),
+  radial-gradient(ellipse at 8% 18%,rgba(232,213,255,.52),transparent 38%),
+  linear-gradient(180deg,var(--rvx-canvas),var(--rvx-canvas-2) 58%,#F2E9FC)!important;
+}
+html body :is(.notice,.status,.notice-dot,.pulse,.status-dot,.success,.positive,.text-success,[data-kind="success"],[data-status="success"]){
+ color:#7028D8!important;
+}
+html body :is(.notice,.status.success,.success,.positive,[data-kind="success"],[data-status="success"]){
+ background-color:#F0E7FF!important;border-color:#DCC5F4!important;
+}
+html body :is(a,.brand,.eyebrow,.panel-kicker,.quiet-link,.panel-link,.back,.brand strong){
+ color:#7028D8!important;
+}
+html body :is(.panel,.stat-card,.notice,.item,.entry,.case,.auth,.chat,.intro,.controls,.preview-wrap,.privacy,main){
+ border-color:var(--rvx-line)!important;
+}
+html body :is(.panel,.stat-card,.item,.entry,.case,.auth,.chat,.privacy,.controls,.preview-wrap){
+ background:#fff!important;color:var(--rvx-ink)!important;box-shadow:var(--rvx-shadow)!important;
+}
+html body :is(h1,h2,h3,h4,.heading,.panel-heading h2,.item-title,.brand strong,.stat-card strong){
+ color:#54218B!important;
+}
+html body :is(p,.muted,.intro,.item-sub,.stat-label,.stat-card small,.foot,.notice,.empty,.footer,footer){
+ color:var(--rvx-muted)!important;
+}
+html body :is(button,.button,.btn,.action,.login,.refresh-button,.composer button,.primary,.open,.mock-cta){
+ background:linear-gradient(112deg,#7028D8,#C026D3)!important;
+ color:#fff!important;border-color:#7028D8!important;
+}
+html body :is(input,select,textarea,.composer input){
+ color:var(--rvx-ink)!important;background:#fff!important;border-color:#DCCBEF!important;
+}
+html body :is(.status.error,.notice.error,[data-kind="error"],[data-status="error"]){
+ color:#A02068!important;background:#FFF0F7!important;border-color:#F0C8DE!important;
+}
+html body :is(.warning,[data-kind="warning"]){
+ color:#8B5C18!important;background:#FFF8E9!important;border-color:#E9D6AE!important;
+}
+/* Command center and operational status accents: no green or cyan indicators. */
+html body :is(.pulse,.notice-dot,.status-dot){background:#A978E8!important;box-shadow:0 0 0 4px rgba(169,120,232,.15)!important}
+html body :is(.status.success,.status.progress,.status.neutral){color:#7028D8!important;background:#F0E7FF!important;border-color:#DCC5F4!important}
+html body :is(.stat-blue .stat-icon,.stat-cyan .stat-icon){background:#F0E7FF!important;color:#7028D8!important}
+html body :is(.stat-pink .stat-icon){background:#FCEBFA!important;color:#A020C8!important}
+/* Design Studio editor and preview surfaces. */
+html body .topbar,html body .controls,html body .preview-wrap{background:#fff!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+html body .intro{background:linear-gradient(120deg,#fff 45%,#F5EDFF)!important}
+html body .tabs{border-color:var(--rvx-line)!important}
+html body .tab{background:#fff!important;color:#76628B!important}
+html body .tab.active{color:#7028D8!important;background:#F5EDFF!important;border-color:#7028D8!important}
+html body .palette,html body .sortable,html body .type-sample{background:#FCF9FF!important;color:var(--rvx-ink)!important;border-color:var(--rvx-line)!important}
+html body .field-grid label,html body .select-label,html body .choice-group>span,html body .range-label{color:#54218B!important}
+html body .preview-frame{background:#F2E9FC!important}
+html body .preview-foot span:first-child{color:#7028D8!important}
+@media(max-width:760px){html body .topbar{background:#fff!important}}

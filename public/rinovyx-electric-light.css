@@ -116,7 +116,7 @@ body.marketplace-page :is(.save-product.saved,.save-seller.saved){
 /* Buyer wallet: bright, calm surfaces with readable ledger and notices. */
 body.buyer-wallet-page{
   --bg:#fbfaff;--text:#211b35;--muted:#5e5870;--line:#ded6ef;
-  --cyan:#007f9e;--green:#14734b;--amber:#8a5700;--red:#b4233c;
+  --cyan:#7028D8;--green:#7028D8;--amber:#A88755;--red:#A02068;
   background-color:#fbfaff!important;
   background-image:radial-gradient(ellipse at 12% 0%,#e6d9ff 0,transparent 34%),radial-gradient(ellipse at 92% 18%,#d7f7ff 0,transparent 32%),linear-gradient(180deg,#fbfaff,#fff 62%,#f8f5ff)!important;
   color:#211b35!important;

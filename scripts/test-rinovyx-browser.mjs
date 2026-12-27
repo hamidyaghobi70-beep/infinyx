@@ -15,6 +15,8 @@ const browserEngine = browserEngineName === "webkit" ? webkit : chromium;
 const html = await readFile(new URL("../public/seller-panel.html", import.meta.url), "utf8");
 const homeHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const electricLightCss = await readFile(new URL("../public/rinovyx-electric-light.css", import.meta.url), "utf8");
+const unifiedVisualSystemCss = await readFile(new URL("../public/rinovyx-unified-visual-system.css", import.meta.url), "utf8");
+const artDirectionCss = await readFile(new URL("../public/rinovyx-art-direction.css", import.meta.url), "utf8");
 const financeHtml = await readFile(new URL("../public/platform-finance.html", import.meta.url), "utf8");
 const companionHtml = await readFile(new URL("../public/companion.html", import.meta.url), "utf8");
 const companionJs = await readFile(new URL("../public/companion.js", import.meta.url), "utf8");
@@ -23,6 +25,11 @@ const neonIdentityCss = await readFile(new URL("../public/rinovyx-neon-identity.
 const sellerNavigationJs = await readFile(new URL("../public/rinovyx-seller-navigation.js", import.meta.url), "utf8");
 const marketplaceHtml = await readFile(new URL("../public/marketplace.html", import.meta.url), "utf8");
 const marketplaceLogo = await readFile(new URL("../public/assets/rinovyx-official-logo.webp", import.meta.url));
+const artDirectionAssets = new Map(await Promise.all([
+  "rinovyx-marketplace-hero.svg", "rinovyx-product-jam.svg", "rinovyx-product-pottery.svg",
+  "rinovyx-product-bakery.svg", "rinovyx-product-textile.svg", "rinovyx-product-care.svg",
+  "rinovyx-product-decor.svg", "rinovyx-rina-avatar.svg", "rinovyx-seller-dashboard-art.svg"
+].map(async name => [`/assets/${name}`, await readFile(new URL(`../public/assets/${name}`, import.meta.url))])));
 const marketplaceJs = await readFile(new URL("../public/marketplace.js", import.meta.url), "utf8");
 const buyerWalletHtml = await readFile(new URL("../public/buyer-wallet.html", import.meta.url), "utf8");
 const buyerWalletJs = await readFile(new URL("../public/buyer-wallet.js", import.meta.url), "utf8");
@@ -39,6 +46,21 @@ const server = createServer((request, response) => {
   if (pathname === "/rinovyx-electric-light.css") {
     response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
     response.end(electricLightCss);
+    return;
+  }
+  if (pathname === "/rinovyx-unified-visual-system.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(unifiedVisualSystemCss);
+    return;
+  }
+  if (pathname === "/rinovyx-art-direction.css") {
+    response.writeHead(200, { "content-type": "text/css; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionCss);
+    return;
+  }
+  if (artDirectionAssets.has(pathname)) {
+    response.writeHead(200, { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    response.end(artDirectionAssets.get(pathname));
     return;
   }
   if (pathname === "/rinovyx-neon-identity.css") {
@@ -589,16 +611,17 @@ try {
     await page.screenshot({ path: "artifacts/rinovyx-home-mobile.png", fullPage: true });
 
 
-    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#c02f00");
+    assert.equal(await page.locator(".room.market").evaluate(node => getComputedStyle(node).getPropertyValue("--accent").trim()), "#7028D8");
     await page.getByRole("heading", { name: "پنل فروشنده", exact: true }).waitFor();
     await page.getByRole("heading", { name: "تنظیمات فروشگاه", exact: true }).waitFor();
     await page.goto(`${origin}/marketplace`);
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator(".rina-photo").evaluate(node => node.decode().then(() => true).catch(() => false)), true, "marketplace must load the approved RINA portrait");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile marketplace must not overflow horizontally");
 
     const marketplaceBackground = await page.locator("body").evaluate(node => getComputedStyle(node).backgroundImage);
     assert.equal(await page.locator(".seller").evaluate(node => getComputedStyle(node).color), "rgb(255, 255, 255)");
-    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /192, 47, 0/, "marketplace CTA must keep its accessible warm gradient");
+    assert.match(await page.locator(".seller").evaluate(node => getComputedStyle(node).backgroundImage), /112, 40, 216/, "marketplace CTA must use the shared violet gradient");
     const categoryChipColor = await page.evaluate(() => {
       const normal = document.createElement("button");
       normal.className = "category-chip";
@@ -607,22 +630,26 @@ try {
       normal.remove();
       return color;
     });
-    assert.equal(categoryChipColor, "rgb(93, 70, 84)");
-    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(165, 31, 70)");
+    assert.equal(categoryChipColor, "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".hero h1 em").evaluate(node => getComputedStyle(node).color), "rgb(112, 40, 216)");
 
-    assert.match(marketplaceBackground, /255, 226, 138/, "marketplace must retain its warm yellow/orange visual identity");
+    assert.match(marketplaceBackground, /192, 132, 252/, "marketplace must use the shared lilac canvas");
     await page.goto(`${origin}/buyer/wallet`);
     assert.equal(await page.locator("body").getAttribute("class"), "buyer-wallet-page");
-    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile buyer wallet must not overflow horizontally");
     await page.goto(origin);
+    assert.equal(await page.locator(".seller-room-photo").first().evaluate(node => node.decode().then(() => true).catch(() => false)), true, "seller workspace must load the approved RINA portrait");
     assert.equal(await page.locator(".seller-room").count(), 8, "seller workspace must expose eight quick rooms");
+    assert.match(await page.locator(".seller-quickstart").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-seller-dashboard-art\.svg/,
+      "seller workspace must render the original dashboard artwork");
     await page.getByText("به کسب‌وکارت فرصت دیده‌شدن بده ✨", { exact: true }).waitFor();
-    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 250, 244)");
-    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(33, 27, 53)");
-    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 244, 214)");
-    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(93, 70, 84)");
-    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator("body").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(205, 185, 238)");
+    assert.equal(await page.locator(".heading h1").evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(245, 237, 255)");
+    assert.equal(await page.locator(".footnote").first().evaluate(node => getComputedStyle(node).color), "rgb(84, 33, 139)");
+    assert.equal(await page.locator(".seller-mobile-menu").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(241, 233, 251)");
+    assert.equal(await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(220, 204, 244)", "seller sidebar must remain light lilac");
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.screenshot({ path: "artifacts/rinovyx-seller-panel-desktop.png", fullPage: true });
@@ -639,12 +666,12 @@ try {
       button.remove();
       return result;
     });
-    assert.deepEqual(disabledSellerAction, { color: "rgb(94, 82, 104)", backgroundColor: "rgb(238, 231, 245)" });
+    assert.deepEqual(disabledSellerAction, { color: "rgb(128, 108, 149)", backgroundColor: "rgb(233, 223, 243)" });
 
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile seller workspace must not overflow horizontally");
     await page.goto(`${origin}/order-support`);
     assert.equal(await page.locator("body").getAttribute("class"), "order-support-page");
-    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    assert.equal(await page.locator(".panel").first().evaluate(node => getComputedStyle(node).backgroundColor), "rgb(238, 223, 251)");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "mobile order support must not overflow horizontally");
     const marketplaceStylesheet = await page.request.get(`${origin}/rinovyx-electric-light.css?v=5`);
     assert.equal(marketplaceStylesheet.status(), 200);
@@ -704,12 +731,12 @@ try {
         violet: root.getPropertyValue("--rvx-violet").trim()
       };
     });
-    assert.equal(sellerTheme.background, "rgb(255, 250, 244)");
-    assert.equal(sellerTheme.foreground, "rgb(33, 27, 53)");
-    assert.equal(sellerTheme.purple, "#741bff");
-    assert.equal(sellerTheme.red, "#a51f46");
-    assert.equal(sellerTheme.blue, "#075dff");
-    assert.equal(sellerTheme.violet, "#bd00d8");
+    assert.equal(sellerTheme.background, "rgb(205, 185, 238)");
+    assert.equal(sellerTheme.foreground, "rgb(67, 32, 111)");
+    assert.equal(sellerTheme.purple, "#8B35D6");
+    assert.equal(sellerTheme.red, "#A02068");
+    assert.equal(sellerTheme.blue, "#7028D8");
+    assert.equal(sellerTheme.violet, "#7136B5");
     assert.equal(await page.locator("#metric-leads").textContent(), "2");
     assert.equal(await page.locator("#metric-customers").textContent(), "5");
     assert.equal(await page.locator("#metric-products").textContent(), "7");
@@ -1568,6 +1595,14 @@ try {
     assert.equal(await page.locator("#buyer-assistant").isVisible(), false, "buyer assistant must remain hidden until V2");
     await page.getByRole("heading", { name: "شمع دست‌ساز" }).waitFor();
     assert.equal(await page.locator("#marketplace-products .product").count(), 6);
+    assert.match(await page.locator(".market-art").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-marketplace-hero\.svg/,
+      "marketplace must render the original RINOVYX hero artwork");
+    assert.match(await page.locator("#marketplace-products .product").first().locator(".photo").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-product-jam\.svg/,
+      "marketplace product cards must use the original category artwork");
+    assert.match(await page.locator(".rina .face").evaluate(node => getComputedStyle(node).backgroundImage), /rinovyx-rina-avatar\.svg/,
+      "RINA marketing assistant must use the official illustrated avatar");
+    const visualAssetResponse = await page.request.get(`${origin}/assets/rinovyx-product-jam.svg`);
+    assert.equal(visualAssetResponse.status(), 200, "original marketplace artwork must be served by the browser test host");
     assert.equal(await page.locator("#marketplace-products").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 1,
       "mobile marketplace must keep one product per feed row");
     assert.equal(catalogueRequests.length, 1);
