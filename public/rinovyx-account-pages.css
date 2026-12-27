@@ -224,3 +224,63 @@
 .order-support-page .empty{color:#765B94!important;background:#F4ECFB!important;border:1px dashed #B99DDC!important;border-radius:14px}
 .order-support-page :focus-visible{outline:3px solid #F044A5!important;outline-offset:3px}
 @media(max-width:540px){.order-support-page main{margin:12px auto!important}.order-support-page .panel{padding:15px!important;border-radius:17px!important}}
+
+
+/* Buyer order-case timeline: readable history and clear next action. */
+.order-support-page #case-history .case{
+ position:relative;display:grid;gap:9px;padding:17px 18px!important;
+ margin:12px 0!important;overflow:hidden;
+ background:linear-gradient(145deg,#FAF6FE 0%,#EEE3F8 100%)!important;
+ border:1px solid #CBB1E3!important;border-radius:17px!important;
+ box-shadow:0 6px 16px #5120800d;
+}
+.order-support-page #case-history .case:before{
+ content:"";position:absolute;inset:0 0 0 auto;width:4px;
+ background:linear-gradient(180deg,#F044A5,#7136B5);
+}
+.order-support-page #case-history .case h3{
+ margin:0;padding-right:4px;color:#43206F!important;
+ font-size:14px;font-weight:900;line-height:1.8;
+}
+.order-support-page #case-history .case>p{
+ margin:0;padding:9px 11px;border:1px solid #E0D0EF;
+ border-radius:11px;background:#F7F0FC;color:#684B8C!important;
+ font-size:11px;line-height:2.1;overflow-wrap:anywhere;
+}
+.order-support-page #case-history .case .case-actions{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;
+ gap:10px;padding-top:10px;border-top:1px solid #DDCBEF;
+}
+.order-support-page #case-history .case .case-actions label{
+ display:grid;gap:7px;min-width:0;margin:0;
+}
+.order-support-page #case-history .case .case-actions select{
+ width:100%;min-width:0;
+}
+.order-support-page #case-history .case .case-actions button{
+ min-width:118px;min-height:44px;
+}
+.order-support-page #case-history .case .case-actions button:disabled{
+ opacity:.5;cursor:wait;
+}
+.order-support-page #new-case #case-form .row{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;
+ gap:12px;
+}
+.order-support-page #new-case #case-form .row label{min-width:0;margin:0}
+.order-support-page #new-case #case-form .row button{
+ grid-column:1/-1;min-height:48px;
+}
+.order-support-page #token-form>button{min-width:190px;min-height:48px}
+.order-support-page #token-form .status,
+.order-support-page #case-status,
+.order-support-page #status{min-height:24px;margin-top:8px;line-height:2}
+.order-support-page .notice{font-size:11px;line-height:2.15}
+@media(max-width:540px){
+ .order-support-page #case-history .case{padding:14px!important}
+ .order-support-page #case-history .case .case-actions{grid-template-columns:minmax(0,1fr)}
+ .order-support-page #case-history .case .case-actions button{width:100%}
+ .order-support-page #new-case #case-form .row{grid-template-columns:minmax(0,1fr)}
+ .order-support-page #new-case #case-form .row button{grid-column:auto}
+ .order-support-page #token-form>button{width:100%}
+}
