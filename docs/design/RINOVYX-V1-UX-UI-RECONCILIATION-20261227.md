@@ -1,8 +1,8 @@
 # RINOVYX V1 — UX/UI Reconciliation & Design Handoff
 **Date:** 2026-12-27  
 **Scope:** Design-only audit and implementation-ready UX/UI direction  
-**Branch:** `design/rinovyx-v1-ux-reconciliation-20261227`  
-**Baseline:** PR #365 head `d3503871b5d8b18ea4908d3c297640e819048b50`
+**Branch:** `design/rinovyx-v1-ux-reconciliation-main-20261227`  
+**Baseline:** `main` at `6c6628e58d9bfb1e4b40eeddeb901f188e863f7f`
 
 > This document is a design handoff, not an implementation claim. No application source, API, database, migration, deployment, or shared audit file is changed by this document.
 
@@ -189,3 +189,139 @@ This is a source-level design audit of the files listed above. It does not estab
 - whether the current PR head is still the newest repository state.
 
 Before implementation, re-check the active branch and deployment commit, then compare the running screens against this specification.
+
+
+## 9. Screen-level wireframes — implementation reference
+
+These are structural wireframes, not pixel-perfect artwork. Preserve the hierarchy and task flow; adapt spacing to the existing component system after the audit owner confirms safe implementation files.
+
+### A. Seller home — «خانه»
+
+```text
+┌──────────────────────────────────┐
+│ [لوگوی رسمی]          فروشگاه من │
+│ سلام! امروز فروشگاهت چطوره؟      │
+│ وضعیت فروشگاه: فعال / در بررسی   │
+├──────────────────────────────────┤
+│ [ + افزودن محصول ]               │  ← تنها CTA اصلی
+├──────────────────────────────────┤
+│ محصولات نیازمند توجه       ۲     │
+│ سفارش‌های منتظر اقدام       ۱     │
+│ وضعیت کارمزد و بازپرداخت    ...  │
+├──────────────────────────────────┤
+│ بازارچه  ← دیدن صفحه فروشگاهم     │
+├──────────────────────────────────┤
+│ ✨ کمک رینا                       │
+│ برای معرفی بهتر محصولاتت کمک می‌کنم│
+│ [رفتن به کمک رینا]                │
+└──────────────────────────────────┘
+│ خانه | محصولات | سفارش‌ها | بیشتر │
+└──────────────────────────────────┘
+```
+
+Rules: no dense KPI grid; no speculative sales forecast; no Hunter or referral metrics. «بیشتر» may contain «درآمد تسویه» and «بازارچه» if the existing navigation needs a compact mobile pattern.
+
+### B. Product list — «محصولات من»
+
+```text
+┌──────────────────────────────────┐
+│ محصولات من              [افزودن +]│
+│ ۱۲ از ۵۰ محصول                   │
+├──────────────────────────────────┤
+│ [عکس محصول]  نام محصول           │
+│              قیمت · موجودی        │
+│              وضعیت: منتشر شده    │
+│              [ویرایش] [نمایش]    │
+├──────────────────────────────────┤
+│ [عکس محصول]  نام محصول           │
+│              وضعیت: در حال بررسی │
+│              توضیح کوتاه وضعیت   │
+│              [ویرایش]            │
+└──────────────────────────────────┘
+```
+
+Rules: product photo and status must be visible without opening a detail page. Explain review states in plain Persian. The 50-item limit is informational, not a warning banner; the 100-item extension is only shown when the seller is eligible and the review process exists.
+
+### C. Add product — guided short flow
+
+1. **عکس محصول:** upload, preview, progress, retry.
+2. **مشخصات:** name, category, price, short description.
+3. **بازبینی:** show the exact listing as buyers will see it.
+4. **ثبت محصول:** clear confirmation and next step.
+
+Do not force optional fields into the critical path. Keep entered values if upload or validation fails. Never silently replace the seller's photo.
+
+### D. Orders — «سفارش‌ها»
+
+```text
+┌──────────────────────────────────┐
+│ سفارش‌ها                         │
+│ [همه] [نیاز به اقدام] [در جریان]  │
+├──────────────────────────────────┤
+│ سفارش #۱۲۴                      │
+│ نام محصول · مبلغ محصول           │
+│ وضعیت: منتظر تأیید فروشنده       │
+│ اقدام بعدی: بررسی و پاسخ به سفارش│
+│ [مشاهده سفارش]                   │
+└──────────────────────────────────┘
+```
+
+Order detail should separate three facts visually:
+- **مبلغ محصول:** پرداخت مستقیم طبق توافق خریدار و فروشنده.
+- **کارمزد RINOVYX:** ۷٪؛ جداگانه و شفاف پیش از تعهد خریدار.
+- **تحویل:** زمان و روش با توافق دو طرف.
+
+Before the commission is recorded, show seller city only. After the approved payment condition is recorded, reveal only the contact details needed for that order. Never imply that RINOVYX holds the product price or guarantees delivery.
+
+### E. RINA — «کمک رینا»
+
+```text
+┌──────────────────────────────────┐
+│ ✨ رینا کنارت تا بهتر رشد کنی     │
+│ دوست داری برای چی محتوا بسازیم؟  │
+├──────────────────────────────────┤
+│ [معرفی محصول] [کپشن اینستاگرام]  │
+│ [ایده استوری] [بهتر کردن توضیحات]│
+├──────────────────────────────────┤
+│ اطلاعاتی که استفاده می‌کنم:       │
+│ نام محصول · دسته · توضیح فروشنده │
+├──────────────────────────────────┤
+│ پیش‌نویس پیشنهادی رینا            │
+│ [متن قابل ویرایش]                 │
+│ [کپی متن] [ساخت دوباره]           │
+└──────────────────────────────────┘
+```
+
+Rules: show the source product context; generated copy remains an editable draft. Do not show «انتشار خودکار»، اتصال شبکه اجتماعی، جست‌وجوی مشتری یا شکارچی سرنخ در V1 unless a separately approved, working capability is later added.
+
+### F. Marketplace — first mobile viewport
+
+```text
+┌──────────────────────────────────┐
+│ [لوگوی رسمی]       [جست‌وجو]      │
+│ دسته‌ها: خوراکی | دست‌ساز | ...  │
+├──────────────────────────────────┤
+│ بازارچه دوست‌داشتنی رینوویکس     │
+│ خرید از کسب‌وکارهای کوچک و خانگی │
+│ [دیدن محصولات]                   │
+├──────────────────────────────────┤
+│          [عکس بزرگ محصول]        │
+│ نام محصول                        │
+│ نام فروشگاه · شهر                │
+│ قیمت · وضعیت موجودی              │
+│ [دیدن محصول]                     │
+└──────────────────────────────────┘
+```
+
+Rules: one dominant product image; the first screen should feel like a welcoming local bazaar, not a corporate dashboard. Use the approved purple, arganvan, electric-blue, and soft-lilac family. Keep seller city visible; do not expose phone or exact address before the commission condition.
+
+## 10. Design QA gates before implementation
+
+- [ ] Founder-approved V1 business rules are reconfirmed against the current source of truth.
+- [ ] Audit owner confirms which UI files are safe to edit and whether any are under active review.
+- [ ] Each screen has loading, empty, error, disabled, and success states.
+- [ ] RTL and keyboard behavior are checked on a real Android-sized viewport.
+- [ ] Product imagery, upload feedback, and crop behavior are verified.
+- [ ] Commission copy distinguishes product price from RINOVYX's 7% fee.
+- [ ] No wallet, escrow, gateway, automatic posting, or Hunter UI is presented as a live V1 capability.
+- [ ] Screenshot review is completed before any merge or deployment.
