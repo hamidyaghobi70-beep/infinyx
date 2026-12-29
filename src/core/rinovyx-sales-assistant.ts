@@ -30,7 +30,7 @@ function detectIntent(message: string): RinovyxSalesCustomerIntent {
   const normalized = message.toLocaleLowerCase("fa-IR");
   // Prefer specific transaction topics over generic words such as "هزینه" and "دارید".
   if (/(مرجوع|بازگشت|تعویض|پس\s*دادن|ضمانت)/u.test(normalized)) return "returns";
-  if (/(پرداخت|کارت\s*به\s*کارت|درگاه|بیعانه|قسط)/u.test(normalized)) return "payment";
+  if (/(پرداخت|کارت\s*به\s*کارت|درگاه|کارمزد|بیعانه|قسط)/u.test(normalized)) return "payment";
   if (/(ارسال|پست|پیک|تحویل|چند\s*روز|زمان\s*رسیدن)/u.test(normalized)) return "shipping";
   if (/(موجود|موجودی|دارید|تموم|تمام\s*شد|انبار)/u.test(normalized)) return "availability";
   if (/(جنس|ابعاد|اندازه|رنگ|کیفیت|مشخصات|ویژگی|مدل|سایز)/u.test(normalized)) return "product_details";
