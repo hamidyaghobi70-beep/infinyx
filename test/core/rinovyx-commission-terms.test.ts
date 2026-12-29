@@ -22,6 +22,9 @@ import {
   RINOVYX_COMMISSION_POLICY_V10_TERMS,
   RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
   RINOVYX_COMMISSION_POLICY_V10_VERSION
+  RINOVYX_COMMISSION_POLICY_V11_TERMS,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V11_VERSION,
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -178,5 +181,30 @@ describe("RINOVYX current seller autonomy policy v5", () => {
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).not.toContain("۷۲ ساعت");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("خریدار دو ساعت برای تأیید دریافت یا ثبت اعتراض فرصت دارد");
     expect(RINOVYX_COMMISSION_POLICY_V10_TERMS).toContain("کل مبلغ ۷٪ فوراً درآمد RINOVYX محسوب می‌شود");
+  });
+});
+
+
+describe("RINOVYX latest founder-approved V1 commission policy v6", () => {
+  it("binds the exact current seller terms to the published SHA-256 digest", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_VERSION).toBe("rinovyx-flat-7-percent-universal-categories-v6");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V11_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST).toBe(
+      "4d2f6f4b1a6149df7a4c1af793f7e7a24f78d5fa3ed99106cd3d1c716e806957"
+    );
+  });
+
+  it("uses buyer-paid manual commission, seller-direct 93%, platform-share refunds and seller-agreed delivery", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("کارمزد ۷٪ رینوویکس");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("پرداخت به روش دستی انجام می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("رینوویکس کارمزد ۷٪ خودش را از سهم درآمدی خودش به خریدار بازمی‌گرداند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("فروشنده بابت بازپرداخت کارمزد رینوویکس از جیب پرداخت نمی‌کند");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).toContain("زمان، روش، محل و هزینه تحویل با توافق مستقیم خریدار و فروشنده");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).not.toContain("دو ساعت");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).not.toContain("بیعانه");
+    expect(RINOVYX_COMMISSION_POLICY_V11_TERMS).not.toContain("۷۲ ساعت");
   });
 });
