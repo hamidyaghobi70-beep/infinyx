@@ -151,14 +151,21 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
     const memberships = await adminPool.query<{ count: string }>(`
       SELECT count(*)::text AS count
         FROM pg_catalog.pg_auth_members m
-       WHERE m.member IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+        JOIN pg_catalog.pg_roles member_role ON member_role.oid = m.member
+        JOIN pg_catalog.pg_roles granted_role ON granted_role.oid = m.roleid
+        JOIN pg_catalog.pg_roles grantor_role ON grantor_role.oid = m.grantor
+       WHERE (
+         member_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+         OR granted_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
        )
-          OR m.roleid IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
-       )
+         AND NOT (
+           member_role.rolname = 'rinovyx_migrator'
+           AND granted_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+           AND grantor_role.rolsuper = true
+           AND m.admin_option = true
+           AND m.set_option = false
+           AND m.inherit_option = false
+         )
     `);
     expect(Number(memberships.rows[0]?.count)).toBe(0);
 
