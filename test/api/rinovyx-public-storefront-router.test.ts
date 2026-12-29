@@ -241,11 +241,11 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain('/api/public/storefront/orders/deadline-extension/accept');
     const checkoutStart = response.text.indexOf('id="checkout-section"');
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
-    const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
-    expect(deliveryPanelStart).toBeGreaterThan(checkoutEnd);
+    const orderAccessPanelStart = response.text.indexOf('id="order-access-panel"');
+    expect(orderAccessPanelStart).toBeGreaterThan(checkoutEnd);
     expect(response.text).toContain("رینوویکس مهلت یا فرایند تأیید دو ساعته تعیین نمی‌کند");
     expect(response.text).not.toContain("دو ساعت فرصت دارد");
-    expect(response.text).toContain("تحویل بسته به شرکت پستی به‌تنهایی به معنی دریافت کالا توسط خریدار نیست");
+    expect(response.text).not.toContain("تحویل بسته به شرکت پستی به‌تنهایی به معنی دریافت کالا توسط خریدار نیست");
     expect(response.text).not.toContain("API پاسخ و کارگر پایان مهلت");
     expect(response.text).not.toContain("رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
     expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
@@ -279,10 +279,10 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
-    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
-    expect(response.text).toContain("پس از ثبت معتبر اعلام تحویل، خریدار دو ساعت فرصت دارد دریافت را تأیید کند یا اعتراض ثبت کند.");
-    expect(response.text).toContain("پایان این مهلت به‌تنهایی اثبات تحویل یا اسقاط حقوق قانونی خریدار نیست.");
+    expect(response.text).not.toContain("پس از ثبت معتبر اعلام تحویل، خریدار دو ساعت فرصت دارد");
+    expect(response.text).not.toContain("پایان این مهلت به‌تنهایی اثبات تحویل");
     expect(response.text).toContain("استرداد احتمالی کارمزد فقط در صورت احراز مبنای معتبر و از مسیر برگشت حسابداری مجاز انجام می‌شود.");
 
     expect(response.text).toContain("کل کارمزد درآمد رینوویکس محسوب می‌شود؛ این مبلغ وجه امانی یا طلب فروشنده نیست.");
