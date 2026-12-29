@@ -247,6 +247,11 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       events_select: boolean;
       usage_select: boolean;
       retry_state_select: boolean;
+      executor_membership_table_select: boolean;
+      executor_membership_tenant_id_select: boolean;
+      executor_membership_internal_user_id_select: boolean;
+      executor_membership_status_select: boolean;
+      executor_membership_role_select: boolean;
       source_update: boolean;
       any_sequence_privilege: boolean;
       worker_can_connect: boolean;
@@ -266,6 +271,11 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_lead_events','SELECT') AS events_select,
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_usage_events','SELECT') AS usage_select,
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_source_retry_state','SELECT') AS retry_state_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.tenant_memberships','SELECT') AS executor_membership_table_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','tenant_id','SELECT') AS executor_membership_tenant_id_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','internal_user_id','SELECT') AS executor_membership_internal_user_id_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','status','SELECT') AS executor_membership_status_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','role','SELECT') AS executor_membership_role_select,
              pg_catalog.has_column_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_sources','enabled','UPDATE') AS source_update,
              EXISTS (
                SELECT 1 FROM pg_catalog.pg_class c
@@ -290,6 +300,11 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       events_select: false,
       usage_select: false,
       retry_state_select: false,
+      executor_membership_table_select: false,
+      executor_membership_tenant_id_select: true,
+      executor_membership_internal_user_id_select: true,
+      executor_membership_status_select: true,
+      executor_membership_role_select: false,
       source_update: false,
       any_sequence_privilege: false
     });
