@@ -434,6 +434,9 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE CREATE ON SCHEMA public FROM infinyx_rina_worker_executor;
   REVOKE SET OPTION FOR infinyx_rina_worker_executor FROM CURRENT_USER;
+  -- Remove the temporary membership granted by the migration role itself;
+  -- the separate bootstrap-superuser ADMIN-only row is not revocable here.
+  REVOKE infinyx_rina_worker_executor FROM CURRENT_USER;
 
   DO $final_role_boundary$
   BEGIN
