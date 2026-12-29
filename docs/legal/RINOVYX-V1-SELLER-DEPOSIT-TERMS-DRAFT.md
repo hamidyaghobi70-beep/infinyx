@@ -1,5 +1,8 @@
 > **جایگاه این سند:** این متن فقط الحاقیه مالی و عملیاتی فروشنده است و باید همراه با [پیش‌نویس قرارداد اصلی همکاری فروشنده](./RINOVYX-V1-SELLER-PARTNERSHIP-AGREEMENT-DRAFT-2026-12-23.md) خوانده شود. نسخه فعال سیاست مالی در کد، V10 است؛ هیچ‌یک از این پیش‌نویس‌ها بدون بررسی حقوقی و پذیرش نسخه نهایی قابل امضا نیستند. متن و تاریخچه پذیرش V10 نباید با این پیش‌نویس‌ها بازنویسی شوند.
 
+> **SUPERSEDED (2026-12-29):** This historical deposit/two-hour draft is not the current V1 contract. Use `docs/legal/RINOVYX-V1-SELLER-COMMISSION-TERMS-DRAFT-2026-12-29.md` and the controlling `docs/product/RINOVYX-V1-LATEST-FOUNDER-OVERRIDE-2026-12-29.md`. Preserve this file only as historical provenance; do not present it for current seller/buyer acceptance.
+
+
 # پیش‌نویس شرایط همکاری فروشنده — سهم پلتفرم و پرداخت مستقیم خریدار RINOVYX V1
 
 > مرجع: `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. این متن پیش‌نویس داخلی است و پیش از انتشار باید توسط مشاور حقوقی و حسابداری بررسی شود.
