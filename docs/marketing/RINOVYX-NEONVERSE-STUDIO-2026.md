@@ -1,5 +1,8 @@
 # RINOVYX NEONVERSE — STUDIO MASTER 2026
 
+> **وضعیت مرجع:** نسخهٔ مستقل این سند صرفاً رونوشت/سابقهٔ آرشیوی است؛ مرجع حاکم و به‌روز فقط [پرونده مادر یکپارچه RINOVYX NEONVERSE 2026](./RINOVYX-PODCAST-PRODUCTION-MASTER.md) است. در صورت هرگونه تعارض، دستور حاکم و آخرین اصلاحات پرونده مادر اولویت دارد. تغییرات آینده ابتدا باید در پرونده مادر ثبت شوند.
+
+
 > **Canonical studio name:** RINOVYX NEONVERSE  
 > **Edition:** 2026  
 > **Studio tagline:** One Identity. One Studio. Infinite Stories.  
