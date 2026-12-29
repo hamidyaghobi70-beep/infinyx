@@ -59,7 +59,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("buyer-review-report:");
     expect(response.text).toContain("/api/public/storefront/orders/reviews/");
     expect(response.text).toContain("setReviewReportToken");
-    expect(response.text).toContain('result.data.status==="buyer_confirmed"||result.data.status==="already_confirmed"');
+    expect(response.text).not.toContain("buyer_confirmed");
+    expect(response.text).not.toContain("delivery-response");
     expect(response.text).toContain("Re-read authoritative token-scoped eligibility, including any open case/refund.");
     expect(response.text).toContain("loadPublicOrderStatus();");
     expect(response.text).toContain("result.data.reviewEligible===true");
@@ -275,7 +276,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('var valid=/^[a-f0-9]{64}$/.test(activeDeliveryToken);');
     expect(response.text).not.toContain('localStorage.setItem("deliveryConfirmationToken"');
     expect(response.text).not.toContain('sessionStorage.setItem("deliveryConfirmationToken"');
-    expect(response.text).toContain('id="delivery-token-load-action"');
+    expect(response.text).toContain('id="order-token-load-action"');
+    expect(response.text).not.toContain('id="delivery-confirm-action"');
+    expect(response.text).not.toContain('id="delivery-object-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
@@ -1352,33 +1355,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "delivery_deadline_management_retired" });
     expect(response.headers["cache-control"]).toBe("no-store");
-    expect(query).not.toHaveBeenCalled();
-  });
-
-  it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {
-    const query = vi.fn().mockRejectedValue(new Error("private database connection detail"));
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-
-    const response = await request(app)
-      .post("/api/public/storefront/orders/delivery-response")
-      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0002" });
-
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "delivery_response_unavailable" });
-    expect(response.text).not.toContain("private database connection detail");
-  });
-
-  it("rejects malformed buyer delivery response bodies without database access", async () => {
-    const query = vi.fn();
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-    const response = await request(app)
-      .post("/api/public/storefront/orders/delivery-response")
-      .send({ token: "short", action: "confirm_receipt", idempotencyKey: "buyer-response-key-0001" });
-    expect(response.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
 
