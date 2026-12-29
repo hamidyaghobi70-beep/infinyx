@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { Script, runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-describe("RINOVYX platform finance manual deposit review UI", () => {
+describe("RINOVYX platform finance manual commission review UI", () => {
   const page = readFileSync(new URL("../../public/platform-finance.html", import.meta.url), "utf8");
 
   it("renders a distinct buyer deposit declaration queue and detail workspace", () => {
     expect(page).toContain('id="deposit-queue"');
     expect(page).toContain('id="deposit-detail"');
     expect(page).toContain('id="refresh-deposits"');
-    expect(page).toContain("اعلام واریز بیعانه خریداران");
+    expect(page).toContain("اعلام واریز کارمزد رینوویکس خریداران");
     expect(page).toContain("شماره پیگیری اعلام‌شده");
   });
 
