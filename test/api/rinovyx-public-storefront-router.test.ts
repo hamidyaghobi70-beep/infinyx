@@ -243,7 +243,7 @@ describe("RINOVYX public storefront host routing", () => {
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
     const orderAccessPanelStart = response.text.indexOf('id="order-access-panel"');
     expect(orderAccessPanelStart).toBeGreaterThan(checkoutEnd);
-    expect(response.text).toContain("رینوویکس مهلت یا فرایند تأیید دو ساعته تعیین نمی‌کند");
+    expect(response.text).toContain("رینوویکس در این توافق دخالت نمی‌کند");
     expect(response.text).not.toContain("دو ساعت فرصت دارد");
     expect(response.text).not.toContain("تحویل بسته به شرکت پستی به‌تنهایی به معنی دریافت کالا توسط خریدار نیست");
     expect(response.text).not.toContain("API پاسخ و کارگر پایان مهلت");
