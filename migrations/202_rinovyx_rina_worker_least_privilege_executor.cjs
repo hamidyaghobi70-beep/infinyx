@@ -127,6 +127,13 @@ exports.up = pgm => pgm.sql(`
     ON public.tenants
     TO infinyx_rina_worker_executor;
 
+  -- The tenants directory RLS policy also evaluates its user-membership
+  -- subquery. The executor receives only the three columns needed by that
+  -- policy; FORCE RLS still filters rows using the worker session context.
+  GRANT SELECT (tenant_id, internal_user_id, status)
+    ON public.tenant_memberships
+    TO infinyx_rina_worker_executor;
+
   -- Lead upsert and its pending-row conflict guard.
   GRANT SELECT (
     lead_id, tenant_id, user_id, source, source_fingerprint,
