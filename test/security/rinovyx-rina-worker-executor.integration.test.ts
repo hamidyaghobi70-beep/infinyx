@@ -252,6 +252,10 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       executor_membership_internal_user_id_select: boolean;
       executor_membership_status_select: boolean;
       executor_membership_role_select: boolean;
+      executor_leads_table_select: boolean;
+      executor_leads_table_insert: boolean;
+      executor_leads_table_update: boolean;
+      executor_events_table_insert: boolean;
       source_update: boolean;
       any_sequence_privilege: boolean;
       worker_can_connect: boolean;
@@ -276,6 +280,10 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
              pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','internal_user_id','SELECT') AS executor_membership_internal_user_id_select,
              pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','status','SELECT') AS executor_membership_status_select,
              pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','role','SELECT') AS executor_membership_role_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','SELECT') AS executor_leads_table_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','INSERT') AS executor_leads_table_insert,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','UPDATE') AS executor_leads_table_update,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_lead_events','INSERT') AS executor_events_table_insert,
              pg_catalog.has_column_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_sources','enabled','UPDATE') AS source_update,
              EXISTS (
                SELECT 1 FROM pg_catalog.pg_class c
@@ -305,6 +313,10 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       executor_membership_internal_user_id_select: true,
       executor_membership_status_select: true,
       executor_membership_role_select: false,
+      executor_leads_table_select: true,
+      executor_leads_table_insert: true,
+      executor_leads_table_update: true,
+      executor_events_table_insert: true,
       source_update: false,
       any_sequence_privilege: false
     });
