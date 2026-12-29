@@ -7,6 +7,9 @@
 > **مخزن:** `hamidyaghobi70-beep/infinyx`  
 > **شاخه ثبت:** `integration/rinovyx-v1-staged-finance-20261222`
 
+## نقشه راه رسمی نسخه ۲۰۲۶
+- **نقشه راه استودیو و تولید:** [RINOVYX NEONVERSE — ROADMAP 2026](./RINOVYX-NEONVERSE-ROADMAP-2026.md)
+
 ## مرجع مرکزی نسخه ۲۰۲۶
 - **استودیوی مادر:** [RINOVYX NEONVERSE — STUDIO MASTER 2026](./RINOVYX-NEONVERSE-STUDIO-2026.md)
 - **رینا:** `RINA-2026` — مرجع مادر چهره و مو.
