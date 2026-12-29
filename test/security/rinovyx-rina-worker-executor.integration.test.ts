@@ -44,7 +44,7 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       await fixtureClient.query("BEGIN");
       await fixtureClient.query("INSERT INTO public.users (id) VALUES ($1)", [userId]);
       await fixtureClient.query(
-        "INSERT INTO public.tenants (id, name, business_description, currency_minor_unit_exponent) VALUES ($1, $2, $3, 2)",
+        "INSERT INTO public.tenants (id, name, business_description, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $3, 'IRR', 2)",
         [tenantId, "Rina Worker Integration Store", "Isolated database integration fixture."]
       );
       await fixtureClient.query(
