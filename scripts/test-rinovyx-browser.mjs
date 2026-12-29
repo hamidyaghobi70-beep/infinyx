@@ -422,9 +422,8 @@ async function newPage(workspaceResponse, contextOptions = {}) {
       }
     }
     if (status === 200 && path === "/api/store/storefront" && method === "GET") {
-      // The isolated browser harness does not configure a public base domain.
-      status = 503;
-      payload = { error: "storefront_domain_not_configured" };
+      // Model an unpublished storefront without requiring a live public domain.
+      payload = { storefront: { slug: null, status: "draft", url: null, publishedAt: null } };
     } else if (status === 200 && path === "/api/store/reviews" && method === "GET") {
       payload = { reviews: [] };
     } else if (status === 200 && path === "/api/store/receiving-details") {
