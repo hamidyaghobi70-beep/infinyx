@@ -182,6 +182,14 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
+  page.on("response", response => {
+    if (response.status() >= 400) {
+      console.error("BROWSER_HTTP_RESPONSE_ERROR:", response.status(), response.url());
+    }
+  });
+  page.on("requestfailed", request => {
+    console.error("BROWSER_REQUEST_FAILED:", request.url(), request.failure()?.errorText ?? "unknown");
+  });
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
