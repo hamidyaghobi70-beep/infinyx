@@ -1,5 +1,8 @@
 # RINOVYX NEONVERSE — ROADMAP 2026
 
+> **وضعیت مرجع:** نسخهٔ مستقل این سند صرفاً رونوشت/سابقهٔ آرشیوی است؛ مرجع حاکم و به‌روز فقط [پرونده مادر یکپارچه RINOVYX NEONVERSE 2026](./RINOVYX-PODCAST-PRODUCTION-MASTER.md) است. در صورت هرگونه تعارض، دستور حاکم و آخرین اصلاحات پرونده مادر اولویت دارد. تغییرات آینده ابتدا باید در پرونده مادر ثبت شوند.
+
+
 > **نسخه:** ROADMAP-2026  
 > **استودیو:** RINOVYX NEONVERSE  
 > **شعار:** One Identity. One Studio. Infinite Stories.  
