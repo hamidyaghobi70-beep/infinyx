@@ -331,7 +331,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).not.toContain("Promise.resolve(attributionProofPromise).then");
     expect(response.text).toContain("storefront-deposit-v1");
     expect(response.text).toContain("ثبت سفارش و کارمزد رینوویکس");
-    expect(response.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
 
 
     expect(response.text).toContain("فروشنده ۹۳٪ باقیمانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند.");
