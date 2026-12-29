@@ -76,4 +76,16 @@ When the user says “استودیوی ۲۰۲۶”، “رینا ۲۰۲۶”، �
 - Production master: `docs/marketing/RINOVYX-PODCAST-PRODUCTION-MASTER.md`
 - Episode scripts: `docs/marketing/RINOVYX-PODCAST-EPISODE-01.md` and subsequent explicitly versioned episode files.
 
+
+## 8. Mandatory Persian audio quality gate — every episode
+
+- Every spoken output from Hamid and Rina must be listened to in full, word by word, before approval.
+- Review natural Iranian Persian pronunciation, vowels, stress, word linking, colloquial-but-polite delivery, pauses, pace, clarity, and voice continuity. Specifically verify recurring terms and brand names such as «استوری»، «فروشگاه»، «بازاریابی» and `RINOVYX`.
+- Log every defect with speaker, timestamp, heard form, expected pronunciation, correction method, and retest result.
+- Use HeyGen Pronunciation Dictionary / IPA only when the selected voice and synthesis model actually support it. Verify compatibility; do not assume support. Keep phonetic production guidance separate from the approved script text.
+- Correct only affected words/sentences where technically possible, preserving the same host voice identity. If local regeneration is unavailable, document the limitation and present the real alternatives before spending quota.
+- Check account allowance and credit impact before any regeneration. No paid upgrade, credit purchase, or new charge without explicit user approval.
+- After edits, listen to the complete final audio/video again from beginning to end. Recheck pronunciation, timing, lip sync, subtitles, dialogue overlap, loudness, and continuity.
+- Archive a per-episode audio QA report and mark an output approved only after actual listening and documented acceptance. This gate applies to every future episode, not only EP01.
+
 **Status:** This document defines the canonical 2026 studio and reference registry. It does not assert that a video has been rendered or that any pending voice/avatar test has passed.
