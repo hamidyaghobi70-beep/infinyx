@@ -421,7 +421,13 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
-    if (status === 200 && path === "/api/store/receiving-details") {
+    if (status === 200 && path === "/api/store/storefront" && method === "GET") {
+      // The isolated browser harness does not configure a public base domain.
+      status = 503;
+      payload = { error: "storefront_domain_not_configured" };
+    } else if (status === 200 && path === "/api/store/reviews" && method === "GET") {
+      payload = { reviews: [] };
+    } else if (status === 200 && path === "/api/store/receiving-details") {
       if (method === "GET") payload = apiState.receivingDetails;
       else if (method === "PATCH") {
         const body = request.postDataJSON();
