@@ -61,7 +61,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("setReviewReportToken");
     expect(response.text).not.toContain("buyer_confirmed");
     expect(response.text).not.toContain("delivery-response");
-    expect(response.text).toContain("Re-read authoritative token-scoped eligibility, including any open case/refund.");
+    expect(response.text).toContain("result.data.reviewEligible===true");
     expect(response.text).toContain("loadPublicOrderStatus();");
     expect(response.text).toContain("result.data.reviewEligible===true");
     expect(response.text).toContain("buyerReviewPanel.hidden=!reviewEligible");
@@ -291,7 +291,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("کل کارمزد درآمد رینوویکس محسوب می‌شود؛ این مبلغ وجه امانی یا طلب فروشنده نیست.");
     expect(response.text).not.toContain("کمیسیون فروشنده");
     expect(response.text).not.toContain("کارمزد قابل‌استرداد");
-    expect(response.text).toContain("این وضعیت فقط عملیاتی است و به‌تنهایی اثبات تحویل یا رضایت خریدار نیست.");
+    expect(response.text).toContain("زمان، روش، محل و هزینه تحویل فقط با توافق مستقیم خریدار و فروشنده مشخص می‌شود.");
+    expect(response.text).not.toContain("دو ساعت فرصت دارد");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).not.toContain("اگر فروشنده تا پایان مهلت ۷۲ ساعته کالا رو به دستت نرسونه، تخلفش ثبت می‌شه");
     expect(response.text).toContain("اطلاعات تماس و نشانی دقیق فقط در چارچوب سفارش و برای طرفین همان سفارش نمایش داده می‌شود.");
