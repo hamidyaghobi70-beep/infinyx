@@ -134,29 +134,17 @@ exports.up = pgm => pgm.sql(`
     ON public.tenant_memberships
     TO infinyx_rina_worker_executor;
 
-  -- Lead upsert and its pending-row conflict guard.
-  GRANT SELECT (
-    lead_id, tenant_id, user_id, source, source_fingerprint,
-    observed_at, review_state
-  ) ON public.rinovyx_rina_leads
-    TO infinyx_rina_worker_executor;
-  GRANT INSERT (
-    lead_id, tenant_id, user_id, source, source_fingerprint, public_url,
-    observed_at, intent, category_match, seller_can_fulfil,
-    explicit_business_contact_invitation, score, priority, reasons,
-    review_state, expires_at
-  ) ON public.rinovyx_rina_leads
-    TO infinyx_rina_worker_executor;
-  GRANT UPDATE (
-    public_url, observed_at, intent, category_match, seller_can_fulfil,
-    explicit_business_contact_invitation, score, priority, reasons,
-    expires_at, updated_at
-  ) ON public.rinovyx_rina_leads
+  -- Lead upsert uses INSERT .. ON CONFLICT DO UPDATE. Table-level privileges
+  -- are safe here because FORCE RLS and worker-specific SELECT/INSERT/UPDATE
+  -- policies constrain rows to enabled seller consent and pending leads.
+  GRANT SELECT, INSERT, UPDATE
+    ON public.rinovyx_rina_leads
     TO infinyx_rina_worker_executor;
 
-  GRANT INSERT (
-    event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata
-  ) ON public.rinovyx_rina_lead_events
+  -- The only permitted event write is the worker's consent-scoped discovery
+  -- event, enforced by the table's FORCE RLS policy.
+  GRANT INSERT
+    ON public.rinovyx_rina_lead_events
     TO infinyx_rina_worker_executor;
 
   -- Approved source and append-only quota usage ledger.
