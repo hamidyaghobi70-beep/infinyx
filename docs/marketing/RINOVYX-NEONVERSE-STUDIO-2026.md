@@ -31,7 +31,21 @@ Use these exact names for retrieval. Do not search through legacy or similarly n
 - For podcast production: **no hat/headwear; white hoodie**.
 - Include a tasteful Apple Watch on the wrist when the framing naturally shows it.
 
-## 3. Studio identity and visual system
+## 3. Rina voice identity — RINA-VOICE-2026
+
+- **Canonical voice name:** Parisa - Bright & Friendly
+- **Reference key:** `RINA-VOICE-2026`
+- **HeyGen voice ID:** `d1fcf0e7cdfc45cb8e4aa27f06948047`
+- **Catalog:** HeyGen public instant voice
+- **Language / locale:** Persian (`fa`) / `fa-IR`
+- **Catalog gender:** Female
+- **Catalog descriptor:** Bright & Friendly
+- **Selection rationale:** Of the available Persian female voices returned by the connected HeyGen workspace, Parisa is the closest catalog match to the requested warm, friendly, approachable co-host personality. Shirin - Clear & Friendly was the alternative; Parisa's Bright & Friendly descriptor better fits the conversational, welcoming Rina persona.
+- **Continuity rule:** Use this exact voice ID for Rina in future 2026 podcast production unless the user explicitly approves a replacement. Do not silently substitute Shirin or another voice.
+- **Verification boundary:** Voice metadata and availability were checked in HeyGen. A Persian audio audition and final pronunciation/tone approval have not yet been completed. Do not claim the voice has been auditioned or audio-tested.
+- **Quota/cost boundary:** No speech generation, avatar generation, or video render was performed for this selection. No generation quota was consumed by listing the catalog.
+
+## 4. Studio identity and visual system
 
 - Studio name: **RINOVYX NEONVERSE**.
 - Tagline: **One Identity. One Studio. Infinite Stories.**
@@ -42,7 +56,7 @@ Use these exact names for retrieval. Do not search through legacy or similarly n
 - Allowed set palette: purple, violet, lilac and white. Green and all green shades are prohibited. No blue in new set decor or graphics; preserve only the blue/cyan colors already embedded in the official logo.
 - No crowns, royal motifs or costume hats.
 
-## 4. Production continuity
+## 5. Production continuity
 
 - Calm, measured, natural Persian delivery with human pauses.
 - No overlapping dialogue; each host completes their turn before the camera changes.
@@ -52,11 +66,11 @@ Use these exact names for retrieval. Do not search through legacy or similarly n
 - If a second account is used for continuation, verify that avatar/voice access and transfer are permitted and actually available. Do not assume portability.
 - Never claim a render, avatar, voice or approval is complete without tool-confirmed evidence.
 
-## 5. Retrieval rule
+## 6. Retrieval rule
 
 When the user says “استودیوی ۲۰۲۶”، “رینا ۲۰۲۶”، “حمید ۲۰۲۶” or “لوگوی ۲۰۲۶”, retrieve this registry and the exact named reference above. Do not present a gallery of old images or substitute legacy references.
 
-## 6. Canonical addresses
+## 7. Canonical addresses
 
 - Studio registry: `docs/marketing/RINOVYX-NEONVERSE-STUDIO-2026.md`
 - Production master: `docs/marketing/RINOVYX-PODCAST-PRODUCTION-MASTER.md`
