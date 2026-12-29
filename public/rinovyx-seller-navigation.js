@@ -115,7 +115,7 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "قرارداد و سهم رینوویکس");
+  const depositTermsTitle = create("h2", "", "شرایط همکاری و کارمزد رینوویکس");
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "سهم رینوویکس از هر خرید: ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
@@ -125,7 +125,7 @@
     ["سهم رینوویکس", "۷٪ از مبلغ کالا؛ فقط یک‌بار."],
     ["پول فروشنده", "۹۳٪ باقی‌مانده رو مستقیم از خریدار می‌گیری."],
     ["ارسال و تحویل", "زمان، روش و هزینه رو خودت با خریدار هماهنگ می‌کنی."],
-    ["بعد از اعلام تحویل", "خریدار ۲ ساعت فرصت داره دریافت رو تأیید کنه یا اعتراض ثبت کنه."]
+    ["مرجوعی معتبر", "کارمزد رینوویکس از سهم درآمدی خودش برمی‌گرده؛ فروشنده از جیب پرداخت نمی‌کنه."]
   ];
   for (const [title, description] of summaryItems) {
     const item = create("article", "");
@@ -539,13 +539,13 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v5") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v6") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "شرایط سهم ۷٪ برای این فروشگاه ثبت شده. قرارداد کامل همکاری، مرحله جداگانه‌ای داره."
-        : "شرایط سهم ۷٪ آماده‌ست. پذیرش این شرایط با قرارداد کامل همکاری یکی نیست.");
+        ? "شرایط کارمزد ۷٪ رینوویکس برای این فروشگاه ثبت شده. قرارداد کامل همکاری، مرحله جداگانه‌ای داره."
+        : "شرایط کارمزد ۷٪ رینوویکس آماده‌ست. پذیرش این شرایط با قرارداد کامل همکاری یکی نیست.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
