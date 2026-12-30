@@ -49,12 +49,14 @@ describe("RINOVYX deposit order state machine", () => {
       .toThrow(RinovyxInvalidDepositOrderTransitionError);
   });
 
-  it("releases the seller-contact gate only after seller acceptance", () => {
-    expect(canRevealRinovyxSellerContact("confirmed")).toBe(false);
-    expect(canRevealRinovyxSellerContact("seller_accepted")).toBe(true);
-    expect(canRevealRinovyxSellerContact("preparing")).toBe(true);
-    expect(canRevealRinovyxSellerContact("cancelled")).toBe(false);
-    expect(canRevealRinovyxSellerContact("returned")).toBe(false);
+  it("keeps the contact-disclosure predicate aligned with verified-deposit state", () => {
+    expect(canRevealRinovyxSellerContact({ orderStatus: "awaiting_deposit_verification", paymentStatus: "deposit_due" })).toBe(false);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "confirmed", paymentStatus: "deposit_verified" })).toBe(true);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "confirmed", paymentStatus: "payment_reported" })).toBe(false);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "seller_accepted", paymentStatus: "deposit_verified" })).toBe(true);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "preparing", paymentStatus: "deposit_verified" })).toBe(true);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "cancelled", paymentStatus: "refund_pending" })).toBe(false);
+    expect(canRevealRinovyxSellerContact({ orderStatus: "returned", paymentStatus: "refund_pending" })).toBe(false);
   });
 
   it("requires a refund workflow when seller rejects or cancels", () => {

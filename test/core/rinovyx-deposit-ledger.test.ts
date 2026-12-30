@@ -7,7 +7,12 @@ import {
 
 const verified: RinovyxDepositLedgerEvent = {
   type: "deposit_verified", eventId: "e1", idempotencyKey: "i1",
-  orderId: "o1", amountMinorUnits: "80000", bankTransactionId: "bank-1",
+  orderId: "o1", amountMinorUnits: "80000", actorType: "bank", bankTransactionId: "bank-1",
+  occurredAt: "2026-12-20T10:00:00.000Z"
+};
+const manuallyVerified: RinovyxDepositLedgerEvent = {
+  type: "deposit_verified", eventId: "manual-e1", idempotencyKey: "manual-i1",
+  orderId: "o1", amountMinorUnits: "80000", actorType: "admin", bankTransactionId: null,
   occurredAt: "2026-12-20T10:00:00.000Z"
 };
 const recognized: RinovyxDepositLedgerEvent = {
@@ -25,9 +30,35 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
     expect(state.buyerReceivedAt).toBeNull();
   });
 
+  it("accepts authorized manual admin verification without inventing a bank transaction ID", () => {
+    const state = reduceRinovyxDepositLedger("o1", [manuallyVerified]);
+    expect(state.verifiedDepositMinorUnits).toBe("80000");
+    expect(state.recognizedPlatformShareMinorUnits).toBe("80000");
+    expect(state.depositVerifiedAt).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("requires independent bank identifiers for bank/system verification and forbids them for admin review", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      { ...verified, bankTransactionId: null }
+    ])).toThrow(new RinovyxDepositLedgerError("invalid_event"));
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      { ...manuallyVerified, bankTransactionId: "buyer-supplied-reference" }
+    ])).toThrow(new RinovyxDepositLedgerError("invalid_event"));
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      { ...verified, actorType: "buyer" } as unknown as RinovyxDepositLedgerEvent
+    ])).toThrow(new RinovyxDepositLedgerError("invalid_event"));
+  });
+
   it("accepts the immutable platform-share accounting event immediately after deposit verification", () => {
     const state = reduceRinovyxDepositLedger("o1", [verified, recognized]);
     expect(state.recognizedPlatformShareMinorUnits).toBe("80000");
+  });
+
+  it("rejects duplicate platform-share accounting evidence even with a fresh event and idempotency key", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { ...recognized, eventId: "e3", idempotencyKey: "i3" }
+    ])).toThrow(new RinovyxDepositLedgerError("platform_share_already_recognized"));
   });
 
   it("does not make revenue recognition depend on delivery or the buyer's two-hour response", () => {
@@ -87,6 +118,19 @@ describe("RINOVYX append-only deposit ledger reducer", () => {
       { ...events[2]!, eventId: "x3", idempotencyKey: "x3" },
       { ...events[3]!, eventId: "x4", idempotencyKey: "x4", refundReference: "wrong" }
     ])).toThrow(RinovyxDepositLedgerError);
+  });
+
+  it("rejects refund initiation before verified receipt and refund completion before initiation", () => {
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { type: "refund_initiated", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "early", occurredAt: "2026-12-20T09:59:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_before_verified_deposit"));
+
+    expect(() => reduceRinovyxDepositLedger("o1", [
+      verified, recognized,
+      { type: "refund_initiated", eventId: "e3", idempotencyKey: "i3", orderId: "o1", amountMinorUnits: "80000", refundReference: "late", occurredAt: "2026-12-20T10:10:00.000Z" },
+      { type: "refund_completed", eventId: "e4", idempotencyKey: "i4", orderId: "o1", amountMinorUnits: "80000", refundReference: "late", occurredAt: "2026-12-20T10:09:59.000Z" }
+    ])).toThrow(new RinovyxDepositLedgerError("refund_completed_before_initiated"));
   });
 
   it("allows only a full-deposit reversal after immediate revenue recognition", () => {

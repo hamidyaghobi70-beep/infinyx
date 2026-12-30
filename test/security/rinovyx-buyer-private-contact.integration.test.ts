@@ -58,6 +58,18 @@ async function insertEncryptedWebsiteCustomer(
 postgresDescribe("RINOVYX private storefront buyer contacts", () => {
   const adminPool = new Pool({ connectionString: databaseUrl, max: 2 });
   afterAll(async () => { await adminPool.end(); });
+  it("uses accepted deposit terms and verified receipt—not the legacy contact timestamp—as the storefront contact gate", async () => {
+    const result = await adminPool.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_get_storefront_buyer_contact_ciphertext(text, uuid)'::regprocedure) AS definition"
+    );
+    const normalized = result.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalized).toContain("orders.buyer_terms_version = 'storefront-deposit-v1'");
+    expect(normalized).toContain("orders.buyer_terms_accepted_at is not null");
+    expect(normalized).toContain("event.event_type = 'deposit_verified'");
+    expect(normalized).toContain("rejected.event_type = 'seller_rejected'");
+    expect(normalized).not.toContain("buyer_contact_shared_at is not null");
+  });
+
 
   it("redacts website buyer details from seller-visible customers and preserves them privately", async () => {
     const tenantId = `buyer-privacy-${randomUUID()}`;
@@ -424,16 +436,23 @@ postgresDescribe("RINOVYX private storefront buyer contacts", () => {
         acl: result.rows[0]!.attributed_order_wrapper_acl
       })).toBe(false);
     expect(result.rows[0]!.legacy_direct_runtime_execute).toBe(false);
-    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.buyer_terms_version\s*=\s*'storefront-deposit-v1'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.buyer_terms_accepted_at IS NOT NULL/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/buyer_contact_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
+    expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/seller_rejected/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).not.toMatch(/acquisition_class_snapshot|acquisition_actor_snapshot|acquisition_evidence_id_snapshot|acquisition_recorded_at_snapshot/iu);
     expect(result.rows[0]!.buyer_contact_read_definition).toMatch(/buyer_name_ciphertext/iu);
     expect(result.rows[0]!.buyer_contact_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_contact_read_runtime_execute).toBe(true);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/buyer_shipping_details_shared_at IS NOT NULL/iu);
     expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/event_type = 'deposit_verified'/iu);
-    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('draft',\s*'confirmed',\s*'fulfilled'\)/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/seller_rejected/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.buyer_terms_version = 'storefront-deposit-v1'/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.buyer_terms_version = 'storefront-direct-settlement-v1'/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/orders\.status\s+IN\s*\('confirmed',\s*'fulfilled'\)/iu);
+    expect(result.rows[0]!.buyer_shipping_read_definition).toMatch(/OR\s*\(\s*orders\.buyer_terms_version = 'storefront-direct-settlement-v1'/iu);
     expect(result.rows[0]!.buyer_shipping_read_public_execute).toBe(false);
     expect(result.rows[0]!.buyer_shipping_read_runtime_execute).toBe(true);
 
