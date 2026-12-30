@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
-  RINOVYX_COMMISSION_POLICY_V10_TERMS,
-  RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V10_VERSION
+  RINOVYX_COMMISSION_POLICY_V11_TERMS,
+  RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V11_VERSION
 } from "../core/rinovyx-commission-terms.js";
 import { Router, type Request, type Response } from "express";
 import type { Pool } from "pg";
@@ -93,7 +93,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           effective_at: Date | string;
         }>(
           "SELECT policy_version, title, terms_digest, effective_at FROM rinovyx_commission_policy_versions WHERE policy_version = $1 AND effective_at <= now()",
-          [RINOVYX_COMMISSION_POLICY_V10_VERSION]
+          [RINOVYX_COMMISSION_POLICY_V11_VERSION]
         );
         if (!policies[0]) return null;
 
@@ -112,7 +112,7 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
         response.status(404).json({ error: "commission_policy_unavailable" });
         return;
       }
-      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST ||
+      if (result.policy.terms_digest !== RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST ||
           result.rates.length !== 8 ||
           result.rates.some(item => item.rate_bps !== RINOVYX_V1_COMMISSION_RATE_BPS)) {
         response.status(409).json({ error: "commission_policy_terms_digest_mismatch" });
@@ -126,8 +126,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
           effectiveAt: result.policy.effective_at instanceof Date
             ? result.policy.effective_at.toISOString()
             : new Date(result.policy.effective_at).toISOString(),
-          basis: "کمیسیون از مبلغ مبنای کالای ثبت‌شده در snapshot تغییرناپذیر سفارش محاسبه می‌شود؛ مالیات و هزینه ارسال جداگانه در مبنا نیستند.",
-          termsText: RINOVYX_COMMISSION_POLICY_V10_TERMS,
+          basis: "کارمزد رینوویکس از مبلغ مبنای کالای ثبت‌شده در snapshot تغییرناپذیر سفارش محاسبه می‌شود؛ مالیات و هزینه ارسال جداگانه در مبنا نیستند.",
+          termsText: RINOVYX_COMMISSION_POLICY_V11_TERMS,
           rates: result.rates.map(item => ({
             categoryCode: item.category_code,
             ratePercent: item.rate_bps / 100
@@ -148,8 +148,8 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
     if (!tenantId) return;
     const body = bodyObject(request);
     if (!body || Object.keys(body).length !== 2 ||
-        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V10_VERSION ||
-        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V10_TERMS_DIGEST ||
+        body.policyVersion !== RINOVYX_COMMISSION_POLICY_V11_VERSION ||
+        body.termsDigest !== RINOVYX_COMMISSION_POLICY_V11_TERMS_DIGEST ||
         typeof body.termsDigest !== "string" ||
         !/^[a-f0-9]{64}$/u.test(body.termsDigest) ||
         !UUID.test(principal.userId)) {

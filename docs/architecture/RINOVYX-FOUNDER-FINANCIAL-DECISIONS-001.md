@@ -257,3 +257,17 @@ This amendment does not change the immutable v1 commission policy or historical 
 The v2 seller terms are now a canonical, versioned text artifact. The SHA-256 digest is computed from the exact UTF-8 text shown in the seller panel; the API refuses acceptance if the database fingerprint differs. A forward-only migration refuses to correct the v2 fingerprint if any seller acceptance already exists. The seller must read the full terms and explicitly tick the acceptance control before the UI enables acceptance.
 
 This is a policy and implementation correction only. Public commercial activation remains gated on successful CI, full migration-upgrade validation, refund/adjustment coverage and written legal/accounting review. No production migration, release or deployment is authorized by this amendment.
+
+
+## 0.1. Founder-approved V1 financial override — 2026-12-26
+
+**This later decision supersedes every conflicting buyer-deposit label, deferred-recognition rule and unsuccessful-order automatic-refund statement in section 0 and the historical decision table below.** Preserve those earlier statements as history only.
+
+1. The exact customer-facing and seller-facing label for the fixed 7% amount is **«کارمزد رینوویکس»**. Do not call it «کمیسیون فروشنده» or «بیعانه ثبت سفارش» in current checkout, receipt, seller UI or current terms. Internal schema/event names containing `deposit` remain technical identifiers for compatibility only.
+2. The buyer pays exactly 7% of eligible merchandise value to the designated RINOVYX collection route. After an authorized manual review confirms actual receipt and commits the immutable `deposit_verified` event, the full 7% is immediately recognized as RINOVYX revenue. It is not held pending delivery or the two-hour window.
+3. The seller receives the remaining 93% directly from the buyer. That amount is outside RINOVYX custody, revenue, accounting, settlement and refund operations. The seller is not charged a second 7%.
+4. The two-hour period after a valid seller delivery notice controls operational confirmation/objection and case handling only. It does not create, release, suspend or defer the already-recognized RINOVYX fee.
+5. Any refund of the RINOVYX fee requires a valid legal/contractual basis and a separately authorized, auditable revenue reversal linked to the original journal. The 7% is not automatically refundable merely because an order is cancelled, rejected or not delivered; applicable consumer rights and valid refund obligations remain fully preserved.
+6. Delivery timing, method, place and cost are agreed directly between seller and buyer; RINOVYX does not set or manage those commercial terms.
+7. The buyer-facing label does not change the 7% rate, merchandise calculation basis, manual-only V1 payment method or the release gates. This amendment does not authorize live payments, migration execution, merge, release or deployment.
+8. The active wording version is `rinovyx-flat-7-percent-universal-categories-v6`; earlier terms, acceptance records and financial journals remain immutable. Sellers must accept the new wording version before the seller policy gate opens.
