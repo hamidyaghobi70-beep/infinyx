@@ -1,5 +1,7 @@
 # RINOVYX V1 — Buyer Platform Deposit Reconciliation and Revenue Recognition Contract
 
+> **SUPERSEDED FOR CURRENT PRODUCT REQUIREMENTS (2026-12-29):** This is a legacy engineering contract describing the buyer-paid deposit and two-hour workflow. The current V1 authority is `docs/product/RINOVYX-V1-LATEST-FOUNDER-OVERRIDE-2026-12-29.md`: buyer-facing 7% «کارمزد رینوویکس», manual receipt confirmation, seller-direct 93%, platform-share refund, and no two-hour commercial acceptance timer. Keep this contract for migration/audit context only until a reviewed forward-only implementation replaces it. Do not use it as the current UI/legal contract.
+
 **Revision:** 0.3.0  
 **Status:** CURRENT V1 ENGINEERING CONTRACT — DESIGN / PARTIAL IMPLEMENTATION; LIVE BANK FEED, REFUND EXECUTION AND FULL DELIVERY-DISPUTE WORKFLOW NOT IMPLEMENTED  
 **Decision date:** 2026-12-23

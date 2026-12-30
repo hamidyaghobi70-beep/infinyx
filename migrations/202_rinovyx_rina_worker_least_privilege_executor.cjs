@@ -127,29 +127,24 @@ exports.up = pgm => pgm.sql(`
     ON public.tenants
     TO infinyx_rina_worker_executor;
 
-  -- Lead upsert and its pending-row conflict guard.
-  GRANT SELECT (
-    lead_id, tenant_id, user_id, source, source_fingerprint,
-    observed_at, review_state
-  ) ON public.rinovyx_rina_leads
-    TO infinyx_rina_worker_executor;
-  GRANT INSERT (
-    lead_id, tenant_id, user_id, source, source_fingerprint, public_url,
-    observed_at, intent, category_match, seller_can_fulfil,
-    explicit_business_contact_invitation, score, priority, reasons,
-    review_state, expires_at
-  ) ON public.rinovyx_rina_leads
-    TO infinyx_rina_worker_executor;
-  GRANT UPDATE (
-    public_url, observed_at, intent, category_match, seller_can_fulfil,
-    explicit_business_contact_invitation, score, priority, reasons,
-    expires_at, updated_at
-  ) ON public.rinovyx_rina_leads
+  -- The tenants directory RLS policy also evaluates its user-membership
+  -- subquery. The executor receives only the three columns needed by that
+  -- policy; FORCE RLS still filters rows using the worker session context.
+  GRANT SELECT (tenant_id, internal_user_id, status)
+    ON public.tenant_memberships
     TO infinyx_rina_worker_executor;
 
-  GRANT INSERT (
-    event_id, tenant_id, user_id, lead_id, actor_user_id, event_type, metadata
-  ) ON public.rinovyx_rina_lead_events
+  -- Lead upsert uses INSERT .. ON CONFLICT DO UPDATE. Table-level privileges
+  -- are safe here because FORCE RLS and worker-specific SELECT/INSERT/UPDATE
+  -- policies constrain rows to enabled seller consent and pending leads.
+  GRANT SELECT, INSERT, UPDATE
+    ON public.rinovyx_rina_leads
+    TO infinyx_rina_worker_executor;
+
+  -- The only permitted event write is the worker's consent-scoped discovery
+  -- event, enforced by the table's FORCE RLS policy.
+  GRANT INSERT
+    ON public.rinovyx_rina_lead_events
     TO infinyx_rina_worker_executor;
 
   -- Approved source and append-only quota usage ledger.
@@ -193,8 +188,10 @@ exports.up = pgm => pgm.sql(`
   -- PostgreSQL grants the creating CREATEROLE identity an administrative
   -- membership in newly created roles. Remove both bootstrap memberships;
   -- only the temporary executor membership below is needed for ownership transfer.
+  -- Do not attempt to revoke the bootstrap-superuser ADMIN-only membership
+  -- PostgreSQL 16+ creates for a CREATEROLE role. The worker boundary below
+  -- explicitly permits only that non-SET/non-INHERIT grant.
   REVOKE rinovyx_rina_worker FROM CURRENT_USER;
-  REVOKE infinyx_rina_worker_executor FROM CURRENT_USER;
 
   GRANT infinyx_rina_worker_executor TO CURRENT_USER
     WITH SET TRUE, INHERIT FALSE;
@@ -318,6 +315,10 @@ exports.up = pgm => pgm.sql(`
       RAISE EXCEPTION 'Rina worker source registry column grants are incomplete';
     END IF;
 
+    -- PostgreSQL 16+ creates an ADMIN-only membership from the bootstrap
+    -- superuser to a CREATEROLE role's newly created role. The CREATEROLE
+    -- login cannot revoke that bootstrap grant. Permit only that exact
+    -- non-SET/non-INHERIT administrative row; every other membership fails.
     SELECT string_agg(
       format('member=%s role=%s grantor=%s admin=%s set=%s inherit=%s',
         pg_catalog.pg_get_userbyid(m.member),
@@ -328,8 +329,19 @@ exports.up = pgm => pgm.sql(`
       '; '
     ) INTO v_worker_memberships
     FROM pg_catalog.pg_auth_members m
-    WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
-       OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker');
+    JOIN pg_catalog.pg_roles grantor_role ON grantor_role.oid = m.grantor
+    WHERE (
+      m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
+      OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
+    )
+      AND NOT (
+        m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = session_user)
+        AND m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
+        AND m.admin_option = true
+        AND m.set_option = false
+        AND m.inherit_option = false
+        AND grantor_role.rolsuper = true
+      );
 
     IF v_worker_memberships IS NOT NULL THEN
       RAISE EXCEPTION 'Rina worker login must not inherit or grant any role membership: %', v_worker_memberships;
@@ -417,16 +429,33 @@ exports.up = pgm => pgm.sql(`
 
   REVOKE CREATE ON SCHEMA public FROM infinyx_rina_worker_executor;
   REVOKE SET OPTION FOR infinyx_rina_worker_executor FROM CURRENT_USER;
+  -- Remove the temporary membership granted by the migration role itself;
+  -- the separate bootstrap-superuser ADMIN-only row is not revocable here.
   REVOKE infinyx_rina_worker_executor FROM CURRENT_USER;
 
   DO $final_role_boundary$
   BEGIN
+    -- As above, allow only the bootstrap-superuser ADMIN-only membership
+    -- from the migration session to the executor role. It grants neither
+    -- role inheritance nor SET ROLE and cannot be revoked by the migrator.
     IF EXISTS (
-      SELECT 1 FROM pg_catalog.pg_auth_members m
-       WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
-          OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+      SELECT 1
+        FROM pg_catalog.pg_auth_members m
+        JOIN pg_catalog.pg_roles grantor_role ON grantor_role.oid = m.grantor
+       WHERE (
+         m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+         OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+       )
+         AND NOT (
+           m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = session_user)
+           AND m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+           AND m.admin_option = true
+           AND m.set_option = false
+           AND m.inherit_option = false
+           AND grantor_role.rolsuper = true
+         )
     ) THEN
-      RAISE EXCEPTION 'Rina executor role must have no remaining role memberships';
+      RAISE EXCEPTION 'Rina executor role has an unexpected role membership';
     END IF;
   END;
   $final_role_boundary$;

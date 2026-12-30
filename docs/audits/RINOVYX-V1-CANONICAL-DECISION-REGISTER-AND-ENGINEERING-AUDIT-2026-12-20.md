@@ -1,5 +1,7 @@
 # RINOVYX V1 — Canonical Decision Register & Engineering Audit
 
+> **LATEST OVERRIDE (2026-12-29):** For current V1 requirements, use `docs/product/RINOVYX-V1-LATEST-FOUNDER-OVERRIDE-2026-12-29.md`. Its manual 7% «کارمزد رینوویکس» model, seller-direct 93%, platform-share refund boundary, and retirement of the legacy two-hour workflow supersede conflicting deposit/timer language below. Historical decisions remain preserved for audit only; implementation reconciliation and exact-head acceptance are still open. Do not treat this register's older wording as current where it conflicts with the latest override.
+
 **تاریخ ثبت:** 2026-12-20  
 **مخزن مرجع:** `hamidyaghobi70-beep/infinyx`  
 **PR تصمیم‌های بنیان‌گذار:** [#337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337) — سابقه تصمیم‌ها؛ مرجع فعال یکپارچه‌سازی کد نیست.  

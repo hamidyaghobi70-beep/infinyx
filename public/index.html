@@ -418,7 +418,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="product-workflow" aria-labelledby="product-workflow-title">
         <div class="section-head"><h2 id="product-workflow-title">محصول‌های من</h2><span>محصول اضافه کن و محصول‌هات رو ببین</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول جدید</h3><div class="panel-sub">قیمت رو دقیق و با واحد پول فروشگاهت وارد کن.</div>
-          <form class="mvp-form" id="product-form"><label>اسم محصول<input name="name" maxlength="160" required></label><label>کد محصول (اختیاری)<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">بیعانه خرید ۷٪ است و پس از تأیید واقعی دریافت توسط مدیر مجاز، فوراً درآمد رینوویکس می‌شود؛ مهلت دو ساعته فقط وضعیت عملیاتی سفارش و اعتراض را تغییر می‌دهد و زمان شناسایی درآمد را عوض نمی‌کند. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
+          <form class="mvp-form" id="product-form"><label>اسم محصول<input name="name" maxlength="160" required></label><label>کد محصول (اختیاری)<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">کارمزد رینوویکس ۷٪ مبلغ کالا است و خریدار آن را هنگام ثبت خرید به روش دستی می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز، کارمزد درآمد رینوویکس می‌شود. زمان و روش تحویل با توافق خریدار و فروشنده است. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
         </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
@@ -455,7 +455,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       <section id="commission-workflow" aria-labelledby="commission-workflow-title">
         <div class="section-head"><h2 id="commission-workflow-title">سهم ۷٪ رینوویکس</h2><span>سهم ثابت رینوویکس: ۷٪</span></div>
         <article class="panel">
-          <div class="panel-sub">خریدار هنگام خرید ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز و ثبت `deposit_verified`، کل ۷٪ فوراً درآمد رینوویکس می‌شود. تحویل کالا و مهلت دو ساعته تأیید یا اعتراض فقط وضعیت عملیاتی سفارش و رسیدگی به پرونده را تغییر می‌دهند و زمان شناسایی درآمد را تغییر نمی‌دهند. فروشنده ۹۳٪ باقی‌مانده را مستقیم از خریدار می‌گیرد و ۷٪ دوم پرداخت نمی‌کنی.</div>
+          <div class="panel-sub">خریدار هنگام ثبت خرید ۷٪ کارمزد رینوویکس را به روش دستی می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز، این مبلغ درآمد رینوویکس است. فروشنده ۹۳٪ باقی‌مانده را مستقیم از خریدار دریافت می‌کند. زمان و روش تحویل با توافق مستقیم دو طرف است. در مرجوعی معتبر، رینوویکس کارمزد خودش را از سهم درآمدی خودش بازمی‌گرداند و فروشنده بابت آن از جیب پرداخت نمی‌کند.</div>
           <article class="panel" style="margin-top:14px">
             <h3>شرایط سهم رینوویکس</h3>
             <p class="panel-sub" id="commission-policy-basis">برای همه دسته‌های محصول، سهم رینوویکس ۷٪ است.</p>
@@ -497,7 +497,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <button class="action-button" type="button" id="seller-deposit-contract-accept" disabled hidden>پذیرش قرارداد کامل همکاری</button>
           </article>
           <h3>تقسیم مبلغ خرید</h3>
-          <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به رینوویکس می‌پردازد و بعد از اینکه دریافت واقعی این مبلغ بررسی و تأیید شد، ۷٪ درآمد رینوویکس می‌شه. فروشنده ۹۳٪ باقی‌مانده را مستقیماً از خریدار دریافت می‌کند. اعلام تحویل و پنجره دو ساعته تأیید یا اعتراض فقط برای وضعیت سفارش و رسیدگی به اختلاف هستند؛ این رویدادها درآمد ۷٪ را معلق، آزاد یا شناسایی نمی‌کنند. اگر طبق قانون لازم باشه سهم ۷٪ برگردونده بشه، اصلاح مالی با مجوز و همراه با سابقه اصلی ثبت می‌شه. حقوق قانونی خریدار درباره انصراف، کالای معیوب یا مغایر، ضمانت و مرجوعی محفوظ است.</p>
+          <p class="panel-sub">خریدار ۷٪ کارمزد رینوویکس را هنگام ثبت خرید به روش دستی می‌پردازد. پس از تأیید واقعی دریافت توسط مدیر مجاز، این مبلغ درآمد رینوویکس است. فروشنده ۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً از خریدار دریافت می‌کند. زمان، روش، محل و هزینه تحویل با توافق مستقیم خریدار و فروشنده مشخص می‌شود. در مرجوعی معتبر، رینوویکس کارمزد خودش را از سهم درآمدی خودش به خریدار برمی‌گرداند و فروشنده بابت آن از جیب پرداخت نمی‌کند. حقوق قانونی خریدار محفوظ است.</p>
           <p class="mvp-hint">این بخش فقط شرایط مالی رو توضیح می‌ده؛ قرارداد کامل همکاری جداست. پذیرش قرارداد اصلی بعد از تأیید هویت و بررسی حقوقی متن نهایی فعال می‌شه.</p>
         </article>
       </section>
@@ -1159,32 +1159,13 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         catch{setFormStatus("order-status","تغییر مرحله آماده‌سازی یا ارسال انجام نشد.","error");}
       }});
 
-      if(canUpdateOrders&&item.orderOrigin==="storefront"&&fulfillment==="dispatched")actions.push({label:"اعلام تحویل به خریدار",run:async()=>{
-        try{
-          const result=await api("/store/orders/"+encodeURIComponent(item.orderId)+"/delivery-notice?tenantId="+encodeURIComponent(selectedTenantId),"POST",{idempotencyKey:"delivery-notice:"+crypto.randomUUID()});
-          await loadDashboard(selectedTenantId);
-          const deadline=typeof result.deadlineAt==="string"?new Date(result.deadlineAt):null;
-          setFormStatus("order-status",deadline&&!Number.isNaN(deadline.getTime())?"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار تا "+deadline.toLocaleString("fa-IR")+" است.":"اعلام تحویل ثبت شد؛ مهلت پاسخ خریدار دو ساعت است.","success");
-        }catch(error){
-          if(error&&error.message==="delivery_notice_already_recorded"){
-            try{await loadDashboard(selectedTenantId);}catch{}
-            const replayPayload=error&&error.payload&&typeof error.payload==="object"?error.payload:{};
-            const replayDeadline=typeof replayPayload.deadlineAt==="string"?new Date(replayPayload.deadlineAt):null;
-            setFormStatus("order-status",replayDeadline&&!Number.isNaN(replayDeadline.getTime())
-              ?"اعلام تحویل قبلاً ثبت شده؛ مهلت پاسخ خریدار تا "+replayDeadline.toLocaleString("fa-IR")+" است."
-              :"اعلام تحویل قبلاً ثبت شده است؛ وضعیت سفارش به‌روز شد.","success");
-            return;
-          }
-          setFormStatus("order-status","ثبت اعلام تحویل انجام نشد؛ وضعیت سفارش و دسترسی را بررسی کنید.","error");
-        }
-      }});
       if(canReadOrders && item.orderOrigin==="storefront")actions.push({label:"پرونده‌های خریدار",run:async()=>{await loadOrderCases(item.orderId);}});
       if(hasSelectedCapability("canReadBuyerContact") && item.orderOrigin==="storefront")actions.push({label:"اطلاعات ارسال",run:async()=>{await loadOrderShippingDetails(item.orderId);}});
       if(canCancelOrders && (item.status==="draft"||item.status==="confirmed") && fulfillment!=="dispatched")actions.push({label:"لغو سفارش",run:async()=>{
         try{await api("/store/orders/"+encodeURIComponent(item.orderId)+"/cancel?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);}
         catch{setFormStatus("order-status","لغو سفارش انجام نشد.","error");}
       }});
-      makeRow(orderList,orderLabels[item.status]||item.status,(item.orderOrigin==="storefront"?"مبلغ کالا: ":"مبلغ سفارش: ")+item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment),actions);
+      makeRow(orderList,orderLabels[item.status]||item.status,(item.orderOrigin==="storefront"?"مبلغ کالا: ":"مبلغ سفارش: ")+item.currencyCode+" "+item.total+" · "+item.orderId.slice(0,8)+" · مرحله ارسال: "+({not_started:"شروع نشده",preparing:"در حال آماده‌سازی",dispatched:"ارسال شده؛ ادامه هماهنگی تحویل با خریدار",completed:"تحویل تکمیل شده"}[fulfillment]||fulfillment),actions);
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
@@ -1193,10 +1174,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
       $("commission-policy-confirm").checked=false;
-      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط بیعانه و کمیسیون پذیرفته شده است":"پذیرش شرایط بیعانه و کمیسیون";
+      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کارمزد رینوویکس پذیرفته شده است":"پذیرش شرایط کارمزد رینوویکس";
       $("commission-policy-accept").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
-      $("commission-policy-basis").textContent="اطلاعات شرایط بیعانه و کمیسیون هنوز از سرور دریافت نشده است.";
+      $("commission-policy-basis").textContent="اطلاعات شرایط کارمزد رینوویکس هنوز از سرور دریافت نشده است.";
       $("commission-policy-terms").textContent="";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
@@ -1313,7 +1294,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
       await loadDashboard(selectedTenantId);
-      setFormStatus("commission-policy-status","پذیرش شرایط بیعانه و کمیسیون با موفقیت ثبت شد.","success");
+      setFormStatus("commission-policy-status","پذیرش شرایط کارمزد رینوویکس با موفقیت ثبت شد.","success");
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
     finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
   });
@@ -1524,7 +1505,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",seller_contact_required_before_publish:"برای انتشار ویترین، شهر، شماره تماس و نشانی تحویل خصوصی فروشگاه را کامل کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کارمزد رینوویکس را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",seller_contact_required_before_publish:"برای انتشار ویترین، شهر، شماره تماس و نشانی تحویل خصوصی فروشگاه را کامل کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"نمایش فروشگاه انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });

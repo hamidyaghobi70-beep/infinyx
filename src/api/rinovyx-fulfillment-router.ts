@@ -118,56 +118,12 @@ export function createRinovyxFulfillmentRouter(
   });
 
   router.post("/store/orders/:orderId/delivery-notice", (request: Request, response: Response): void => {
-    const principal = getAuthenticatedPrincipal(request);
-    if (!principal) { response.status(401).json({ error: "unauthorized" }); return; }
-    const selectedTenant = tenantId(request, response);
-    if (!selectedTenant) return;
-    const orderId = request.params.orderId;
-    if (typeof orderId !== "string" || !UUID.test(orderId)) {
-      response.status(400).json({ error: "invalid_order_id" }); return;
+    if (!getAuthenticatedPrincipal(request)) {
+      response.status(401).json({ error: "unauthorized" });
+      return;
     }
-    const body: unknown = request.body;
-    if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some(key => key !== "idempotencyKey")) {
-      response.status(400).json({ error: "invalid_delivery_notice_fields" }); return;
-    }
-    const idempotencyKey = (body as Record<string, unknown>).idempotencyKey;
-    if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{16,96}$/u.test(idempotencyKey)) {
-      response.status(400).json({ error: "invalid_delivery_notice_idempotency_key" }); return;
-    }
-    const correlationId = randomUUID();
-    void runAuthorizedTenantOperation({
-      pool: tenantPool, principal, tenantId: selectedTenant, resourceTenantId: selectedTenant,
-      permission: "order.update", audit: { sink: auditSink, correlationId },
-      execute: async tx => {
-        if (!orderFulfillmentCapability) return { status: "core_unavailable" } as const;
-        const result = await orderFulfillmentCapability.recordDeliveryNotice(tx, principal, orderId, idempotencyKey);
-        if (result.status === "awaiting_buyer") {
-          await recordSecurityAuditEvent(auditSink, {
-            type: "privileged.action", outcome: "succeeded", correlationId,
-            actorUserId: principal.userId, tenantId: selectedTenant,
-            resourceType: "order.delivery_notice", resourceId: orderId
-          }, tx);
-        }
-        return result;
-      }
-    }).then(result => {
-      if (result.status === "core_unavailable") response.status(503).json({ error: "order_fulfillment_core_unavailable" });
-      else if (result.status === "awaiting_buyer") response.status(200).json(result);
-      else if (result.status === "not_found") response.status(404).json({ error: "order_not_found" });
-      else if (result.status === "not_dispatched") response.status(409).json({ error: "order_not_dispatched" });
-      else if (result.status === "seller_acceptance_required") response.status(409).json({ error: "seller_acceptance_required" });
-      else if (result.status === "buyer_credential_unavailable") response.status(409).json({ error: "buyer_delivery_credential_unavailable" });
-      else if (result.status === "unauthorized") response.status(403).json({ error: "delivery_notice_not_authorized" });
-      else if (result.status === "notice_already_recorded") response.status(409).json({
-        error: "delivery_notice_already_recorded",
-        ...(typeof result.noticeAt === "string" ? { noticeAt: result.noticeAt } : {}),
-        ...(typeof result.deadlineAt === "string" ? { deadlineAt: result.deadlineAt } : {})
-      });
-      else response.status(503).json({ error: "delivery_notice_unavailable" });
-    }).catch(error => fail(response, error));
+    response.status(410).json({ error: "platform_delivery_confirmation_retired" });
   });
-
 
   // Delivery timing is agreed directly between seller and buyer; the platform no longer
   // exposes a fixed-deadline or extension workflow.

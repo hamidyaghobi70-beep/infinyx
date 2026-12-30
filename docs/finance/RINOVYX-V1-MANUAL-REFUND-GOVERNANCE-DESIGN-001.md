@@ -1,5 +1,7 @@
 # RINOVYX V1 — Manual Refund Governance Design
 
+> **LATEST OVERRIDE (2026-12-29):** This document describes the earlier full-deposit refund design and is not the current product authority. The current rule is a valid return/refund of RINOVYX's own 7% commission share, funded from the platform's share; the seller must not reimburse RINOVYX out of pocket and the seller-direct 93% is excluded. Treat legacy full-deposit-only code and terminology as a reconciliation blocker, not as proof that the latest policy is implemented. See `docs/product/RINOVYX-V1-LATEST-FOUNDER-OVERRIDE-2026-12-29.md`.
+
 **Status:** implemented in the PR #365 integration candidate; exact-head CI/private-staging/legal acceptance remain separate gates. This document does not authorize live transfers or activation.  
 **Scope:** full refund of the RINOVYX 7% buyer deposit only  
 **Policy authority:** `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`  

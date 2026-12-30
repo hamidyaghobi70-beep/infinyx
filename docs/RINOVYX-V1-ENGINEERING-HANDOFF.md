@@ -1,11 +1,13 @@
 # RINOVYX V1 — Engineering Handoff
 
-**Last reviewed:** 2026-12-24  
+**Last reviewed:** 2026-12-29  
 **Repository:** `hamidyaghobi70-beep/infinyx`  
-**Working branch:** `integration/rinovyx-v1-staged-finance-20261222`  
-**Tracking PR:** [#365 — integrated V1 finance and deposit candidate](https://github.com/hamidyaghobi70-beep/infinyx/pull/365)  
+**Working branch:** `work/rinovyx-repair-gates-20261229`  
+**Tracking PR:** [#397 — RINA PostgreSQL repair and latest V1 reconciliation](https://github.com/hamidyaghobi70-beep/infinyx/pull/397)  
 **PR state at review:** Open, Draft, not merged  
 **Purpose:** Give the incoming engineer one unambiguous entry point. This is a handoff guide, not a declaration of production or pilot readiness.
+
+> **Important current-state warning:** PR #397 is an isolated Draft repair candidate, not a production baseline. PostgreSQL/CI/browser repair gates passed on SHA `74bdd4019a6e0719ef27bfb17400eb6b61f41f77`; subsequent documentation-only commits are being revalidated. The latest founder override is recorded, but legacy deposit/two-hour runtime behavior, fee-checkout/wallet remnants and refund semantics still require code/schema/API/UI/test reconciliation. Do not tell an incoming engineer that all defects are fixed or that V1 is launch-ready.
 
 ## 1. Start here — do not branch-hop
 
@@ -22,10 +24,11 @@ The integration branch is the current working candidate, not an approved product
 
 When documents conflict, use this order:
 
-1. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md), including its dated founder overrides — current founder decisions and known implementation gaps.
-2. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — current financial state machine and engineering contract.
-3. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — consolidated product scope, with all superseded financial timing removed.
-4. [Master requirements and decisions](rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consolidated requirements register; check its status labels and dated overrides.
+1. [Latest founder override — 2026-12-29](product/RINOVYX-V1-LATEST-FOUNDER-OVERRIDE-2026-12-29.md) — controlling current V1 payment, refund, delivery and scope decisions.
+2. [Canonical decision register and engineering audit](audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md) — historical decisions and dated overrides; latest override takes precedence.
+3. [Buyer deposit and commission reconciliation contract](architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md) — legacy implementation contract; conflicting deposit/two-hour semantics are superseded and require reconciliation.
+4. [Founder-approved current V1 model](product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md) — earlier consolidated model; use only where it does not conflict with the latest override.
+5. [Master requirements and decisions](rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consolidated requirements register; check its status labels and dated overrides.
 5. Domain-specific contracts under `docs/finance`, `docs/legal`, `docs/integration`, `docs/security`, and `docs/architecture`.
 6. This handoff and README are navigation aids; they do not override the decision records above.
 

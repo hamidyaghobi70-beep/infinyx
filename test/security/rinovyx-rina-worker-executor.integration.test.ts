@@ -44,7 +44,7 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       await fixtureClient.query("BEGIN");
       await fixtureClient.query("INSERT INTO public.users (id) VALUES ($1)", [userId]);
       await fixtureClient.query(
-        "INSERT INTO public.tenants (id, name, business_description, currency_minor_unit_exponent) VALUES ($1, $2, $3, 2)",
+        "INSERT INTO public.tenants (id, name, business_description, currency_code, currency_minor_unit_exponent) VALUES ($1, $2, $3, 'IRR', 2)",
         [tenantId, "Rina Worker Integration Store", "Isolated database integration fixture."]
       );
       await fixtureClient.query(
@@ -151,14 +151,21 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
     const memberships = await adminPool.query<{ count: string }>(`
       SELECT count(*)::text AS count
         FROM pg_catalog.pg_auth_members m
-       WHERE m.member IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+        JOIN pg_catalog.pg_roles member_role ON member_role.oid = m.member
+        JOIN pg_catalog.pg_roles granted_role ON granted_role.oid = m.roleid
+        JOIN pg_catalog.pg_roles grantor_role ON grantor_role.oid = m.grantor
+       WHERE (
+         member_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+         OR granted_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
        )
-          OR m.roleid IN (
-         SELECT oid FROM pg_catalog.pg_roles
-          WHERE rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
-       )
+         AND NOT (
+           member_role.rolname = 'rinovyx_migrator'
+           AND granted_role.rolname IN ('rinovyx_rina_worker','infinyx_rina_worker_executor')
+           AND grantor_role.rolsuper = true
+           AND m.admin_option = true
+           AND m.set_option = false
+           AND m.inherit_option = false
+         )
     `);
     expect(Number(memberships.rows[0]?.count)).toBe(0);
 
@@ -240,6 +247,15 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       events_select: boolean;
       usage_select: boolean;
       retry_state_select: boolean;
+      executor_membership_table_select: boolean;
+      executor_membership_tenant_id_select: boolean;
+      executor_membership_internal_user_id_select: boolean;
+      executor_membership_status_select: boolean;
+      executor_membership_role_select: boolean;
+      executor_leads_table_select: boolean;
+      executor_leads_table_insert: boolean;
+      executor_leads_table_update: boolean;
+      executor_events_table_insert: boolean;
       source_update: boolean;
       any_sequence_privilege: boolean;
       worker_can_connect: boolean;
@@ -259,6 +275,15 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_lead_events','SELECT') AS events_select,
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_usage_events','SELECT') AS usage_select,
              pg_catalog.has_table_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_source_retry_state','SELECT') AS retry_state_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.tenant_memberships','SELECT') AS executor_membership_table_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','tenant_id','SELECT') AS executor_membership_tenant_id_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','internal_user_id','SELECT') AS executor_membership_internal_user_id_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','status','SELECT') AS executor_membership_status_select,
+             pg_catalog.has_column_privilege('infinyx_rina_worker_executor','public.tenant_memberships','role','SELECT') AS executor_membership_role_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','SELECT') AS executor_leads_table_select,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','INSERT') AS executor_leads_table_insert,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_leads','UPDATE') AS executor_leads_table_update,
+             pg_catalog.has_table_privilege('infinyx_rina_worker_executor','public.rinovyx_rina_lead_events','INSERT') AS executor_events_table_insert,
              pg_catalog.has_column_privilege('rinovyx_rina_worker','public.rinovyx_rina_prospect_sources','enabled','UPDATE') AS source_update,
              EXISTS (
                SELECT 1 FROM pg_catalog.pg_class c
@@ -283,6 +308,15 @@ describePostgres("RINOVYX Rina worker executor PostgreSQL integration", () => {
       events_select: false,
       usage_select: false,
       retry_state_select: false,
+      executor_membership_table_select: false,
+      executor_membership_tenant_id_select: true,
+      executor_membership_internal_user_id_select: true,
+      executor_membership_status_select: true,
+      executor_membership_role_select: false,
+      executor_leads_table_select: true,
+      executor_leads_table_insert: true,
+      executor_leads_table_update: true,
+      executor_events_table_insert: true,
       source_update: false,
       any_sequence_privilege: false
     });

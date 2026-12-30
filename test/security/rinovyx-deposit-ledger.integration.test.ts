@@ -111,8 +111,8 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(fn.rows).toEqual([
       { proname: "rinovyx_auto_confirm_expired_delivery_windows", security_definer: true, can_execute: false },
       { proname: "rinovyx_quote_public_storefront_deposit", security_definer: true, can_execute: true },
-      { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: true },
-      { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: true },
+      { proname: "rinovyx_record_delivery_notice", security_definer: true, can_execute: false },
+      { proname: "rinovyx_submit_buyer_delivery_response", security_definer: true, can_execute: false },
       { proname: "rinovyx_submit_encrypted_deposit_order_intent", security_definer: true, can_execute: true },
       { proname: "rinovyx_submit_storefront_order_intent_with_attribution", security_definer: false, can_execute: true }
     ].sort((left, right) => left.proname.localeCompare(right.proname)));

@@ -6,7 +6,6 @@ import { createRinovyxSellerStoreCapability } from "./core/rinovyx-seller-store-
 import { createRinovyxOrderReadCapability } from "./core/rinovyx-order-read-capability.js";
 import { createRinovyxOrderDraftCapability } from "./core/rinovyx-order-draft-capability.js";
 import { createRinovyxOrderFulfillmentCapability } from "./core/rinovyx-order-fulfillment-capability.js";
-import { createRinovyxDeliveryDeadlineWorkerModule } from "./core/rinovyx-delivery-deadline-worker.js";
 import { createRinovyxRefundEvidenceCleanupWorkerModule } from "./core/rinovyx-refund-evidence-cleanup-worker.js";
 import { createRinovyxProductImageCleanupWorkerModule } from "./core/rinovyx-product-image-cleanup-worker.js";
 import { isRinovyxProductImageStorageConfigured } from "./storage/rinovyx-product-image-storage.js";
@@ -242,9 +241,7 @@ try {
       ...(rinaConversationCapability ? [rinaConversationCapability.module] : []),
       ...(rinaProspectWorkerModule ? [rinaProspectWorkerModule] : []),
       ...(sessionRevocationWorkerModule ? [sessionRevocationWorkerModule] : []),
-      ...(config.RINOVYX_DELIVERY_DEADLINE_WORKER_ENABLED
-        ? [createRinovyxDeliveryDeadlineWorkerModule(pool, logger)]
-        : []),
+      // The legacy two-hour buyer delivery-confirmation worker is retired for current V1.
       ...(financialWorkerPool
         ? [
             createRinovyxWalletReservationExpiryWorkerModule(financialWorkerPool, logger),

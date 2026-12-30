@@ -182,6 +182,14 @@ async function newPage(workspaceResponse, contextOptions = {}) {
   const page = await context.newPage();
   page.on("pageerror", error => console.error("BROWSER_PAGE_ERROR:", error.stack || error.message));
   page.on("console", message => { if (message.type() === "error") console.error("BROWSER_CONSOLE_ERROR:", message.text()); });
+  page.on("response", response => {
+    if (response.status() >= 400) {
+      console.error("BROWSER_HTTP_RESPONSE_ERROR:", response.status(), response.url());
+    }
+  });
+  page.on("requestfailed", request => {
+    console.error("BROWSER_REQUEST_FAILED:", request.url(), request.failure()?.errorText ?? "unknown");
+  });
   let dashboardFailure = null;
   let dashboardRequests = 0;
   let currentWorkspaceResponse = workspaceResponse;
@@ -413,7 +421,12 @@ async function newPage(workspaceResponse, contextOptions = {}) {
         status = 403; payload = { error: "csrf_rejected" };
       }
     }
-    if (status === 200 && path === "/api/store/receiving-details") {
+    if (status === 200 && path === "/api/store/storefront" && method === "GET") {
+      // Model an unpublished storefront without requiring a live public domain.
+      payload = { storefront: { slug: null, status: "draft", url: null, publishedAt: null } };
+    } else if (status === 200 && path === "/api/store/reviews" && method === "GET") {
+      payload = { reviews: [] };
+    } else if (status === 200 && path === "/api/store/receiving-details") {
       if (method === "GET") payload = apiState.receivingDetails;
       else if (method === "PATCH") {
         const body = request.postDataJSON();
@@ -889,7 +902,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
-    await page.locator("#order-list").getByText("ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار").waitFor();
+    await page.locator("#order-list").getByText("ارسال شده؛ ادامه هماهنگی تحویل با خریدار").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor({ state: "detached" });
@@ -971,7 +984,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
-    await page.locator("#order-list").getByText("ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار").waitFor();
+    await page.locator("#order-list").getByText("ارسال شده؛ ادامه هماهنگی تحویل با خریدار").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor({ state: "detached" });
