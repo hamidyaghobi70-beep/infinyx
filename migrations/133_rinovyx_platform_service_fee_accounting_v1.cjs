@@ -5,7 +5,7 @@ exports.shorthands = undefined;
  * immutable journal posting with immediate platform revenue recognition.
  * Historical policy snapshots and journal batches retain their old treatment.
  */
-exports.up = pgm => pgm.sql(\`
+exports.up = pgm => pgm.sql(`
   ALTER TABLE public.rinovyx_commission_category_rates
     DROP CONSTRAINT rinovyx_commission_category_code_check;
   ALTER TABLE public.rinovyx_commission_category_rates
@@ -204,7 +204,7 @@ exports.up = pgm => pgm.sql(\`
 
   COMMENT ON FUNCTION public.rinovyx_post_deposit_ledger_accounting() IS
     'Current V1 policy recognizes buyer-paid 7% platform service fee revenue immediately after verified receipt; valid refunds reverse only that platform fee. Historical snapshots retain legacy deposit-liability accounting. Seller 93% is outside the RINOVYX ledger.';
-\`);
+`);
 
 exports.down = () => {
   throw new Error('Migration 133 is forward-only to preserve immutable policy and financial journal evidence.');
