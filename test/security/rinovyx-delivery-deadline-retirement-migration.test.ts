@@ -23,7 +23,7 @@ describe("RINOVYX delivery deadline retirement migration 132", () => {
     expect(sql).toContain("RETURN false;");
     expect(sql).toContain("rinovyx_financial_worker");
     expect(sql.match(/REVOKE ALL ON FUNCTION/g)).toHaveLength(5);
-    expect(sql).toContain("FROM PUBLIC, infinyx_app");
+    expect(sql).toContain("FROM PUBLIC, infinyx_app, rinovyx_financial_worker");
   });
 
   it("fails closed if any expected legacy function is missing", () => {
