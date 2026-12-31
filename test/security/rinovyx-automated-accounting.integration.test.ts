@@ -351,7 +351,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
 
   it("posts current 7% fee and platform-only refunds through the real deposit-ledger INSERT trigger", async () => {
     const client = await admin.connect();
-    const tenantId = `platform-fee-trigger-\${randomUUID()}`;
+    const tenantId = `platform-fee-trigger-${randomUUID()}`;
     const orderId = randomUUID();
     const snapshotId = randomUUID();
     const declarationId = randomUUID();
