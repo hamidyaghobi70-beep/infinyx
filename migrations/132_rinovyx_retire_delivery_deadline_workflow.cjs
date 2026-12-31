@@ -30,6 +30,18 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)
     FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
 
+  CREATE OR REPLACE FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(
+    requested_limit integer DEFAULT 100
+  ) RETURNS integer
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $retired$
+  BEGIN
+    RETURN 0;
+  END;
+  $retired$;
+
   COMMENT ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text) IS
     'Retired by migration 132. Delivery method and timing are agreed directly by buyer and seller; historical evidence is retained.';
   COMMENT ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text) IS
@@ -59,6 +71,8 @@ exports.up = pgm => pgm.sql(`
 
   COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
     'Retired by migration 132. No automated delivery deadline or auto-confirmation; historical evidence is retained.';
+  COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
+    'Retired by migration 132. The function is a fail-closed no-op; RINOVYX no longer manages delivery deadlines or automatic confirmation.';
   COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
     'Retired by migration 132. Legacy delivery-triggered commission settlement is disabled; current V1 platform fee is not delivery-gated.';
   COMMENT ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) IS
