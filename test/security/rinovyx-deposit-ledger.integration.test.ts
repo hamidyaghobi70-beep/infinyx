@@ -255,7 +255,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     ]);
   });
 
-  it("permits explicit confirmation or an elapsed two-hour deadline before storefront share recognition", async () => {
+  it("retires the deadline worker and delivery-based share recognition", async () => {
     const trigger = await admin.query<{ tgname: string; table_name: string }>(
       `SELECT tgname, tgrelid::regclass::text AS table_name
          FROM pg_trigger
@@ -267,49 +267,40 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
       table_name: "rinovyx_deposit_ledger_events"
     }]);
 
-    const financialGuard = await admin.query<{ definition: string }>(
-      "SELECT pg_get_functiondef('public.guard_rinovyx_delivery_confirmation_financial_release()'::regprocedure) AS definition"
-    );
-    const normalizedFinancialGuard = financialGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedFinancialGuard).toContain("target_order_origin <> 'storefront'");
-    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'buyer_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_state is distinct from 'auto_confirmed'");
-    expect(normalizedFinancialGuard).toContain("workflow_deadline is null");
-    expect(normalizedFinancialGuard).toContain("workflow_deadline > new.occurred_at");
-
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedWorker).toContain("for update of orders skip locked");
-    expect(normalizedWorker).toContain("'auto_confirmed','system'");
-    expect(normalizedWorker).not.toContain("'buyer_receipt_confirmed'");
-
-    const ledgerGuard = await admin.query<{ definition: string }>(
-      "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
-    );
-    const normalizedLedgerGuard = ledgerGuard.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedLedgerGuard).toContain("workflow.state = 'auto_confirmed'");
-    expect(normalizedLedgerGuard).toContain("workflow.deadline_at <= new.occurred_at");
-    expect(normalizedLedgerGuard).toContain("buyer_received_at is null and not exists");
+    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedWorker).toContain("return 0");
+    expect(normalizedWorker).not.toContain("for update of orders skip locked");
+    expect(normalizedWorker).not.toContain("'auto_confirmed','system'");
 
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
-    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedSettlement).toContain("set_config('app.tenant_id', requested_tenant, true)");
-    expect(normalizedSettlement).toContain("coalesce(previous_tenant_context, '')");
-    expect(normalizedSettlement).toContain("'platform_share_recognized'");
-    expect(normalizedSettlement).toContain("'platform-share-recognized:' || requested_order::text");
-    expect(normalizedSettlement).toContain("source_operation = 'commission_settlement'");
+    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(normalizedSettlement).toContain("return false");
+    expect(normalizedSettlement).not.toContain("commission_settlement");
+    expect(normalizedSettlement).not.toContain("platform_share_recognized");
 
-    const buyerResponse = await admin.query<{ definition: string }>(
-      "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
-    );
-    const normalizedBuyerResponse = buyerResponse.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedBuyerResponse).toContain("rinovyx_submit_buyer_order_case");
-    expect(normalizedBuyerResponse).toContain("late_objection");
-    expect(normalizedBuyerResponse).toContain("for update");
+    const privileges = await admin.query<{
+      app_auto_confirm: boolean;
+      app_try_settle: boolean;
+      worker_auto_confirm: boolean;
+      worker_try_settle: boolean;
+    }>(`
+      SELECT
+        has_function_privilege('infinyx_app', 'public.rinovyx_auto_confirm_expired_delivery_windows(integer)', 'EXECUTE') AS app_auto_confirm,
+        has_function_privilege('infinyx_app', 'public.rinovyx_try_settle_commission(text,uuid)', 'EXECUTE') AS app_try_settle,
+        has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_auto_confirm_expired_delivery_windows(integer)', 'EXECUTE') AS worker_auto_confirm,
+        has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_try_settle_commission(text,uuid)', 'EXECUTE') AS worker_try_settle
+    `);
+    expect(privileges.rows).toEqual([{
+      app_auto_confirm: false,
+      app_try_settle: false,
+      worker_auto_confirm: false,
+      worker_try_settle: false
+    }]);
   });
 
   it("makes the storefront financial-release guard fail closed when the delivery workflow is missing", async () => {
@@ -324,28 +315,21 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     expect(normalized).toContain("raise exception");
   });
 
-  it("installs the explicit buyer-confirmation credential and idempotent replay ordering", async () => {
-    const buyerResponse = await admin.query<{ definition: string }>(
-      "SELECT pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition"
+  it("retains legacy buyer-response code only as inaccessible historical machinery", async () => {
+    const buyerResponse = await admin.query<{ app_can_execute: boolean; worker_can_execute: boolean; definition: string }>(
+      `SELECT
+         has_function_privilege('infinyx_app', 'public.rinovyx_submit_buyer_delivery_response(bytea,text,text)', 'EXECUTE') AS app_can_execute,
+         has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_submit_buyer_delivery_response(bytea,text,text)', 'EXECUTE') AS worker_can_execute,
+         pg_get_functiondef('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)'::regprocedure) AS definition`
     );
-    const normalized = buyerResponse.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    const replay = normalized.indexOf("return jsonb_build_object('status',prior_event.status,'replayed',true)");
-    const confirmedGuard = normalized.indexOf("if token_row.confirmed_at is not null then");
-    const buyerBranch = normalized.indexOf("elsif next_state = 'buyer_confirmed' then");
-    const credentialStamp = normalized.indexOf("set confirmed_at = now_at");
-    const ledgerWrite = normalized.indexOf("insert into public.rinovyx_deposit_ledger_events", credentialStamp);
-    expect(replay).toBeGreaterThan(-1);
-    expect(confirmedGuard).toBeGreaterThan(replay);
-    expect(buyerBranch).toBeGreaterThan(-1);
-    expect(credentialStamp).toBeGreaterThan(buyerBranch);
-    expect(ledgerWrite).toBeGreaterThan(credentialStamp);
+    expect(buyerResponse.rows[0]?.app_can_execute).toBe(false);
+    expect(buyerResponse.rows[0]?.worker_can_execute).toBe(false);
+    expect(buyerResponse.rows[0]?.definition).toContain("CREATE OR REPLACE FUNCTION");
 
     const worker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    const normalizedWorker = worker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(normalizedWorker).not.toContain("set confirmed_at");
-    expect(normalizedWorker).toContain("'auto_confirmed','system'");
+    expect(worker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase()).toContain("return 0");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
