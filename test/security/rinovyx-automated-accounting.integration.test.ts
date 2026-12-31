@@ -291,11 +291,17 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(sql).toContain("source_operation = 'commission_settlement'");
     expect(sql).not.toContain("seller_remaining_minor_units");
 
-    const trigger = await admin.query<{ definition: string }>(
-      "SELECT pg_get_functiondef('public.rinovyx_settle_after_delivery_transition()'::regprocedure) AS definition"
+    const trigger = await admin.query<{ trigger_exists: boolean; definition: string }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM pg_trigger
+          WHERE tgrelid = 'public.rinovyx_delivery_confirmation_workflows'::regclass
+            AND tgname = 'rinovyx_delivery_commission_settlement'
+            AND NOT tgisinternal
+       ) AS trigger_exists,
+       pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition`
     );
-    const triggerSql = trigger.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
-    expect(triggerSql).toContain("new.state in ('buyer_confirmed','auto_confirmed')");
+    expect(trigger.rows[0]?.trigger_exists).toBe(false);
+    expect(trigger.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase()).toContain("return false");
 
     const holdTriggers = await admin.query<{ tgname: string; table_name: string }>(
       `SELECT tgname, tgrelid::regclass::text AS table_name
