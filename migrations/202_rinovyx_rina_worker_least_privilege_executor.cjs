@@ -332,7 +332,7 @@ exports.up = pgm => pgm.sql(`
        OR (
          m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
          AND NOT (
-           m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+           m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = session_user)
            AND m.admin_option
            AND NOT m.set_option
            AND NOT m.inherit_option
@@ -439,7 +439,7 @@ exports.up = pgm => pgm.sql(`
           OR (
             m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
             AND NOT (
-              m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+              m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = session_user)
               AND m.admin_option
               AND NOT m.set_option
               AND NOT m.inherit_option
