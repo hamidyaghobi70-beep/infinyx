@@ -2,7 +2,7 @@
 
 **Status:** design and verification plan; not an implemented OS sandbox  
 **Repository baseline:** `main` at `63b89f271712f54850e4ce90882323323b33a92e`  
-**Reviewed PR head at document update:** `5ac03664fe11f13c301d5c30bbfd623ffae179d2`  
+**Reviewed PR head at document update:** `8db240654684fcdafede19dc3fb2c06f60dcfa71`  
 **Last source review:** 2026-12-31
 
 ## 1. Purpose and security boundary
@@ -110,8 +110,66 @@ A sandbox is not ready for production until all of the following are evidenced:
 - Operational logs/metrics expose sandbox creation, limit violations, termination and cleanup outcomes without leaking secrets.
 - An independent security review and deployment-specific evidence are recorded.
 
-## 7. Current decision
+## 7. Managed microVM candidate: Render Sandboxes
 
-**No sandbox implementation is claimed by this document.** The current process-isolated evaluator remains suitable only for trusted evaluator modules under the documented host trust model. Untrusted evaluator/plugin execution is blocked until a deployment-specific OS sandbox is implemented and verified.
+Current official Render documentation and product material identifies **Render Sandboxes** as a separate public-beta product for untrusted code. Render states that each sandbox runs in its own Firecracker microVM. This is materially different from the existing `pserv` Node service in `render.yaml`, and from placing another ordinary Docker service beside the application.
+
+Source references (reviewed 2026-12-31):
+
+- Render Sandboxes introduction: `https://render.com/docs/sandboxes` — managed ephemeral environments, public beta, and a documented current limitation that sandboxes cannot privately network to other Render services/datastores.
+- Sandbox configuration: `https://render.com/docs/sandboxes-creating` — configurable compute, runtime/idle timeouts, outbound network policy, custom image, file transfer and lifecycle.
+- Sandbox limits/pricing: `https://render.com/docs/sandboxes-limits` — available regions, compute plans, memory and CPU billing, concurrency and storage limits.
+- Render launch announcement: `https://render.com/blog/introducing-render-sandboxes` — each sandbox runs in its own Firecracker microVM; current region is Oregon.
+- Render safe-code guide: `https://render.com/articles/run-ai-generated-code-safely` — per-run disposable microVM, no secrets in guest, deny-all or allow-listed egress, hard command timeout and termination on all paths.
+- Render credential brokering: `https://render.com/docs/sandboxes-brokered-credentials` — credentials can be held outside the sandbox and injected only for matching HTTPS host/method/path requests; feature availability is early access and must be confirmed before relying on it.
+
+### Fit for RINOVYX
+
+| Requirement | Render Sandboxes evidence | RINOVYX decision |
+|---|---|---|
+| Stronger isolation than a child process/container | Firecracker microVM per sandbox | Strong candidate for untrusted code |
+| Per-run resource ceiling | Selectable CPU/RAM compute plan | Set smallest suitable plan and test observed limits |
+| Network denial | `deny-all` policy is supported | Mandatory default; do not inherit allow-all |
+| Egress allowlist | HTTPS hostname allowlist supported | Enable only for a documented task need |
+| No guest secrets | Architecture supports keeping control credentials in trusted host | Pass an empty/minimal env; never inject app, DB, OIDC or Render control-plane secrets |
+| Cleanup | Explicit termination; local filesystem is permanently deleted | Terminate in `finally` on success, error, timeout and cancellation |
+| Region | Documentation currently lists Oregon only | Latency, data residency and legal review required |
+| Private access to existing Render services | Not currently supported in the Sandboxes beta | Do not give the sandbox direct private access to RINOVYX BFF/Postgres |
+| Public ports | Exposed URLs are unauthenticated | Do not expose ports for the first RINOVYX integration |
+| Custom image user | Docker `USER` is ignored; commands start as root | Start user code through a reviewed privilege-dropping wrapper; test effective UID and capabilities |
+| Cost | Paid CPU and provisioned-memory usage | No sandbox creation or integration deploy without explicit cost approval |
+
+### Proposed integration shape
+
+1. **Trusted RINOVYX host:** authenticates the caller, validates tenant and operation scope, applies policy, creates a job ID and records an audit event. It alone holds the Render API key and application secrets.
+2. **Sandbox adapter:** a narrow Core Engine port with create/execute/upload/download/terminate operations. It accepts only validated, bounded job input and cannot expose general Render account management to RINA or evaluator code.
+3. **One disposable microVM per untrusted job:** create with the smallest suitable plan, short explicit runtime timeout, `networkPolicy: deny-all`, no exposed ports, and an empty environment unless a reviewed, non-secret value is essential.
+4. **Privilege-drop entrypoint:** the sandbox command wrapper drops from the documented default root execution context to a dedicated unprivileged user before running the submitted code. The test must prove the effective UID/GID and absence of unnecessary capabilities; if this cannot be demonstrated, do not admit untrusted code.
+5. **Bounded data exchange:** upload only the minimum input, enforce input/output byte and file-count limits, cap stdout/stderr, validate output as untrusted data, and do not mount or copy host paths.
+6. **Trusted-side audit and cleanup:** retain job metadata, policy decision, sandbox ID, timestamps, resource plan, exit status and cleanup result in the trusted host's audit path. Always terminate the sandbox in a `finally` path; reconcile orphaned sandboxes after host crashes.
+7. **No direct database path:** because private networking is not available to Sandboxes in the current beta, the guest must not connect directly to PostgreSQL or the private BFF. If a task truly requires a service, expose a narrow authenticated broker API through an approved route or wait for private networking; never expose broad database credentials.
+
+### Product constraints and cost gate
+
+Render Sandboxes is documented as public beta; APIs, defaults, limits and pricing can change. The currently documented region is Oregon. The default `1c-2g` plan provides 1 CPU and 2 GB RAM and is priced at $0.12 per CPU-hour plus $0.038 per hour for provisioned memory (equivalent to $0.019 per GB-hour). Actual CPU billing is based on CPU used; memory billing is based on provisioned memory. Suspended sandboxes are not billed for CPU or memory. These are published prices, not an estimate of RINOVYX monthly cost.
+
+A sandbox can default to allowing all outbound traffic, so every RINOVYX create request must explicitly set `deny-all` unless a reviewed allowlist is required. Sandbox exposed-port URLs are unauthenticated; no exposed port is needed for the initial job-runner design. Render's docs also state that sandbox commands start as root even if the imported image contains a Docker `USER` instruction. The integration must drop privileges before running user-controlled code and verify the result.
+
+### Additional acceptance tests for this candidate
+
+- Create a disposable test sandbox with explicit `deny-all`; prove DNS/HTTPS and non-HTTPS egress are blocked from inside it.
+- Verify no environment variables or mounted files contain RINOVYX application, database, OIDC or Render API credentials.
+- Verify the actual effective UID/GID and Linux capabilities of the user-code process after the privilege-dropping wrapper runs.
+- Run bounded CPU/memory stress probes only in the disposable sandbox; verify the selected compute plan and timeout terminate the task without affecting the trusted host.
+- Test timeout, caller cancellation, host crash/orphan reconciliation, malformed output, oversized output and failed file transfer.
+- Verify termination removes the sandbox and its local filesystem; ensure no snapshots are captured for user data unless separately approved.
+- Confirm the sandbox has no exposed ports and cannot reach private RINOVYX services.
+- Measure cold-start, execution latency and end-to-end cost with an explicitly approved small test budget before considering pilot use.
+
+This product is a candidate, not yet selected or integrated. Do not create sandbox groups, import images, create credentials, create sandboxes, or trigger a paid run without explicit user approval.
+
+## 8. Current decision
+
+**No RINOVYX sandbox integration is implemented or claimed by this document.** The current process-isolated evaluator remains suitable only for trusted evaluator modules under the documented host trust model. Untrusted evaluator/plugin execution is blocked until a deployment-specific OS sandbox is implemented and verified.
 
 No runtime source, deployment configuration, secrets, database, or external service is changed by this readiness plan.
