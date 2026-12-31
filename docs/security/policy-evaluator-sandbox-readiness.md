@@ -261,6 +261,15 @@ For each supported OS/runtime combination, the acceptance suite must demonstrate
 
 No adapter, sandbox, credential, deployment, or paid test is authorized by this design section.
 
+### 10.8 Current staging-host compatibility evidence
+
+The checked-in `render.yaml` describes the current private staging service as a Render `pserv` with Node runtime, Frankfurt region, Starter plan, and a standard `npm ci && npm run build` / `npm start` lifecycle. It does not declare a custom OCI image, a privileged supervisor, cgroup delegation, namespace configuration, seccomp profile, Job Object equivalent, or worker-side filesystem/network policy.
+
+This establishes only what the repository's deployment manifest configures; it does not prove which undocumented or provider-managed isolation features Render may expose to this service. The current manifest is therefore insufficient evidence to implement or claim a cgroup-based Linux adapter in the existing staging service.
+
+The separately documented Render Sandboxes candidate is not a drop-in replacement for this Frankfurt private Node service: the reviewed product documentation records a distinct managed sandbox product, a currently documented Oregon region, paid CPU/provisioned-memory usage, and no private networking from the sandbox to existing Render services in the beta. Do not route sandbox code directly to the private BFF/PostgreSQL, change regions, create a sandbox, or incur usage without an explicit deployment and cost decision. Until provider capability and integration topology are confirmed, keep the untrusted-code capability unavailable.
+
+
 ### 10.7 Repository implementation and CI readiness audit
 
 A recursive Git tree inspection of PR head `d519f2e47583c49d05410101a2383762b5d9ad44` found no native C/C++ source files, headers, Visual Studio project/solution files, CMake project, or other native build manifest. The repository's current CI workflows (`.github/workflows/ci.yml` and `.github/workflows/core-engine-v1.yml`) build and test the Node.js/TypeScript application; neither defines an MSVC/native launcher build or native Job Object test suite.
