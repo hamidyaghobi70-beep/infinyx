@@ -203,7 +203,7 @@ exports.up = pgm => pgm.sql(`
   $function$;
 
   COMMENT ON FUNCTION public.rinovyx_post_deposit_ledger_accounting() IS
-    'Current V1 policy recognizes buyer-paid 7% platform service fee revenue immediately after verified receipt; valid refunds reverse only that platform fee. Historical snapshots retain legacy deposit-liability accounting. Seller 93% is outside the RINOVYX ledger.';
+    'Current V1 policy recognizes buyer-paid 7% platform service fee revenue immediately after verified receipt; valid refunds reverse only that platform fee. Historical policy snapshots retain legacy deposit-liability accounting. Seller 93% is outside the RINOVYX ledger.';
 `);
 
 exports.down = () => {
