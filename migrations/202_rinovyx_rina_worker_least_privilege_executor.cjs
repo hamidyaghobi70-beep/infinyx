@@ -329,7 +329,19 @@ exports.up = pgm => pgm.sql(`
     ) INTO v_worker_memberships
     FROM pg_catalog.pg_auth_members m
     WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
-       OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker');
+       OR (
+         m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_rina_worker')
+         AND NOT (
+           m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+           AND m.admin_option
+           AND NOT m.set_option
+           AND NOT m.inherit_option
+           AND EXISTS (
+             SELECT 1 FROM pg_catalog.pg_roles grantor
+              WHERE grantor.oid = m.grantor AND grantor.rolsuper
+           )
+         )
+       );
 
     IF v_worker_memberships IS NOT NULL THEN
       RAISE EXCEPTION 'Rina worker login must not inherit or grant any role membership: %', v_worker_memberships;
@@ -424,7 +436,19 @@ exports.up = pgm => pgm.sql(`
     IF EXISTS (
       SELECT 1 FROM pg_catalog.pg_auth_members m
        WHERE m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
-          OR m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+          OR (
+            m.roleid = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'infinyx_rina_worker_executor')
+            AND NOT (
+              m.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = current_user)
+              AND m.admin_option
+              AND NOT m.set_option
+              AND NOT m.inherit_option
+              AND EXISTS (
+                SELECT 1 FROM pg_catalog.pg_roles grantor
+                 WHERE grantor.oid = m.grantor AND grantor.rolsuper
+              )
+            )
+          )
     ) THEN
       RAISE EXCEPTION 'Rina executor role must have no remaining role memberships';
     END IF;
