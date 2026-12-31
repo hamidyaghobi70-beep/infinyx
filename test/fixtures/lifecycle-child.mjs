@@ -78,7 +78,9 @@ if (mode === "ipc") {
   });
 }
 
-if (mode === "startup" && !runtime.server.listening) {
+if (mode === "startup-hang") {
+  // Deliberately no server handle: initialization has not settled.
+} else if (mode === "startup" && !runtime.server.listening) {
   // The real signal interrupted startup; shutdown owns the eventual process exit.
   await new Promise(() => undefined);
 } else {
