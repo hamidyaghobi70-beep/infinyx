@@ -115,11 +115,11 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "شرایط بیعانه و کمیسیون فروشنده");
+  const depositTermsTitle = create("h2", "", "شرایط کارمزد خدمات رینوویکس");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و کمیسیون ثابت ۷٪"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد خدمات ثبت سفارش ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین و زیرساخت سفارش را بدون اشتراک ماهانه در اختیارت می‌گذارد. خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد. پس از تکمیل موفق سفارش، همین مبلغ بابت کمیسیون ۷٪ فروشنده منظور می‌شود و کمیسیون دوم از فروشنده دریافت نمی‌شود. متن زیر شرایط بیعانه و کمیسیون است؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، بازارچه و ابزار بازاریابی RINA را در اختیار فروشنده می‌گذارد. خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. پس از تأیید دستی دریافت وجه، کارمزد درآمد رینوویکس است. زمان و روش تحویل با توافق مستقیم طرفین تعیین می‌شود و رینوویکس مهلت خودکار ندارد. نسخهٔ حقوقی و مالی منطبق با این مدل هنوز منتشر نشده؛ پذیرش شرایط تا انتشار آن غیرفعال است.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
@@ -375,13 +375,13 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-eight-categories-v1") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v6") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
-        ? "پذیرش سیاست بیعانه و کمیسیون ۷٪ برای این فروشگاه ثبت شده است. پذیرش مستقل قرارداد بیعانه همچنان جداگانه لازم است."
-        : "نسخه شرایط بیعانه و کمیسیون ۷٪ بارگذاری شد؛ پذیرش سیاست و قرارداد همکاری باید جداگانه ثبت شوند.");
+        ? "پذیرش سیاست کارمزد خدمات ۷٪ برای این فروشگاه ثبت شده است."
+        : "نسخهٔ منطبق شرایط کارمزد خدمات هنوز منتشر نشده است؛ پذیرش فعلاً غیرفعال است.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"

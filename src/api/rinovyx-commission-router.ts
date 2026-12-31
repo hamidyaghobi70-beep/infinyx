@@ -93,6 +93,14 @@ export function createRinovyxCommissionRouter(pool: Pool): Router {
   // must not create a second seller-paid commission obligation.
   router.use((request: Request, response: Response, next) => {
     const path = request.path;
+    const supersededPolicy =
+      (request.method === "GET" && path === "/commission/policy") ||
+      (request.method === "POST" && path === "/commission/policy/accept");
+    if (supersededPolicy) {
+      if (!getAuthenticatedPrincipal(request)) { response.status(401).json({ error: "unauthorized" }); return; }
+      response.status(410).json({ error: "commission_policy_superseded" });
+      return;
+    }
     const disabled =
       (request.method === "POST" && (
         path === "/commission/rates" ||

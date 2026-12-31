@@ -2538,7 +2538,7 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the 7% buyer-deposit model and retires legacy seller-remittance and campaign APIs under RLS", async () => {
+  it("fails closed on the superseded commission policy and retires legacy seller-remittance and campaign APIs under RLS", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
@@ -2554,7 +2554,12 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use("/api", createAuthenticatedApiRouter());
 
     const policy = await request(app).get("/api/commission/policy").query({ tenantId: tenantA });
-    expect(policy.status, JSON.stringify(policy.body)).toBe(200);
+    expect(policy.status, JSON.stringify(policy.body)).toBe(410);
+    expect(policy.body).toEqual({ error: "commission_policy_superseded" });
+    const retiredPolicyAcceptance = await request(app).post("/api/commission/policy/accept")
+      .query({ tenantId: tenantA }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
+    expect(retiredPolicyAcceptance.status).toBe(410);
+    expect(retiredPolicyAcceptance.body).toEqual({ error: "commission_policy_superseded" });
 
     const orderId = randomUUID();
     const statementId = randomUUID();

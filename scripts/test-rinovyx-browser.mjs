@@ -749,7 +749,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
-    await page.locator("#order-list").getByText("ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار").waitFor();
+    await page.locator("#order-list").getByText("ارسال شده؛ زمان و روش تحویل با خریدار هماهنگ می‌شود").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor({ state: "detached" });
@@ -826,7 +826,7 @@ try {
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "preparing");
     await page.locator("#order-list").getByRole("button", { name: "ثبت ارسال" }).click();
-    await page.locator("#order-list").getByText("ارسال شده؛ منتظر اعلام تحویل و تأیید خریدار").waitFor();
+    await page.locator("#order-list").getByText("ارسال شده؛ زمان و روش تحویل با خریدار هماهنگ می‌شود").waitFor();
     assert.equal(apiState.orders[0].fulfillmentStatus, "dispatched");
     assert.equal(apiState.orders[0].status, "confirmed");
     await page.locator("#order-list").getByRole("button", { name: "تکمیل سفارش" }).waitFor({ state: "detached" });
