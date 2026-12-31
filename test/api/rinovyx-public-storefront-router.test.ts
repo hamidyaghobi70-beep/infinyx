@@ -234,7 +234,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain("کد پیگیری سفارش");
     expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
+    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را خریدار مستقیماً طبق توافق با فروشنده پرداخت می‌کند.");
     expect(response.text).toContain("حقوق قانونی خریدار و الزامات قانونی مرجوعی محفوظ است.");
     expect(response.text).toContain("در صورت مرجوعی معتبر، رینوویکس فقط کارمزد دریافتی خودش را طبق ضوابط بازمی‌گرداند");
 
@@ -269,7 +269,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست");
 
 
-    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
+    expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را خریدار مستقیماً طبق توافق با فروشنده پرداخت می‌کند");
 
     expect(response.text).not.toContain("پرداخت فقط هنگام تحویل");
   });
