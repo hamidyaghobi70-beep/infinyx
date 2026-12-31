@@ -40,6 +40,15 @@ describe("RINOVYX universal 7% platform service-fee accounting migration 133", (
     expect(sql).not.toContain("seller_remaining_minor_units");
   });
 
+  it("serializes concurrent refund events before ledger validation", () => {
+    const sql = sqlText();
+    expect(sql).toContain("CREATE FUNCTION public.lock_rinovyx_deposit_refund_order()");
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain("CREATE TRIGGER rinovyx_00_platform_fee_refund_order_lock");
+    expect(sql).toContain("WHEN (NEW.event_type IN ('refund_initiated', 'refund_completed'))");
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.lock_rinovyx_deposit_refund_order() FROM PUBLIC, infinyx_app");
+  });
+
   it("preserves historical accounting paths and is forward-only", () => {
     const sql = sqlText();
     expect(sql).toContain("'deposit_received'");
