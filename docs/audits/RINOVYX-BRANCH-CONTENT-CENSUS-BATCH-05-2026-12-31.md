@@ -1,0 +1,535 @@
+# RINOVYX Branch Content Census — Batch 05
+
+Date: 2026-12-31
+Repository: hamidyaghobi70-beep/infinyx
+Scope: branches 49–60 from the 484-branch inventory snapshot.
+Method: recursive Git tree path census; no semantic content review implied.
+Preservation: no branch, file, commit, tag, or history was deleted or modified.
+
+## Summary
+- Branches examined: 12
+- Complete tree responses: 12/12
+- Blob occurrences (not deduplicated): 1314
+- Heuristic documentation-like path occurrences: 448
+
+Path matching is heuristic and does not prove document contents, implementation status, or test results.
+
+## Branch inventory
+
+### docs/core-engine-termux-diagnostic-2026-12-05
+- Commit: `bae603d5d16efdc3f5be7cbf0b7264c88889f9b9`
+- Tree entries: 127; blobs: 102; truncated: false
+- Documentation-like paths: 26
+  - `README.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/audits/f01-existing-database-inspection.md`
+  - `docs/core-engine/termux-diagnostic-2026-12-05.md`
+  - `docs/decisions/f01-audit-storage-founder-decision.md`
+  - `docs/decisions/private-alpha-trust-boundary-founder-decision.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/f01-protected-operation-audit-integration-addendum.md`
+  - `docs/engineering/f01-sqlite-audit-persistence-contract.md`
+  - `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/protected-operation-shutdown-contract.md`
+  - `docs/engineering/shutdown-timeout-contract-v6-consolidated-draft.md`
+  - `docs/engineering/sqlite-memory-operational-boundaries.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/release/core-private-alpha-readiness-gates.md`
+  - `docs/release/private-alpha-operator-trust-profile.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+
+### docs/core-engine-v1-release-gate-matrix-2026-12-03
+- Commit: `c9a513f029bf7ee27f069e3ff924179956b9c0be`
+- Tree entries: 101; blobs: 80; truncated: false
+- Documentation-like paths: 18
+  - `README.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/releases/core-engine-v1-independent-review-package.md`
+  - `docs/releases/core-engine-v1-rc-readiness.md`
+  - `docs/releases/core-engine-v1-release-gate-matrix.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/security-boundaries.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+
+### docs/core-integration-map-r0.1.0
+- Commit: `270c4e58a850556f15aaac71c5530c80a9ffd658`
+- Tree entries: 31; blobs: 22; truncated: false
+- Documentation-like paths: 20
+  - `README.md`
+  - `docs/README.md`
+  - `docs/architecture/INFINYX-AM-AN-ARCHITECTURE-DECISION-BRIEF-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-AN-DEPENDENCY-REQUIREMENTS-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-AN-SOURCE-TRACE-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-BI-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AN-AI-PLATFORM-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AUTO-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-003-R0.5.md`
+  - `docs/architecture/INFINYX-INTEGRATED-ARCHITECTURE-REFERENCE-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-WFINT-ARCH-001-R0.1.0.md`
+  - `docs/engineering/INFINYX-CORE-INTEGRATION-MAP-001-R0.1.0.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/INFINYX-AM-AN-AP-CONSISTENCY-REVIEW-001-R0.1.0.md`
+  - `docs/governance/INFINYX-ARCH-CONSISTENCY-REVIEW-001-R0.1.0.md`
+  - `docs/governance/INFINYX-AUDIT-GOVERNANCE-001.md`
+  - `docs/governance/INFINYX-FOUNDER-ARCH-GOVERNANCE-001-R0.1.0.md`
+  - `docs/governance/INFINYX-FOUNDER-DECISION-REGISTER-001-R0.1.0.md`
+  - `docs/governance/INFINYX-OPEN-PR-RECONCILIATION-001-R0.1.0.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/defer-independent-human-review-to-project-end
+- Commit: `1af1c773044ada052a9a294e8a5b70e810940119`
+- Tree entries: 12; blobs: 5; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/decisions/2026-11-29-consolidated-independent-human-review.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/e2-02-trusted-principal-2026-11-16
+- Commit: `29bf6d985f51aad76c5a5a0805a85883a5b13fcc`
+- Tree entries: 7; blobs: 3; truncated: false
+- Documentation-like paths: 3
+  - `README.md`
+  - `docs/architecture/stages/E2-02-TRUSTED-PRINCIPAL-ARCHITECTURE.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/evidence-first-no-assumptions-20261228
+- Commit: `540d9624262d29a3024ea3e9d8851f02fc928186`
+- Tree entries: 860; blobs: 800; truncated: false
+- Documentation-like paths: 198
+  - `README.md`
+  - `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/FIN-001-RINOVYX-FINANCIAL-DOMAIN-ARCHITECTURE.md`
+  - `docs/architecture/FIN-002-RINOVYX-SUBSCRIPTION-BILLING-ARCHITECTURE.md`
+  - `docs/architecture/FIN-003-RINOVYX-AI-USAGE-QUOTA-ARCHITECTURE.md`
+  - `docs/architecture/FIN-004-RINOVYX-AI-COST-RECONCILIATION.md`
+  - `docs/architecture/FIN-005-RINOVYX-COMMISSION-BILLING-INTEGRATION.md`
+  - `docs/architecture/FIN-006-RINOVYX-INVOICE-PAYMENT-ARCHITECTURE.md`
+  - `docs/architecture/FIN-007-RINOVYX-FINANCIAL-LEDGER-AUDIT.md`
+  - `docs/architecture/FIN-008-RINOVYX-FINANCIAL-FAILURE-RECOVERY.md`
+  - `docs/architecture/FIN-009-RINOVYX-FINANCIAL-SECURITY-TENANT-ISOLATION.md`
+  - `docs/architecture/FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md`
+  - `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`
+  - `docs/architecture/RINOVYX-AI-AGENT-GOVERNANCE-AND-USAGE-LEDGER-CONTRACT.md`
+  - `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-ARCHITECTURE-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CATEGORY-COMMISSION-IMPLEMENTATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CORE-ORDER-DRAFT-CAPABILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-07-AI-QUOTA-POLICY-PROPOSAL-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-08-AI-FAILURE-RECOVERY-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`
+  - `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-CONTRACT-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-EXECUTION-SEQUENCE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-READINESS-REPORT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md`
+  - `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
+  - `docs/architecture/RINOVYX-HYBRID-REVENUE-ARCH-001.md`
+  - `docs/architecture/RINOVYX-IOS-PWA-COMPATIBILITY.md`
+  - `docs/architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md`
+  - `docs/architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md`
+  - `docs/architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md`
+  - `docs/architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-IMPLEMENTATION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-VERIFICATION-TRIGGER.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-DETERMINISTIC-CALCULATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TRUSTED-INPUT-ADAPTER-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-03-CONSUMER-COMPATIBILITY-AND-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-SCHEMA-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md`
+  - `docs/architecture/RINOVYX-PRIVATE-PRODUCT-IMAGE-STORAGE.md`
+  - `docs/architecture/RINOVYX-SINGLE-CORE-INTEGRATION-DEPENDENCY-MATRIX-20261217.md`
+  - `docs/architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PG-TEST-PLAN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-POSTGRES-ADAPTER-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql`
+  - `docs/architecture/RINOVYX-TRUSTED-STOREFRONT-ATTRIBUTION-SPEC-001.md`
+  - `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+  - `docs/architecture/TENANT-TRANSACTION-RELIABILITY-DESIGN-001.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/audits/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-INTEGRATION-AUDIT-001.md`
+  - `docs/audits/RINOVYX-SELLER-PANEL-UX-AND-CAPABILITY-MAP.md`
+  - `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`
+  - `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`
+  - `docs/audits/RINOVYX-V1-PILOT-ORDER-COMMISSION-COMPATIBILITY-AUDIT-001.md`
+  - `docs/audits/RINOVYX-V1-SCOPE-INVENTORY-AND-VERSION-BOUNDARY-20261219.md`
+  - `docs/audits/RINOVYX-V1-SELLER-PANEL-13-ITEM-IMPLEMENTATION-AUDIT.md`
+  - `docs/audits/f01-existing-database-inspection.md`
+  - `docs/brand/RINOVYX-OFFICIAL-LOGO.md`
+  - `docs/decisions/DEC-IR-001-v1-iran-rial-monetary-boundary.md`
+  - `docs/decisions/f01-audit-storage-founder-decision.md`
+  - `docs/decisions/private-alpha-trust-boundary-founder-decision.md`
+  - `docs/engineering/EVIDENCE-FIRST-NO-ASSUMPTIONS-POLICY.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/f01-protected-operation-audit-integration-addendum.md`
+  - `docs/engineering/f01-sqlite-audit-persistence-contract.md`
+  - `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/protected-operation-shutdown-contract.md`
+  - `docs/engineering/shutdown-timeout-contract-v6-consolidated-draft.md`
+  - `docs/engineering/sqlite-memory-operational-boundaries.md`
+  - `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`
+  - `docs/finance/RINOVYX-V1-BANK-FEED-PROVIDER-DUE-DILIGENCE.md`
+  - `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`
+  - `docs/finance/RINOVYX-V1-SELLER-DIRECT-PAYMENT-DETAILS.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/infrastructure/RINOVYX-DOMAIN-001.md`
+  - `docs/integration/RINOVYX-V1-EXTERNAL-CONNECTION-MATRIX.md`
+  - `docs/integration/RINOVYX-V1-STAGED-INTEGRATION-PLAN.md`
+  - `docs/integration/RINOVYX-V1-STAGING-READINESS.md`
+  - `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/legal/RINOVYX-V1-IRAN-LEGAL-TAX-READINESS-MEMO.md`
+  - `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/openapi/rinovyx-public-marketing-api-v1.yaml`
+  - `docs/operations/PRODUCTION-READINESS-GATES.md`
+  - `docs/operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md`
+  - `docs/operations/RINOVYX-FREE-NEON-STAGING-MIGRATIONS.md`
+  - `docs/operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md`
+  - `docs/operations/RINOVYX-NEON-ENVIRONMENT-INVENTORY.md`
+  - `docs/operations/RINOVYX-STAGING-RUNTIME-001.md`
+  - `docs/privacy/RINOVYX-V1-DATA-RETENTION-AND-DELETION-POLICY.md`
+  - `docs/product/RINOVYX-ADMIN-NOTIFICATION-V1.md`
+  - `docs/product/RINOVYX-CHARACTER-UNIVERSE-ROADMAP.md`
+  - `docs/product/RINOVYX-COMMISSION-DISPUTE-R0.1.md`
+  - `docs/product/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`
+  - `docs/product/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md`
+  - `docs/product/RINOVYX-MARKETING-AGENT-ZERO-AI-SPEND-POLICY.md`
+  - `docs/product/RINOVYX-MASTER-ECOSYSTEM-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md`
+  - `docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md`
+  - `docs/product/RINOVYX-PLAN-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`
+  - `docs/product/RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md`
+  - `docs/product/RINOVYX-SMART-MARKETING-AGENT-STRATEGY-ENGINE-CONTRACT.md`
+  - `docs/product/RINOVYX-SUSPENSION-RUNTIME-R0.1.md`
+  - `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
+  - `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md`
+  - `docs/product/RINOVYX-V1-ZERO-COST-COMPANIONS.md`
+  - `docs/product/rinovyx-v1-marketplace-policy.md`
+  - `docs/product/rinovyx-v1-three-assistants-contract.md`
+  - `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md`
+  - `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md`
+  - `docs/release/RINOVYX-V1-TEN-STORE-PILOT-PRODUCT-AND-GROWTH-MODEL.md`
+  - `docs/release/RINOVYX-V1.0-PILOT-PRODUCT-ENTITLEMENT.md`
+  - `docs/release/core-private-alpha-readiness-gates.md`
+  - `docs/release/private-alpha-operator-trust-profile.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/rinovyx-agentic-marketing-engine-product.md`
+  - `docs/rinovyx-architecture-ownership-and-provider-independence.md`
+  - `docs/rinovyx-growth-infrastructure-architecture.md`
+  - `docs/rinovyx-marketing-agent-architecture.md`
+  - `docs/rinovyx-marketing-agent-five-modules.md`
+  - `docs/rinovyx-marketing-architecture-decisions.md`
+  - `docs/rinovyx-marketing-intelligence-v1.md`
+  - `docs/rinovyx-marketing-language-model.md`
+  - `docs/rinovyx-marketing-persian-quality-gate.md`
+  - `docs/rinovyx-public-marketing-api-v1-contract.md`
+  - `docs/rinovyx-public-marketing-api-v1-quickstart.md`
+  - `docs/rinovyx/RINA-AGENTIC-MARKETING-V1-CONTRACT.md`
+  - `docs/rinovyx/RINA-CUSTOMER-ACQUISITION-AND-SALES-AGENT-V1.md`
+  - `docs/rinovyx/RINA-LOCAL-MODEL-ONE-HOUR-DEPLOYMENT-RUNBOOK.md`
+  - `docs/rinovyx/RINA-VISUAL-IDENTITY.md`
+  - `docs/rinovyx/RINOVYX-GROWTH-ENGINE-V1-SPEC.md`
+  - `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`
+  - `docs/rinovyx/RINOVYX-MISSION-10-PILOT-PLAN.md`
+  - `docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md`
+  - `docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md`
+  - `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`
+  - `docs/rinovyx/RINOVYX-VIP-EVIDENCE-AND-APPROVAL-CONTRACT.md`
+  - `docs/rinovyx/RINOVYX-VIP-PROGRESSION-IMPLEMENTATION.md`
+  - `docs/rinovyx/creative/gap-ba-hamid-va-rina-reference.md`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.css`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.html`
+  - `docs/security/INFINYX-SECURITY-FOUNDATION-001.md`
+  - `docs/security/KEYCLOAK-LOCAL-OIDC-TEST-PLAN.md`
+  - `docs/security/PLATFORM-FINANCE-MFA-STEP-UP-001.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/RINOVYX-PLATFORM-AUTHORIZATION-ARCH-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-DESIGN-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-OPERATIONS.md`
+  - `docs/security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
+  - `docs/security/RINOVYX-V1-BUYER-CONTACT-ENCRYPTION-KEY-OPERATIONS.md`
+  - `docs/security/RINOVYX-V1-MEDIATED-CHECKOUT-SECURITY-GATE.md`
+  - `docs/security/RINOVYX-V1-SELLER-BANK-DETAILS-KEY-OPERATIONS.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/security/tenant-authorization-policy-v1.md`
+  - `docs/security/tenant-invitation-lifecycle-v1.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+  - `docs/strategy/RINOVYX-RM10-SELLER-GROWTH-AND-RINA-ROADMAP-20261218.md`
+  - `docs/strategy/RINOVYX-STRATEGIC-COMPASS-AND-DECISION-GATES.md`
+
+### docs/fin-drafts-batch-01
+- Commit: `b7f8c3c0607e3a7820d5a1d11384bced93463e83`
+- Tree entries: 81; blobs: 72; truncated: false
+- Documentation-like paths: 70
+  - `README.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/FIN-258-external-services-integration-governance.md`
+  - `docs/governance/FIN-DRAFT-BATCH-STATUS.md`
+  - `docs/governance/FIN-MASTER-INDEX.md`
+  - `docs/governance/FIN-SOURCE-RECOVERY-REGISTER.md`
+  - `docs/governance/fin/FIN-193-ai-knowledge-governance.md`
+  - `docs/governance/fin/FIN-194-ai-tool-access-permission-governance.md`
+  - `docs/governance/fin/FIN-195-ai-tool-gateway-architecture-governance.md`
+  - `docs/governance/fin/FIN-196-ai-agent-task-execution-async-work-governance.md`
+  - `docs/governance/fin/FIN-197-ai-agent-task-queue-scheduling-governance.md`
+  - `docs/governance/fin/FIN-198-ai-agent-task-recovery-resilience-governance.md`
+  - `docs/governance/fin/FIN-199-ai-agent-observability-monitoring-governance.md`
+  - `docs/governance/fin/FIN-200-ai-agent-execution-data-security-protection-governance.md`
+  - `docs/governance/fin/FIN-201-ai-privacy-data-lifecycle-governance.md`
+  - `docs/governance/fin/FIN-202-ai-data-provenance-integrity-quality-governance.md`
+  - `docs/governance/fin/FIN-203-ai-data-ingestion-processing-governance.md`
+  - `docs/governance/fin/FIN-204-ai-data-storage-recovery-retention-governance.md`
+  - `docs/governance/fin/FIN-205-ai-data-versioning-change-governance.md`
+  - `docs/governance/fin/FIN-206-inter-module-data-sharing-transfer-governance.md`
+  - `docs/governance/fin/FIN-207-api-contract-service-compatibility-governance.md`
+  - `docs/governance/fin/FIN-208-event-driven-communication-messaging-governance.md`
+  - `docs/governance/fin/FIN-209-cross-module-error-failure-recovery-governance.md`
+  - `docs/governance/fin/FIN-210-software-dependency-component-health-governance.md`
+  - `docs/governance/fin/FIN-211-software-supply-chain-artifact-integrity-governance.md`
+  - `docs/governance/fin/FIN-212-runtime-environment-environment-isolation-governance.md`
+  - `docs/governance/fin/FIN-213-system-configuration-configuration-change-governance.md`
+  - `docs/governance/fin/FIN-214-system-capacity-performance-resource-management-governance.md`
+  - `docs/governance/fin/FIN-215-load-stress-capacity-testing-governance.md`
+  - `docs/governance/fin/FIN-216-service-health-readiness-availability-governance.md`
+  - `docs/governance/fin/FIN-217-sla-sli-slo-error-budget-governance.md`
+  - `docs/governance/fin/FIN-218-incident-management-operational-response-escalation-governance.md`
+  - `docs/governance/fin/FIN-219-root-cause-analysis-capa-governance.md`
+  - `docs/governance/fin/FIN-220-operational-knowledge-management-lessons-learned-governance.md`
+  - `docs/governance/fin/FIN-221-technical-documentation-standards-quality-governance.md`
+  - `docs/governance/fin/FIN-222-organizational-change-management-change-adoption-governance.md`
+  - `docs/governance/fin/FIN-223-enterprise-risk-strategic-risk-governance.md`
+  - `docs/governance/fin/FIN-224-business-continuity-organizational-resilience-governance.md`
+  - `docs/governance/fin/FIN-225-crisis-management-emergency-communications-governance.md`
+  - `docs/governance/fin/FIN-226-third-party-vendor-risk-management-governance.md`
+  - `docs/governance/fin/FIN-227-contractual-obligations-vendor-compliance-governance.md`
+  - `docs/governance/fin/FIN-228-legal-regulatory-industry-standards-compliance-governance.md`
+  - `docs/governance/fin/FIN-229-internal-audit-independent-assessment-compliance-assurance-governance.md`
+  - `docs/governance/fin/FIN-230-evidence-management-records-retention-chain-of-custody-governance.md`
+  - `docs/governance/fin/FIN-231-policy-management-standards-governance-organizational-document-lifecycle.md`
+  - `docs/governance/fin/FIN-232-organizational-structure-roles-responsibilities-segregation-of-duties-governance.md`
+  - `docs/governance/fin/FIN-233-identity-management-authentication-access-lifecycle-governance.md`
+  - `docs/governance/fin/FIN-234-secrets-management-cryptographic-keys-sensitive-credentials-governance.md`
+  - `docs/governance/fin/FIN-235-cryptographic-governance-data-protection-algorithm-lifecycle-management.md`
+  - `docs/governance/fin/FIN-236-network-security-service-communications-trust-boundary-governance.md`
+  - `docs/governance/fin/FIN-237-infrastructure-security-system-hardening-privileged-access-governance.md`
+  - `docs/governance/fin/FIN-238-vulnerability-management-security-assessment-penetration-testing-governance.md`
+  - `docs/governance/fin/FIN-239-application-security-secure-development-sdlc-governance.md`
+  - `docs/governance/fin/FIN-240-data-security-privacy-protection-data-loss-prevention-governance.md`
+  - `docs/governance/fin/FIN-241-ai-security-agent-safety-autonomous-behavior-governance.md`
+  - `docs/governance/fin/FIN-242-ai-operational-safety-decision-failure-management-high-risk-output-governance.md`
+  - `docs/governance/fin/FIN-243-ai-model-evaluation-validation-lifecycle-governance.md`
+  - `docs/governance/fin/FIN-244-algorithmic-bias-ai-fairness-decision-transparency-governance.md`
+  - `docs/governance/fin/FIN-245-human-ai-interaction-human-oversight-decision-accountability-governance.md`
+  - `docs/governance/fin/FIN-246-ai-risk-management-threat-governance-ai-impact-assessment.md`
+  - `docs/governance/fin/FIN-247-ai-training-data-evaluation-dataset-dataset-lifecycle-governance.md`
+  - `docs/governance/fin/FIN-248-ai-data-pipelines-feature-processing-data-engineering-governance.md`
+  - `docs/governance/fin/FIN-249-ai-data-quality-monitoring-anomaly-detection-data-drift-governance.md`
+  - `docs/governance/fin/FIN-250-ai-model-performance-monitoring-degradation-detection-retraining-governance.md`
+  - `docs/governance/fin/FIN-251-generative-ai-evaluation-response-quality-factuality-grounding-governance.md`
+  - `docs/governance/fin/FIN-255-ai-agent-identity-lifecycle-registration-trust-credentials-revocation-governance.md`
+  - `docs/governance/fin/FIN-256-ai-agent-authorization-rbac-abac-agent-permission-policy-governance.md`
+  - `docs/governance/fin/FIN-257-ai-agent-tool-execution-function-calling-operation-control-governance.md`
+  - `docs/governance/fin/FIN-258-external-services-integration-third-party-apis-secure-agent-connectivity-governance.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/fin-governance-inventory
+- Commit: `347d2528656a871020b156b56c735036a04a18f1`
+- Tree entries: 16; blobs: 8; truncated: false
+- Documentation-like paths: 6
+  - `README.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/FIN-258-external-services-integration-governance.md`
+  - `docs/governance/FIN-MASTER-INDEX.md`
+  - `docs/governance/FIN-SOURCE-RECOVERY-REGISTER.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/founder-architecture-documentation-bundle-r0.1.0
+- Commit: `f086d659d3b7495e2affb0ed59c9dc5d2248b093`
+- Tree entries: 62; blobs: 51; truncated: false
+- Documentation-like paths: 49
+  - `README.md`
+  - `docs/README.md`
+  - `docs/architecture/INFINYX-AM-AN-ARCHITECTURE-DECISION-BRIEF-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-AN-DEPENDENCY-REQUIREMENTS-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-AN-SOURCE-TRACE-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AM-BI-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-AN-AI-PLATFORM-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-API-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-ARCH-CONSOLIDATION-R1.md`
+  - `docs/architecture/INFINYX-ARCHITECTURE-CONSOLIDATION-CONFLICT-REGISTER-001-R0.1.md`
+  - `docs/architecture/INFINYX-ARCHITECTURE-DRAFT-REGISTER-001-R0.2.md`
+  - `docs/architecture/INFINYX-AUTO-ARCH-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-BCDR-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-001.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-002-R0.4.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-003-R0.5.md`
+  - `docs/architecture/INFINYX-COMMISSION-ENGINE-001-R0.1.md`
+  - `docs/architecture/INFINYX-DATABASE-DATA-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-DOMAIN-MODEL-ER-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-EVENT-DRIVEN-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-FINANCIAL-REPORTING-AUDIT-001-R0.1.md`
+  - `docs/architecture/INFINYX-FINANCIAL-TRANSACTION-FOUNDATION-001-R0.1.md`
+  - `docs/architecture/INFINYX-FINANCIAL-TREASURY-001-R0.1.md`
+  - `docs/architecture/INFINYX-GLOBAL-SALES-ADMISSION-001-R0.1.md`
+  - `docs/architecture/INFINYX-INTEGRATED-ARCHITECTURE-REFERENCE-001-R0.1.0.md`
+  - `docs/architecture/INFINYX-INTEGRATION-EXTERNAL-SERVICES-001-R0.1.md`
+  - `docs/architecture/INFINYX-LEDGER-ARCHITECTURE-001-R0.1.md`
+  - `docs/architecture/INFINYX-OBSERVABILITY-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-PERFORMANCE-SCALABILITY-001-R0.1.md`
+  - `docs/architecture/INFINYX-SECURITY-ARCH-001-R0.1.md`
+  - `docs/architecture/INFINYX-SETTLEMENT-RECONCILIATION-001-R0.1.md`
+  - `docs/architecture/INFINYX-STAGE4-ARCH-DECISION-BASELINE-R1.md`
+  - `docs/architecture/INFINYX-STATE-MACHINE-LIFECYCLE-001-R0.1.md`
+  - `docs/architecture/INFINYX-TRUSTED-IDENTITY-SECURE-CORE-GATE1-001-R0.1.md`
+  - `docs/architecture/INFINYX-WFINT-ARCH-001-R0.1.0.md`
+  - `docs/engineering/INFINYX-CORE-INTEGRATION-MAP-001-R0.1.0.md`
+  - `docs/engineering/INFINYX-DEPLOYMENT-RELEASE-ENVIRONMENT-GOVERNANCE-001-R0.1.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/engineering/audits/INFINYX-STAGE4-CONSOLIDATED-FINDINGS-001.md`
+  - `docs/governance/INFINYX-AM-AN-AP-CONSISTENCY-REVIEW-001-R0.1.0.md`
+  - `docs/governance/INFINYX-ARCH-CONSISTENCY-REVIEW-001-R0.1.0.md`
+  - `docs/governance/INFINYX-AUDIT-GOVERNANCE-001.md`
+  - `docs/governance/INFINYX-FOUNDER-ARCH-GOVERNANCE-001-R0.1.0.md`
+  - `docs/governance/INFINYX-FOUNDER-DECISION-REGISTER-001-R0.1.0.md`
+  - `docs/governance/INFINYX-INCIDENT-RESPONSE-CRISIS-MANAGEMENT-001-R0.1.md`
+  - `docs/governance/INFINYX-OPEN-PR-RECONCILIATION-001-R0.1.0.md`
+  - `docs/governance/INFINYX-PRIVACY-DATA-PROTECTION-INFORMATION-GOVERNANCE-001-R0.1.md`
+  - `docs/quality/INFINYX-TESTING-STRATEGY-QUALITY-ENGINEERING-001-R0.1.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/founder-human-approval-governance
+- Commit: `f04adfcbc57c1660b724b8ee2c07ae1a9bfa8abf`
+- Tree entries: 12; blobs: 6; truncated: false
+- Documentation-like paths: 5
+  - `README.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/HUMAN-APPROVAL-POLICY.md`
+  - `docs/governance/INFINYX-ROLE-RESPONSIBILITY-GOVERNANCE.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/global-quality-roadmap
+- Commit: `e878e14859a68d24318882d2ecc8a06d604d5fe5`
+- Tree entries: 84; blobs: 64; truncated: false
+- Documentation-like paths: 15
+  - `README.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/strategy/global-quality-roadmap.md`
+  - `docs/strategy/repository-audit-2026-11-14.md`
+
+### docs/infinyx-assistant-mvp-product-plan
+- Commit: `cd2da0ef86fda6964548872f473b360c79b411fd`
+- Tree entries: 127; blobs: 101; truncated: false
+- Documentation-like paths: 34
+  - `README.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/infinyx-engineering-governance-and-delivery-model.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/stage4-admission-idempotency-audit-atomicity-protocol.md`
+  - `docs/engineering/stage4-audit-runtime-contract-bridge-proposal.md`
+  - `docs/engineering/stage4-authentication-principal-and-tenant-authority-proposal.md`
+  - `docs/engineering/stage4-d7-runtime-limit-source-map.md`
+  - `docs/engineering/stage4-h01-h02-d6-technical-decision-brief.md`
+  - `docs/engineering/stage4-h01-h02-trusted-principal-and-admission-revocation-contract.md`
+  - `docs/engineering/stage4-independent-security-architecture-audit-handoff.md`
+  - `docs/engineering/stage4-slice0-core-operation-and-trust-boundary-source-map.md`
+  - `docs/engineering/stage4-tenant-authority-acceptance-and-implementation-plan.md`
+  - `docs/engineering/stage4-tenant-authority-owner-decision-options.md`
+  - `docs/engineering/stage4-tenant-membership-registry-detailed-design-proposal.md`
+  - `docs/engineering/stage4-tenant-registry-postgresql-persistence-design-proposal.md`
+  - `docs/engineering/stage4-transaction-unit-of-work-contract.md`
+  - `docs/engineering/stage4-trusted-ingress-and-idempotency-proposal.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/product/INYXI-COMMISSION-001.md`
+  - `docs/product/INYXI-ROADMAP-001.md`
+  - `docs/product/infinyx-assistant-mvp-revenue-first-product-plan.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/security/stage4-owner-decisions-2026-11-29.md`
+  - `docs/security/stage4-postgres-audit-design.md`
+
+## Review cautions
+
+- Compare exact blob SHAs and commit ancestry before deciding whether similarly named branches are duplicates or merge candidates.
+- Read substantive document contents and inspect source, migrations, tests, CI, security, and product-direction compatibility before merging.
+- Preserve original refs and history; document any reversible repair. This census authorizes no deletion.
+
+## Next steps
+
+Continue with branches 61 onward and begin semantic review of high-value documents.
