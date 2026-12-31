@@ -14,6 +14,10 @@ core.register({
       process.stdout.write("INITIALIZING\n");
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    if (mode === "startup-hang") {
+      process.stdout.write("STARTUP_HANG\n");
+      await new Promise(() => undefined);
+    }
   },
   start: () => {
     process.stdout.write("STARTED\n");
@@ -54,7 +58,7 @@ const runtime = await startServerRuntime({
   host: "127.0.0.1",
   port: 0,
   environment: "process-signal-test",
-  drainTimeoutMs: 1_000
+  shutdownBudgetMs: mode === "startup-hang" ? 75 : 1_000
 });
 
 if (mode === "ipc") {
