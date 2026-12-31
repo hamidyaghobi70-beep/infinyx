@@ -2,7 +2,7 @@
 
 **Status:** design and verification plan; not an implemented OS sandbox  
 **Repository baseline:** `main` at `63b89f271712f54850e4ce90882323323b33a92e`  
-**Reviewed PR head at document update:** `16a83ba52b57004907df97c9e6b4e0305141188b`  
+**Reviewed PR head at document update:** `82571b5f7cdfe64d9a5791a5cdf2d17b441e8b17`  
 **Last source review:** 2027-01-01
 
 ## 1. Purpose and security boundary
@@ -174,3 +174,17 @@ This product is a candidate, not yet selected or integrated. Do not create sandb
 **No RINOVYX sandbox integration is implemented or claimed by this document.** The current process-isolated evaluator remains suitable only for trusted evaluator modules under the documented host trust model. Untrusted evaluator/plugin execution is blocked until a deployment-specific OS sandbox is implemented and verified.
 
 No runtime source, deployment configuration, secrets, database, or external service is changed by this readiness plan.
+
+
+## 9. Exact-head verification and descendant-process finding
+
+Source review and CI evidence refreshed on 2027-01-01 for PR #422 head `82571b5f7cdfe64d9a5791a5cdf2d17b441e8b17`:
+
+- Pull-request CI run `53039891223`: completed successfully; PostgreSQL RLS integration, historical migration upgrade, Keycloak/BFF interoperability, Ubuntu 22/24, Windows 22/24, macOS 24, and dependency security audit jobs passed.
+- Push CI run `53039888173`: completed successfully with the corresponding repository matrix and integration jobs.
+- Browser E2E run `53039888129`: completed successfully, including the RINOVYX RTL browser E2E and screenshot artifact steps.
+- Core Engine v1 run `53039888219`: completed successfully on Ubuntu, Windows and macOS, including tests and real-process signal integration.
+
+These results establish success only for the checks actually run on this exact head. They do **not** establish descendant-process containment. The reviewed `ProcessIsolatedPolicyEngine` still invokes `child.kill("SIGKILL")` on the direct `ChildProcess`; its `fork()` options do not request a detached process group, and no cgroup-wide or Windows Job Object supervisor is connected to this execution path. The existing timeout/disconnect fixtures keep the evaluator child alive, but do not spawn and verify cleanup of a grandchild. Therefore no child-plus-grandchild cleanup test is claimed.
+
+A safe descendant test must not be added to the current direct-child-only implementation if it can leave an orphan behind. First implement a supervisor with an independently verifiable process-tree cleanup contract on the target platform, then add the test inside a disposable, bounded environment. The current worker remains restricted to trusted evaluator modules; untrusted evaluator execution stays blocked.
