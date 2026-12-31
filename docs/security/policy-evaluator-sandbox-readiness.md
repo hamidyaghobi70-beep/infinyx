@@ -2,7 +2,7 @@
 
 **Status:** design and verification plan; not an implemented OS sandbox  
 **Repository baseline:** `main` at `63b89f271712f54850e4ce90882323323b33a92e`  
-**Reviewed PR head at document update:** `82571b5f7cdfe64d9a5791a5cdf2d17b441e8b17`  
+**Reviewed PR head at document update:** `1ae2c040f39ecda4fd5a67efea35f0d5e5787286`  
 **Last source review:** 2027-01-01
 
 ## 1. Purpose and security boundary
@@ -178,13 +178,83 @@ No runtime source, deployment configuration, secrets, database, or external serv
 
 ## 9. Exact-head verification and descendant-process finding
 
-Source review and CI evidence refreshed on 2027-01-01 for PR #422 head `82571b5f7cdfe64d9a5791a5cdf2d17b441e8b17`:
+Source review and CI evidence refreshed on 2027-01-01 for PR #422 head `1ae2c040f39ecda4fd5a67efea35f0d5e5787286`:
 
-- Pull-request CI run `53039891223`: completed successfully; PostgreSQL RLS integration, historical migration upgrade, Keycloak/BFF interoperability, Ubuntu 22/24, Windows 22/24, macOS 24, and dependency security audit jobs passed.
-- Push CI run `53039888173`: completed successfully with the corresponding repository matrix and integration jobs.
-- Browser E2E run `53039888129`: completed successfully, including the RINOVYX RTL browser E2E and screenshot artifact steps.
-- Core Engine v1 run `53039888219`: completed successfully on Ubuntu, Windows and macOS, including tests and real-process signal integration.
+- Push CI run `53040184389`: completed successfully, 9/9 jobs.
+- Core Engine v1 run `53040184367`: completed successfully, 3/3 jobs across Ubuntu, Windows and macOS.
+- Browser E2E run `53040184321`: completed successfully.
+- Pull-request CI run `53040188245`: still queued at the time of this review. Eight jobs had completed successfully; `verify (macos-latest, 24)` remained queued. No full PR-CI success is claimed for this head.
 
-These results establish success only for the checks actually run on this exact head. They do **not** establish descendant-process containment. The reviewed `ProcessIsolatedPolicyEngine` still invokes `child.kill("SIGKILL")` on the direct `ChildProcess`; its `fork()` options do not request a detached process group, and no cgroup-wide or Windows Job Object supervisor is connected to this execution path. The existing timeout/disconnect fixtures keep the evaluator child alive, but do not spawn and verify cleanup of a grandchild. Therefore no child-plus-grandchild cleanup test is claimed.
+These results establish success only for the checks actually completed on this exact head. They do **not** establish descendant-process containment. The reviewed `ProcessIsolatedPolicyEngine` still invokes `child.kill("SIGKILL")` on the direct `ChildProcess`; its `fork()` options do not request a detached process group, and no cgroup-wide or Windows Job Object supervisor is connected to this execution path. The existing timeout/disconnect fixtures keep the evaluator child alive, but do not spawn and verify cleanup of a grandchild. Therefore no child-plus-grandchild cleanup test is claimed.
+
+The Windows native-launcher design in `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md` remains explicitly a proposal. It records that inherited Node IPC failed with `EPIPE` in the proof of concept and proposes a separate named-pipe relay, peer-PID checks, Job Object ownership, and a bounded protocol. It is not implemented, approved, security-reviewed, or integrated with the policy engine.
 
 A safe descendant test must not be added to the current direct-child-only implementation if it can leave an orphan behind. First implement a supervisor with an independently verifiable process-tree cleanup contract on the target platform, then add the test inside a disposable, bounded environment. The current worker remains restricted to trusted evaluator modules; untrusted evaluator execution stays blocked.
+
+## 10. Cross-platform supervisor contract — design gate
+
+This section defines the contract a future supervisor must satisfy. It does not claim that any platform adapter exists today.
+
+### 10.1 Common lifecycle and capacity semantics
+
+The trusted host must own a supervisor control plane that is outside the evaluator's process and security domain. The evaluator must not receive the supervisor's privileged control handle, credentials, or authority to forge lifecycle messages.
+
+The platform adapter must expose equivalent observable outcomes:
+
+- `CREATED`: a unique execution identity and bounded resource plan have been allocated.
+- `STARTING`: the OS containment boundary is established before evaluator-controlled code can execute.
+- `READY`: the supervisor has verified the workload identity and control channel.
+- `RUNNING`: bounded input has been admitted and execution began.
+- `STOPPING`: timeout, cancellation, parent shutdown, policy veto, or transport failure has initiated termination.
+- `CLEANED`: the operating system has authoritatively confirmed that the entire workload boundary is empty and all supervisor-owned handles/resources are closed.
+- `UNRESOLVED`: cleanup cannot be authoritatively confirmed. The execution remains counted against capacity; no replacement workload may reuse its slot.
+- `FAILED`: startup or protocol failed before work was admitted. Any partially created containment boundary must still be terminated and verified empty before capacity is released.
+
+A process exit event, closed IPC channel, elapsed timeout, successful signal delivery, or disappearance of the direct child is not by itself proof of `CLEANED`. A positive OS-level empty-workload observation is required. Cleanup failure is always deny/fail-closed.
+
+### 10.2 Linux adapter acceptance contract
+
+The Linux adapter must run only on a verified cgroup v2 host and create a dedicated per-execution cgroup before launching evaluator-controlled code. The launch mechanism must ensure the evaluator cannot fork before it is placed inside the intended cgroup; a racy post-start write to `cgroup.procs` is not an acceptable containment proof.
+
+At minimum, the adapter must:
+
+- apply and read back `memory.max`, `memory.swap.max` where supported, `cpu.max`, and `pids.max` before admitting work;
+- use a dedicated low-privilege identity and a minimal read-only filesystem view with bounded writable scratch space;
+- apply `no_new_privs`, a reviewed seccomp profile, and only the capabilities required by the launcher;
+- use PID, mount, IPC and network namespace isolation appropriate to the deployment threat model;
+- default to no network egress and no application/database/host-secret mounts;
+- terminate the complete workload using the cgroup-wide kill mechanism supported by the selected kernel, then wait until `cgroup.events` reports `populated 0`;
+- remove the cgroup only after it is empty and record observed resource/termination outcomes.
+
+If the hosting provider does not expose delegated cgroup v2 controls and the required namespace/security features, this adapter is unavailable on that provider. Do not silently downgrade to direct-child signalling or process groups.
+
+### 10.3 Windows adapter acceptance contract
+
+The Windows adapter must create a Job Object with kill-on-close semantics and assign the evaluator at process creation, before evaluator-controlled code resumes. The design must not enable breakaway behavior. It must apply and verify the required process, memory and CPU limits supported by the selected Windows version and service account.
+
+The adapter must:
+
+- keep Job Object ownership in the trusted native supervisor;
+- ensure the evaluator and all descendants remain in the Job;
+- use a separately specified and bounded control transport; the current proposal is two local named-pipe endpoints with ACLs, peer PID verification, nonce-bound handshake, bounded framing and backpressure;
+- choose one reviewed I/O model for the relay and define handle ownership and crash behavior;
+- terminate the Job on timeout, cancellation, parent loss, protocol error or cleanup failure;
+- report `CLEANED` only after the Job's active-process count reaches zero and all handles are closed.
+
+The native launcher and named-pipe proposal must pass its full ACL, identity, protocol, lifecycle, backpressure, crash-window and descendant tests plus independent security review before engine integration.
+
+### 10.4 macOS adapter acceptance contract
+
+A POSIX process group is not an equivalent security boundary to Linux cgroups or Windows Job Objects and must not be represented as one. Unless a deployment-specific mechanism can prove process-tree termination, resource enforcement, filesystem isolation and network policy, macOS must use a separate VM or managed sandbox boundary for untrusted workloads. Otherwise the capability remains unavailable and execution must fail closed.
+
+### 10.5 Host integration and admission rules
+
+The existing `ProcessIsolatedPolicyEngine` must remain a trusted-module runner. A future untrusted-code adapter must be a separate port with a supervisor-owned control channel and bounded data transfer. It must not import tenant code into the process that owns privileged control IPC.
+
+Before an execution is admitted, the host must verify platform capability, configured resource limits, identity separation, filesystem/network policy and supervisor health. If any prerequisite is absent or cannot be read back, reject before evaluator code starts. Keep capacity occupied through `UNRESOLVED`; never turn a timeout into a cleanup success by assumption.
+
+### 10.6 Required cross-platform proof
+
+For each supported OS/runtime combination, the acceptance suite must demonstrate: evaluator plus grandchild creation; cancellation and timeout; parent/supervisor crash; descendant termination; authoritative empty-boundary observation; no capacity release before cleanup; CPU/memory/process-count limits; filesystem and network denial; malformed/oversized protocol frames; bounded backpressure; and no authorization after any supervisor, transport or cleanup failure. Tests must run in disposable isolated infrastructure and leave no orphaned process, cgroup, Job Object, VM or billable resource.
+
+No adapter, sandbox, credential, deployment, or paid test is authorized by this design section.
