@@ -21,6 +21,7 @@ describe("RINOVYX delivery deadline retirement migration 132", () => {
     expect(sql).toContain("DROP TRIGGER IF EXISTS rinovyx_delivery_commission_settlement");
     expect(sql).toContain("DROP FUNCTION public.rinovyx_settle_after_delivery_transition()");
     expect(sql).toContain("RETURN false;");
+    expect(sql).toContain("RETURN 0;");
     expect(sql).toContain("rinovyx_financial_worker");
     expect(sql.match(/REVOKE ALL ON FUNCTION/g)).toHaveLength(5);
     expect(sql).toContain("FROM PUBLIC, infinyx_app, rinovyx_financial_worker");
