@@ -250,7 +250,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
     expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-eight-categories-v1"');
-    expect(navigation.text).toContain("بیعانه خرید و کمیسیون ثابت ۷٪");
+    expect(navigation.text).toContain("کارمزد خدمات ثبت سفارش ۷٪");
     expect(navigation.text).toContain("خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد");
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
     expect(navigation.text).toContain("depositTermsButton.disabled = true");
