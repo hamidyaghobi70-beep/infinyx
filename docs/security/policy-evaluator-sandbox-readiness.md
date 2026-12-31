@@ -2,8 +2,8 @@
 
 **Status:** design and verification plan; not an implemented OS sandbox  
 **Repository baseline:** `main` at `63b89f271712f54850e4ce90882323323b33a92e`  
-**Reviewed PR head at document update:** `8db240654684fcdafede19dc3fb2c06f60dcfa71`  
-**Last source review:** 2026-12-31
+**Reviewed PR head at document update:** `2d2989d015770caeb2b6faaab4e797cbbfb11701`  
+**Last source review:** 2027-01-01
 
 ## 1. Purpose and security boundary
 
@@ -53,14 +53,14 @@ Each test must state its preconditions, exact trigger, expected observable resul
 | Unknown/malformed IPC envelope is ignored before a legitimate evaluator result | `test/core/process-isolated-policy-engine.test.ts` |
 | Competing terminal result messages cannot replace the first frozen candidate; resolution still waits for child close | Same test file |
 | Hanging evaluator after IPC disconnect is timed out, force-terminated, and removed from active executions | Same test file |
+| Late caller cancellation after a terminal candidate is frozen cannot replace that candidate | Same test file |
 
 ### Additional tests to design and implement
 
-1. **Result after cancellation/finalization:** race a late result against cancellation; assert no late allow is accepted.
-2. **Child crash at lifecycle boundaries:** crash before evaluation, after started, and after sending a candidate result; assert no allow unless the required lifecycle/close conditions are met.
-3. **Descendant process test (Linux):** have a fixture create a harmless long-lived descendant, cancel the evaluator, and assert the entire sandbox cgroup becomes empty before cleanup is reported complete.
-4. **Resource enforcement tests (Linux):** exceed a deliberately small memory limit and CPU quota in a disposable sandbox; assert the OS-level limit is observable and the supervisor records a bounded failure. Do not run resource-exhaustion probes on shared or production infrastructure.
-5. **Filesystem/network denial tests (Linux):** attempt access to a path and network destination outside an explicit allowlist; assert denial from the OS boundary, not merely from application-level checks.
+1. **Child crash at lifecycle boundaries:** add controlled fixtures for a crash before evaluation starts, after the `started` notification, and immediately after a candidate result is sent. Assert the documented close/result contract and fail-closed behavior for every boundary.
+2. **Descendant process test (Linux):** have a fixture create a harmless long-lived descendant, cancel the evaluator, and assert the entire sandbox cgroup becomes empty before cleanup is reported complete. The current portable worker only signals the direct child; this acceptance test requires an actual process-tree containment supervisor and must not be marked passed until one exists.
+3. **Resource enforcement tests (Linux):** exceed a deliberately small memory limit and CPU quota in a disposable sandbox; assert the OS-level limit is observable and the supervisor records a bounded failure. Do not run resource-exhaustion probes on shared or production infrastructure.
+4. **Filesystem/network denial tests (Linux):** attempt access to a path and network destination outside an explicit allowlist; assert denial from the OS boundary, not merely from application-level checks.
 
 The malformed/competing-result/disconnect cases are robustness and defense-in-depth tests. Their fixtures execute as trusted evaluator code and deliberately use the child process/IPC surface; they do not establish an isolation boundary or prove resistance to malicious tenant code.
 
