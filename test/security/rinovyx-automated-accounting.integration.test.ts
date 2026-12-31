@@ -527,6 +527,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       let competingRefund: Promise<unknown> | undefined;
       try {
         await competingClient.query("BEGIN");
+        await competingClient.query("SET LOCAL application_name = 'rinovyx-refund-lock-test'");
         await competingClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
         competingRefund = competingClient.query(
           `INSERT INTO public.rinovyx_deposit_ledger_events
@@ -537,6 +538,22 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
                    'second-approved-refund', 'admin', clock_timestamp())`,
           [randomUUID(), tenantId, orderId]
         );
+        let competingRequestWaitedOnLock = false;
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const waiting = await admin.query<{ waiting: boolean }>(
+            `SELECT EXISTS (
+               SELECT 1 FROM pg_stat_activity
+                WHERE application_name = 'rinovyx-refund-lock-test'
+                  AND wait_event_type = 'Lock'
+             ) AS waiting`
+          );
+          if (waiting.rows[0]?.waiting) {
+            competingRequestWaitedOnLock = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        expect(competingRequestWaitedOnLock).toBe(true);
         await client.query("COMMIT");
         await expect(competingRefund).rejects.toMatchObject({ code: "23514" });
         await competingClient.query("ROLLBACK");
