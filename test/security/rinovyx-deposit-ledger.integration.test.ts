@@ -270,7 +270,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const deadlineWorker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedWorker = deadlineWorker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedWorker).toContain("return 0");
     expect(normalizedWorker).not.toContain("for update of orders skip locked");
     expect(normalizedWorker).not.toContain("'auto_confirmed','system'");
@@ -278,7 +278,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text,uuid)'::regprocedure) AS definition"
     );
-    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedSettlement = settlement.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedSettlement).toContain("return false");
     expect(normalizedSettlement).not.toContain("commission_settlement");
     expect(normalizedSettlement).not.toContain("platform_share_recognized");
@@ -329,7 +329,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const worker = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_auto_confirm_expired_delivery_windows(integer)'::regprocedure) AS definition"
     );
-    expect(worker.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase()).toContain("return 0");
+    expect(worker.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase()).toContain("return 0");
   });
 
   it("exposes published contract text read-only and does not let the app publish terms", async () => {
@@ -461,7 +461,7 @@ postgresDescribe("RINOVYX deposit ledger PostgreSQL security boundary", () => {
     const validator = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.validate_rinovyx_deposit_ledger_event()'::regprocedure) AS definition"
     );
-    const normalizedValidator = validator.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    const normalizedValidator = validator.rows[0]?.definition.replace(/\s+/gu, " ").toLowerCase() ?? "";
     expect(normalizedValidator).toContain("new.actor_type = 'admin'");
     expect(normalizedValidator).toContain("new.actor_type in ('bank', 'system')");
   });
