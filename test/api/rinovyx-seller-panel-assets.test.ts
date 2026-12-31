@@ -231,16 +231,14 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(response.text).toContain("currencyCode: store.currencyCode");
   });
 
-  it("connects dispatched storefront orders to the persisted two-hour buyer delivery workflow", async () => {
+  it("shows buyer-seller delivery coordination without a platform deadline workflow", async () => {
     const page = await request(app).get("/seller");
     expect(page.status).toBe(200);
-    expect(page.text).toContain('label:"اعلام تحویل به خریدار"');
-    expect(page.text).toContain('/delivery-notice?tenantId=');
-    expect(page.text).toContain('idempotencyKey:"delivery-notice:"+crypto.randomUUID()');
-    expect(page.text).toContain("مهلت پاسخ خریدار");
-    expect(page.text).toContain("منتظر اعلام تحویل و تأیید خریدار");
-    expect(page.text).toContain('error.message==="delivery_notice_already_recorded"');
-    expect(page.text).toContain("اعلام تحویل قبلاً ثبت شده");
+    expect(page.text).not.toContain('label:"اعلام تحویل به خریدار"');
+    expect(page.text).not.toContain('/delivery-notice?tenantId=');
+    expect(page.text).toContain("زمان و روش تحویل با خریدار هماهنگ می‌شود");
+    expect(page.text).not.toContain("منتظر اعلام تحویل و تأیید خریدار");
+    expect(page.text).not.toContain("اعلام تحویل قبلاً ثبت شده");
     expect(page.text).not.toContain('dispatched:{value:"completed",label:"تکمیل سفارش"}');
   });
 
@@ -285,7 +283,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
     expect(page.text).toContain("بیعانه خرید رینوویکس");
     expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
-    expect(page.text).toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
+    expect(page.text).toContain("زمان و روش تحویل با خریدار هماهنگ می‌شود");
+    expect(page.text).not.toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
     expect(page.text).toContain("حقوق قانونی خریدار");
   });
 
