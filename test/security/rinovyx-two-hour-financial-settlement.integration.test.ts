@@ -31,6 +31,7 @@ postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL
       app_settlement_recovery: boolean;
       app_try_settle: boolean;
       worker_try_settle: boolean;
+      auto_confirm_processed: number;
     }>(`
       SELECT
         has_function_privilege('infinyx_app', 'public.rinovyx_record_delivery_notice(uuid,text)', 'EXECUTE') AS app_notice,
@@ -42,7 +43,8 @@ postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL
         has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_process_pending_commission_settlements(integer)', 'EXECUTE') AS worker_settlement_recovery,
         has_function_privilege('infinyx_app', 'public.rinovyx_process_pending_commission_settlements(integer)', 'EXECUTE') AS app_settlement_recovery,
         has_function_privilege('infinyx_app', 'public.rinovyx_try_settle_commission(text,uuid)', 'EXECUTE') AS app_try_settle,
-        has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_try_settle_commission(text,uuid)', 'EXECUTE') AS worker_try_settle
+        has_function_privilege('rinovyx_financial_worker', 'public.rinovyx_try_settle_commission(text,uuid)', 'EXECUTE') AS worker_try_settle,
+        public.rinovyx_auto_confirm_expired_delivery_windows(100) AS auto_confirm_processed
     `);
     expect(result.rows).toEqual([{
       app_notice: false,
@@ -54,7 +56,8 @@ postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL
       worker_settlement_recovery: false,
       app_settlement_recovery: false,
       app_try_settle: false,
-      worker_try_settle: false
+      worker_try_settle: false,
+      auto_confirm_processed: 0
     }]);
   });
 
