@@ -109,6 +109,23 @@ describe("ProcessIsolatedPolicyEngine", () => {
     expect(engine.activeExecutionCount).toBe(0);
   });
 
+  it("fails closed and force-terminates a hanging evaluator after IPC disconnect", async () => {
+    const engine = new ProcessIsolatedPolicyEngine({
+      moduleUrl: fixtureUrl,
+      timeoutMs: 80,
+      terminationGraceMs: 20,
+      killWaitMs: 1_000
+    });
+    const result = await engine.evaluateDetailed(request("disconnect-hang"));
+
+    expect(result.outcome).toBe("TIMED_OUT");
+    expect(result.stopReason).toBe("POLICY_TIMEOUT");
+    expect(result.decision.effect).toBe("deny");
+    expect(result.runtimeStatus).toBe("STOPPED");
+    expect(result.cleanupStatus).toBe("COMPLETED");
+    expect(engine.activeExecutionCount).toBe(0);
+  });
+
   it("does not start work when the caller signal is already aborted", async () => {
     const engine = new ProcessIsolatedPolicyEngine({ moduleUrl: fixtureUrl });
     const controller = new AbortController();
