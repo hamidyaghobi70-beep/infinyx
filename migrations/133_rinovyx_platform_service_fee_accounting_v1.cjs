@@ -76,6 +76,39 @@ exports.up = pgm => pgm.sql(`
       'platform_fee_refund_completed'
     ));
 
+  -- Serialize all refund events on the order row before the existing
+  -- validation trigger runs. PostgreSQL fires same-timing triggers by name;
+  -- the 00 prefix makes this lock run before rinovyx_deposit_ledger_event_validate.
+  CREATE FUNCTION public.lock_rinovyx_deposit_refund_order()
+  RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $function$
+  BEGIN
+    IF NEW.event_type IN ('refund_initiated', 'refund_completed') THEN
+      PERFORM 1
+        FROM public.orders order_row
+       WHERE order_row.tenant_id = NEW.tenant_id
+         AND order_row.order_id = NEW.order_id
+       FOR UPDATE;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Refund event requires an existing order to serialize its financial state'
+          USING ERRCODE = '23503';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END;
+  $function$;
+
+  CREATE TRIGGER rinovyx_00_platform_fee_refund_order_lock
+    BEFORE INSERT ON public.rinovyx_deposit_ledger_events
+    FOR EACH ROW
+    WHEN (NEW.event_type IN ('refund_initiated', 'refund_completed'))
+    EXECUTE FUNCTION public.lock_rinovyx_deposit_refund_order();
+
+  REVOKE ALL ON FUNCTION public.lock_rinovyx_deposit_refund_order() FROM PUBLIC, infinyx_app;
+
   CREATE OR REPLACE FUNCTION public.rinovyx_post_deposit_ledger_accounting()
   RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
