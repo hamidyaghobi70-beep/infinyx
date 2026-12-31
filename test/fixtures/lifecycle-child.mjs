@@ -40,7 +40,7 @@ core.register({
   }
 });
 
-const runtime = await startServerRuntime({
+const runtimePromise = startServerRuntime({
   app: express(),
   core,
   process,
@@ -61,6 +61,15 @@ const runtime = await startServerRuntime({
   environment: "process-signal-test",
   shutdownBudgetMs: mode === "startup-hang" ? 75 : 1_000
 });
+
+let runtime;
+if (mode === "startup-hang") {
+  // Keep the child alive without top-level-await so the real signal deadline
+  // can be observed instead of Node exiting with unsettled-await code 13.
+  setInterval(() => undefined, 1_000);
+} else {
+  runtime = await runtimePromise;
+}
 
 if (mode === "ipc") {
   process.stdin.setEncoding("utf8");
