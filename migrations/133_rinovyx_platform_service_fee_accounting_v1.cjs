@@ -118,6 +118,10 @@ exports.up = pgm => pgm.sql(\`
           NEW.amount_minor_units, NULL
         );
       ELSIF NEW.event_type = 'refund_initiated' THEN
+        IF NEW.actor_type NOT IN ('admin', 'system') THEN
+          RAISE EXCEPTION 'Platform-fee refund initiation requires an authorized platform approval'
+            USING ERRCODE = '42501';
+        END IF;
         IF NEW.amount_minor_units <> snapshot_row.deposit_minor_units THEN
           RAISE EXCEPTION 'V1 platform service-fee refund must reverse the full 7 percent platform fee only'
             USING ERRCODE = '23514';
