@@ -520,9 +520,17 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       );
       expect(trigger.rows[0]).toEqual({ exists: true, lock_exists: true });
 
-      // A second transaction attempts a second full refund while this
-      // transaction still holds the order lock. It must wait, then observe
-      // the committed first refund and fail instead of posting a duplicate.
+      // Commit the fixture and first refund so the competing transaction can
+      // see the order and its completed refund. Then hold the order row lock
+      // in a fresh transaction while the competing refund trigger attempts
+      // to acquire the same lock.
+      await client.query("COMMIT");
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT 1 FROM public.orders WHERE tenant_id = $1 AND order_id = $2::uuid FOR UPDATE",
+        [tenantId, orderId]
+      );
+
       const competingClient = await admin.connect();
       let competingRefund: Promise<unknown> | undefined;
       try {
