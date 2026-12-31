@@ -115,7 +115,7 @@
   depositTermsSection.id = "seller-deposit-terms";
   depositTermsSection.setAttribute("aria-labelledby", "seller-deposit-terms-title");
   const depositTermsHead = create("div", "section-head");
-  const depositTermsTitle = create("h2", "", "شرایط بیعانه و کمیسیون فروشنده");
+  const depositTermsTitle = create("h2", "", "شرایط کارمزد خدمات رینوویکس");
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد خدمات ثبت سفارش ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
