@@ -84,9 +84,9 @@ The existence of tests is not evidence that they passed on an arbitrary commit. 
 1. Run and retain the full Core Engine and repository CI matrices against the exact candidate SHA, including supported operating systems and Node versions.
 2. Complete independent review of lifecycle races, protected-operation trust boundaries, policy child-process containment, memory scope derivation, audit failure semantics and shutdown recovery.
 3. For any untrusted-code execution requirement, select a deployment-specific sandbox and verify OS identity separation, hard CPU/RSS limits, filesystem/network restrictions and descendant-process cleanup; do not treat V8 heap sizing as a substitute.
-3. Decide and implement encryption, key custody/rotation/recovery, data classification, retention/deletion, backup/restore and operational monitoring before sensitive persistent memory or audit data is accepted.
-4. Supply trusted authentication and authorization at the composition root; prove tenant and actor derivation end to end.
-5. Add transport-specific drain handling if upgraded or independently managed long-lived connections are introduced.
-6. Keep unresolved policy/operation work fail-closed. A timeout or unresolved result is not proof that the underlying activity stopped.
+4. Decide and implement encryption, key custody/rotation/recovery, data classification, retention/deletion, backup/restore and operational monitoring before sensitive persistent memory or audit data is accepted.
+5. Supply trusted authentication and authorization at the composition root; prove tenant and actor derivation end to end.
+6. Add transport-specific drain handling if upgraded or independently managed long-lived connections are introduced.
+7. Keep unresolved policy/operation work fail-closed. A timeout or unresolved result is not proof that the underlying activity stopped.
 
 Passing tests or merging this documentation does not authorize production activation, release, deployment, external provider access, or financial operations.
