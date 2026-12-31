@@ -117,7 +117,7 @@
   const depositTermsHead = create("div", "section-head");
   const depositTermsTitle = create("h2", "", "شرایط بیعانه و کمیسیون فروشنده");
   depositTermsTitle.id = "seller-deposit-terms-title";
-  depositTermsHead.append(depositTermsTitle, create("span", "", "بیعانه خرید و کمیسیون ثابت ۷٪"));
+  depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد خدمات ثبت سفارش ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
   const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین و زیرساخت سفارش را بدون اشتراک ماهانه در اختیارت می‌گذارد. خریدار هنگام ثبت خرید ۷٪ مبلغ کالا را به‌عنوان بیعانه قابل‌استرداد می‌پردازد. پس از تکمیل موفق سفارش، همین مبلغ بابت کمیسیون ۷٪ فروشنده منظور می‌شود و کمیسیون دوم از فروشنده دریافت نمی‌شود. متن زیر شرایط بیعانه و کمیسیون است؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت و انتشار نسخه نهایی فعال می‌شود.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
