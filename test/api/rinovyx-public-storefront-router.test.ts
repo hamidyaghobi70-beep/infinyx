@@ -205,11 +205,15 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
+    expect(response.text).toContain("زمان و روش تحویل با توافق مستقیم خریدار و فروشنده تعیین می‌شود.");
+    expect(response.text).toContain("رینوویکس مهلت تحویل یا تأیید خودکار تعیین نمی‌کند.");
+    expect(response.text).not.toContain("مهلت پاسخ خریدار دو ساعت است");
+    expect(response.text).not.toContain("delivery-confirm-action");
+    expect(response.text).not.toContain("delivery-object-action");
     const checkoutStart = response.text.indexOf('id="checkout-section"');
     const checkoutEnd = response.text.indexOf("</section>", checkoutStart);
     const deliveryPanelStart = response.text.indexOf('id="delivery-response-panel"');
     expect(deliveryPanelStart).toBeGreaterThan(checkoutEnd);
-    expect(response.text).toContain("پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
     expect(response.text).not.toContain("رابط مستقل پاسخ خریدار هنوز متصل نشده‌اند");
     expect(response.text).not.toContain("مهلت تحویل حداکثر ۷۲ ساعت");
     expect(response.text).not.toContain("هزینه ارسال با خریدار است");
@@ -218,12 +222,6 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('id="seller-payment-instructions-message"');
     expect(response.text).toContain('id="seller-payment-instructions-details"');
     expect(response.text).toContain("/api/public/storefront/orders/payment-instructions");
-    expect(response.text).toContain('/api/public/storefront/orders/delivery-response');
-    expect(response.text).toContain('submitDeliveryResponse("confirm_receipt")');
-    expect(response.text).toContain('submitDeliveryResponse("object_delivery")');
-    expect(response.text).toContain('else if(result.data.status==="auto_confirmed")');
-    expect(response.text).toContain('auto_confirmed:"مهلت پاسخ پایان یافته است و بیعانه طبق قاعده دوساعته بابت کمیسیون رینوویکس منظور شده است؛ این ثبت خودکار به معنی رضایت یا اثبات دریافت کالا نیست. اگر اعتراضی داری، آن را ثبت کن."');
-    expect(response.text).toContain('Keep the late-objection path available after operational auto-confirmation.');
     expect(response.text).toContain('id="delivery-token-recovery"');
     expect(response.text).toContain('type="password" dir="ltr" autocomplete="off"');
     expect(response.text).toContain('id="delivery-token-load-action"');
@@ -237,13 +235,9 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
     expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
-    expect(response.text).toContain("خریدار از زمان ثبت معتبر آن ۲ ساعت فرصت دارد دریافت را تأیید یا اعتراض ثبت کند.");
     expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
     expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
-    expect(response.text).toContain("ثبت اعلام تحویل فروشنده، مهلت دوساعته، API پاسخ خریدار، پنل ورود کد امن و کارگر پایان مهلت فعال‌اند");
 
-    expect(response.text).toContain("بیعانه ۷٪ طبق قاعده مصوب به‌صورت خودکار بابت کمیسیون فروشنده به رینوویکس منظور می‌شود");
-    expect(response.text).toContain("این رویداد رضایت خریدار یا اثبات دریافت کالا نیست");
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
     expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
     expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
@@ -937,52 +931,17 @@ describe("RINOVYX public storefront host routing", () => {
     ]);
   });
 
-  it("accepts a bounded buyer delivery response and passes only the token digest to SQL", async () => {
-    const token = "a".repeat(64);
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ result: { status: "objection_open", replayed: false } }]
-    });
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-
-    const response = await request(app)
-      .post("/api/public/storefront/orders/delivery-response")
-      .send({ token, action: "object_delivery", idempotencyKey: "buyer-response-key-0001" });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: "objection_open", replayed: false });
-    expect(query).toHaveBeenCalledWith(
-      "SELECT public.rinovyx_submit_buyer_delivery_response($1::bytea, $2::text, $3::text) AS result",
-      [createHash("sha256").update(token, "utf8").digest(), "object_delivery", "buyer-response-key-0001"]
-    );
-    expect(JSON.stringify(query.mock.calls)).not.toContain(token);
-  });
-
-  it("returns a retryable unavailable response when buyer delivery persistence fails", async () => {
-    const query = vi.fn().mockRejectedValue(new Error("private database connection detail"));
-    const app = createApiApp({
-      publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
-    });
-
-    const response = await request(app)
-      .post("/api/public/storefront/orders/delivery-response")
-      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0002" });
-
-    expect(response.status).toBe(503);
-    expect(response.body).toEqual({ error: "delivery_response_unavailable" });
-    expect(response.text).not.toContain("private database connection detail");
-  });
-
-  it("rejects malformed buyer delivery response bodies without database access", async () => {
+  it("retires buyer delivery responses without touching the database", async () => {
     const query = vi.fn();
     const app = createApiApp({
       publicRouter: createRinovyxPublicStorefrontRouter({ query } as unknown as Pool)
     });
     const response = await request(app)
       .post("/api/public/storefront/orders/delivery-response")
-      .send({ token: "short", action: "confirm_receipt", idempotencyKey: "buyer-response-key-0001" });
-    expect(response.status).toBe(400);
+      .send({ token: "a".repeat(64), action: "confirm_receipt", idempotencyKey: "buyer-response-key-0001" });
+    expect(response.status).toBe(410);
+    expect(response.body).toEqual({ error: "delivery_deadline_workflow_retired" });
+    expect(response.headers["cache-control"]).toBe("no-store");
     expect(query).not.toHaveBeenCalled();
   });
 
