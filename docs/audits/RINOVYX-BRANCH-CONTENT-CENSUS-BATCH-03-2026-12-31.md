@@ -1,0 +1,716 @@
+# RINOVYX Branch Content Census — Batch 03
+
+Date: 2026-12-31
+Repository: hamidyaghobi70-beep/infinyx
+Scope: branches 25–36 from the 484-branch inventory snapshot.
+Method: GitHub recursive tree API; path-level census only, not semantic content review.
+Preservation: no branch, file, commit, tag, or history was deleted or modified by this census.
+
+## Summary
+- Branches examined: 12
+- Complete tree responses: 12/12
+- Blob occurrences (not deduplicated): 2456
+- Heuristic documentation-like path occurrences: 627
+
+Documentation-path classification is heuristic and may include lightweight docs or miss unconventional formats.
+
+## Branch inventory
+
+### design/rinovyx-payment-evidence-contract-v1-20261213
+- Commit: `0242dc1dce0d4d89ddf4f01402b9b4c0730a37b1`
+- Tree entries: 555; blobs: 506; truncated: false
+- Documentation-like paths: 140
+  - `README.md`
+  - `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/FIN-001-RINOVYX-FINANCIAL-DOMAIN-ARCHITECTURE.md`
+  - `docs/architecture/FIN-002-RINOVYX-SUBSCRIPTION-BILLING-ARCHITECTURE.md`
+  - `docs/architecture/FIN-003-RINOVYX-AI-USAGE-QUOTA-ARCHITECTURE.md`
+  - `docs/architecture/FIN-004-RINOVYX-AI-COST-RECONCILIATION.md`
+  - `docs/architecture/FIN-005-RINOVYX-COMMISSION-BILLING-INTEGRATION.md`
+  - `docs/architecture/FIN-006-RINOVYX-INVOICE-PAYMENT-ARCHITECTURE.md`
+  - `docs/architecture/FIN-007-RINOVYX-FINANCIAL-LEDGER-AUDIT.md`
+  - `docs/architecture/FIN-008-RINOVYX-FINANCIAL-FAILURE-RECOVERY.md`
+  - `docs/architecture/FIN-009-RINOVYX-FINANCIAL-SECURITY-TENANT-ISOLATION.md`
+  - `docs/architecture/FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md`
+  - `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`
+  - `docs/architecture/RINOVYX-AI-AGENT-GOVERNANCE-AND-USAGE-LEDGER-CONTRACT.md`
+  - `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-ARCHITECTURE-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CATEGORY-COMMISSION-IMPLEMENTATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-07-AI-QUOTA-POLICY-PROPOSAL-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-08-AI-FAILURE-RECOVERY-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`
+  - `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-CONTRACT-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-EXECUTION-SEQUENCE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-READINESS-REPORT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md`
+  - `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
+  - `docs/architecture/RINOVYX-HYBRID-REVENUE-ARCH-001.md`
+  - `docs/architecture/RINOVYX-IOS-PWA-COMPATIBILITY.md`
+  - `docs/architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md`
+  - `docs/architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md`
+  - `docs/architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md`
+  - `docs/architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-IMPLEMENTATION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-VERIFICATION-TRIGGER.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-DETERMINISTIC-CALCULATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TRUSTED-INPUT-ADAPTER-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-03-CONSUMER-COMPATIBILITY-AND-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-SCHEMA-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md`
+  - `docs/architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PG-TEST-PLAN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-POSTGRES-ADAPTER-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql`
+  - `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+  - `docs/architecture/TENANT-TRANSACTION-RELIABILITY-DESIGN-001.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/audits/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-INTEGRATION-AUDIT-001.md`
+  - `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`
+  - `docs/audits/RINOVYX-V1-PILOT-ORDER-COMMISSION-COMPATIBILITY-AUDIT-001.md`
+  - `docs/audits/RINOVYX-V1-SELLER-PANEL-13-ITEM-IMPLEMENTATION-AUDIT.md`
+  - `docs/audits/f01-existing-database-inspection.md`
+  - `docs/decisions/DEC-IR-001-v1-iran-rial-monetary-boundary.md`
+  - `docs/decisions/f01-audit-storage-founder-decision.md`
+  - `docs/decisions/private-alpha-trust-boundary-founder-decision.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/f01-protected-operation-audit-integration-addendum.md`
+  - `docs/engineering/f01-sqlite-audit-persistence-contract.md`
+  - `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/protected-operation-shutdown-contract.md`
+  - `docs/engineering/shutdown-timeout-contract-v6-consolidated-draft.md`
+  - `docs/engineering/sqlite-memory-operational-boundaries.md`
+  - `docs/finance/RINOVYX-V1-BANK-FEED-PROVIDER-DUE-DILIGENCE.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/infrastructure/RINOVYX-DOMAIN-001.md`
+  - `docs/legal/RINOVYX-V1-IRAN-LEGAL-TAX-READINESS-MEMO.md`
+  - `docs/operations/PRODUCTION-READINESS-GATES.md`
+  - `docs/operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md`
+  - `docs/operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md`
+  - `docs/operations/RINOVYX-STAGING-RUNTIME-001.md`
+  - `docs/privacy/RINOVYX-V1-DATA-RETENTION-AND-DELETION-POLICY.md`
+  - `docs/product/RINOVYX-COMMISSION-DISPUTE-R0.1.md`
+  - `docs/product/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`
+  - `docs/product/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md`
+  - `docs/product/RINOVYX-MARKETING-AGENT-ZERO-AI-SPEND-POLICY.md`
+  - `docs/product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md`
+  - `docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md`
+  - `docs/product/RINOVYX-PLAN-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`
+  - `docs/product/RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md`
+  - `docs/product/RINOVYX-SUSPENSION-RUNTIME-R0.1.md`
+  - `docs/product/RINOVYX-V1-BUYER-PAYMENT-EVIDENCE-AND-COMMISSION-SETTLEMENT-CONTRACT.md`
+  - `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md`
+  - `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md`
+  - `docs/release/RINOVYX-V1-TEN-STORE-PILOT-PRODUCT-AND-GROWTH-MODEL.md`
+  - `docs/release/RINOVYX-V1.0-PILOT-PRODUCT-ENTITLEMENT.md`
+  - `docs/release/core-private-alpha-readiness-gates.md`
+  - `docs/release/private-alpha-operator-trust-profile.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/rinovyx/RINOVYX-GROWTH-ENGINE-V1-SPEC.md`
+  - `docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md`
+  - `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`
+  - `docs/security/INFINYX-SECURITY-FOUNDATION-001.md`
+  - `docs/security/KEYCLOAK-LOCAL-OIDC-TEST-PLAN.md`
+  - `docs/security/PLATFORM-FINANCE-MFA-STEP-UP-001.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/RINOVYX-PLATFORM-AUTHORIZATION-ARCH-001.md`
+  - `docs/security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
+  - `docs/security/RINOVYX-V1-BUYER-CONTACT-ENCRYPTION-KEY-OPERATIONS.md`
+  - `docs/security/RINOVYX-V1-MEDIATED-CHECKOUT-SECURITY-GATE.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/security/tenant-authorization-policy-v1.md`
+  - `docs/security/tenant-invitation-lifecycle-v1.md`
+
+### design/rinovyx-v1-ux-reconciliation-20261227
+- Commit: `00e6872eb4b707ce2c12ca1ada3f95ca45316cdd`
+- Tree entries: 1068; blobs: 1005; truncated: false
+- Documentation-like paths: 218
+  - `.github/pull_request_template.md`
+  - `CONTRIBUTING.md`
+  - `README.md`
+  - `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`
+  - `docs/RINOVYX-V1-ENGINEERING-HANDOFF.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/FIN-001-RINOVYX-FINANCIAL-DOMAIN-ARCHITECTURE.md`
+  - `docs/architecture/FIN-002-RINOVYX-SUBSCRIPTION-BILLING-ARCHITECTURE.md`
+  - `docs/architecture/FIN-003-RINOVYX-AI-USAGE-QUOTA-ARCHITECTURE.md`
+  - `docs/architecture/FIN-004-RINOVYX-AI-COST-RECONCILIATION.md`
+  - `docs/architecture/FIN-006-RINOVYX-INVOICE-PAYMENT-ARCHITECTURE.md`
+  - `docs/architecture/FIN-007-RINOVYX-FINANCIAL-LEDGER-AUDIT.md`
+  - `docs/architecture/FIN-008-RINOVYX-FINANCIAL-FAILURE-RECOVERY.md`
+  - `docs/architecture/FIN-009-RINOVYX-FINANCIAL-SECURITY-TENANT-ISOLATION.md`
+  - `docs/architecture/FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md`
+  - `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`
+  - `docs/architecture/RINOVYX-AI-AGENT-GOVERNANCE-AND-USAGE-LEDGER-CONTRACT.md`
+  - `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CATEGORY-COMMISSION-IMPLEMENTATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CORE-ORDER-DRAFT-CAPABILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-07-AI-QUOTA-POLICY-PROPOSAL-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-08-AI-FAILURE-RECOVERY-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`
+  - `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-CONTRACT-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-EXECUTION-SEQUENCE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-READINESS-REPORT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md`
+  - `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
+  - `docs/architecture/RINOVYX-HYBRID-REVENUE-ARCH-001.md`
+  - `docs/architecture/RINOVYX-IOS-PWA-COMPATIBILITY.md`
+  - `docs/architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md`
+  - `docs/architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md`
+  - `docs/architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md`
+  - `docs/architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-IMPLEMENTATION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-VERIFICATION-TRIGGER.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-DETERMINISTIC-CALCULATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TRUSTED-INPUT-ADAPTER-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-03-CONSUMER-COMPATIBILITY-AND-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-SCHEMA-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md`
+  - `docs/architecture/RINOVYX-PRIVATE-PRODUCT-IMAGE-STORAGE.md`
+  - `docs/architecture/RINOVYX-SINGLE-CORE-INTEGRATION-DEPENDENCY-MATRIX-20261217.md`
+  - `docs/architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PG-TEST-PLAN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-POSTGRES-ADAPTER-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql`
+  - `docs/architecture/RINOVYX-TRUSTED-STOREFRONT-ATTRIBUTION-SPEC-001.md`
+  - `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+  - `docs/architecture/RINOVYX-V1-SMS-OTP-IMPLEMENTATION-CONTRACT-001.md`
+  - `docs/architecture/TENANT-TRANSACTION-RELIABILITY-DESIGN-001.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/audits/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-INTEGRATION-AUDIT-001.md`
+  - `docs/audits/RINOVYX-DEEPSEEK-SECURITY-REVIEW-PACKET.md`
+  - `docs/audits/RINOVYX-NEON-STAGING-ROLE-AND-FUNCTION-AUDIT-20261225.md`
+  - `docs/audits/RINOVYX-SELLER-PANEL-UX-AND-CAPABILITY-MAP.md`
+  - `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`
+  - `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`
+  - `docs/audits/RINOVYX-V1-PILOT-ORDER-COMMISSION-COMPATIBILITY-AUDIT-001.md`
+  - `docs/audits/RINOVYX-V1-SCOPE-INVENTORY-AND-VERSION-BOUNDARY-20261219.md`
+  - `docs/audits/RINOVYX-V1-SELLER-ONBOARDING-ACCEPTANCE-GAP-2026-12-23.md`
+  - `docs/audits/RINOVYX-V1-SELLER-PANEL-13-ITEM-IMPLEMENTATION-AUDIT.md`
+  - `docs/audits/f01-existing-database-inspection.md`
+  - `docs/brand/RINOVYX-OFFICIAL-LOGO.md`
+  - `docs/decisions/DEC-IR-001-v1-iran-rial-monetary-boundary.md`
+  - `docs/decisions/f01-audit-storage-founder-decision.md`
+  - `docs/decisions/private-alpha-trust-boundary-founder-decision.md`
+  - `docs/design/RINOVYX-V1-UX-UI-RECONCILIATION-20261227.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/engineering/RINOVYX-BUYER-CREDIT-WALLET-ARCHITECTURE.md`
+  - `docs/engineering/RINOVYX-BUYER-FEE-CHECKOUT-SPLIT-TENDER-DESIGN.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/f01-protected-operation-audit-integration-addendum.md`
+  - `docs/engineering/f01-sqlite-audit-persistence-contract.md`
+  - `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/protected-operation-shutdown-contract.md`
+  - `docs/engineering/shutdown-timeout-contract-v6-consolidated-draft.md`
+  - `docs/engineering/sqlite-memory-operational-boundaries.md`
+  - `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`
+  - `docs/finance/RINOVYX-V1-BANK-FEED-PROVIDER-DUE-DILIGENCE.md`
+  - `docs/finance/RINOVYX-V1-BUYER-PLATFORM-DEPOSIT-INSTRUCTIONS.md`
+  - `docs/finance/RINOVYX-V1-FINANCE-OPERATIONS-EXCEPTIONS-AND-RECOVERY.md`
+  - `docs/finance/RINOVYX-V1-MANUAL-REFUND-API-CONTRACT.md`
+  - `docs/finance/RINOVYX-V1-MANUAL-REFUND-GOVERNANCE-DESIGN-001.md`
+  - `docs/finance/RINOVYX-V1-PRIVATE-REFUND-EVIDENCE-STORAGE.md`
+  - `docs/finance/RINOVYX-V1-SELLER-DIRECT-PAYMENT-DETAILS.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/infrastructure/RINOVYX-DOMAIN-001.md`
+  - `docs/integration/RINOVYX-V1-EXTERNAL-CONNECTION-MATRIX.md`
+  - `docs/integration/RINOVYX-V1-STAGED-INTEGRATION-PLAN.md`
+  - `docs/integration/RINOVYX-V1-STAGING-READINESS.md`
+  - `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/legal/RINOVYX-V1-IRAN-LEGAL-TAX-READINESS-MEMO.md`
+  - `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/legal/RINOVYX-V1-SELLER-PARTNERSHIP-AGREEMENT-DRAFT-2026-12-23.md`
+  - `docs/openapi/rinovyx-public-marketing-api-v1.yaml`
+  - `docs/operations/PRODUCTION-READINESS-GATES.md`
+  - `docs/operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md`
+  - `docs/operations/RINOVYX-DELIVERY-OBJECTION-AND-RECOVERY-RUNBOOK.md`
+  - `docs/operations/RINOVYX-FREE-HOSTING-PROFILE-20261225.md`
+  - `docs/operations/RINOVYX-FREE-NEON-STAGING-MIGRATIONS.md`
+  - `docs/operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md`
+  - `docs/operations/RINOVYX-NEON-ENVIRONMENT-INVENTORY.md`
+  - `docs/operations/RINOVYX-RINA-WORKER-RUNBOOK.md`
+  - `docs/operations/RINOVYX-SELLER-IDENTITY-VERIFICATION-RUNBOOK.md`
+  - `docs/operations/RINOVYX-SESSION-REVOCATION-WORKER-RUNBOOK.md`
+  - `docs/operations/RINOVYX-STAGING-RUNTIME-001.md`
+  - `docs/privacy/RINOVYX-V1-DATA-RETENTION-AND-DELETION-POLICY.md`
+  - `docs/product/RINOVYX-ADMIN-NOTIFICATION-V1.md`
+  - `docs/product/RINOVYX-BUYER-GROWTH-AND-LOYALTY-BLUEPRINT.md`
+  - `docs/product/RINOVYX-CHARACTER-UNIVERSE-ROADMAP.md`
+  - `docs/product/RINOVYX-COMMISSION-DISPUTE-R0.1.md`
+  - `docs/product/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md`
+  - `docs/product/RINOVYX-MARKETING-AGENT-ZERO-AI-SPEND-POLICY.md`
+  - `docs/product/RINOVYX-MASTER-ECOSYSTEM-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md`
+  - `docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md`
+  - `docs/product/RINOVYX-PLAN-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`
+  - `docs/product/RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md`
+  - `docs/product/RINOVYX-SMART-MARKETING-AGENT-STRATEGY-ENGINE-CONTRACT.md`
+  - `docs/product/RINOVYX-SUSPENSION-RUNTIME-R0.1.md`
+  - `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
+  - `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md`
+  - `docs/product/RINOVYX-V1-ZERO-COST-COMPANIONS.md`
+  - `docs/product/rinovyx-v1-marketplace-policy.md`
+  - `docs/product/rinovyx-v1-three-assistants-contract.md`
+  - `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md`
+  - `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md`
+  - `docs/release/RINOVYX-V1-TEN-STORE-PILOT-PRODUCT-AND-GROWTH-MODEL.md`
+  - `docs/release/RINOVYX-V1.0-PILOT-PRODUCT-ENTITLEMENT.md`
+  - `docs/release/core-private-alpha-readiness-gates.md`
+  - `docs/release/private-alpha-operator-trust-profile.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/rinovyx-agentic-marketing-engine-product.md`
+  - `docs/rinovyx-architecture-ownership-and-provider-independence.md`
+  - `docs/rinovyx-growth-infrastructure-architecture.md`
+  - `docs/rinovyx-marketing-agent-architecture.md`
+  - `docs/rinovyx-marketing-agent-five-modules.md`
+  - `docs/rinovyx-marketing-architecture-decisions.md`
+  - `docs/rinovyx-marketing-intelligence-v1.md`
+  - `docs/rinovyx-marketing-language-model.md`
+  - `docs/rinovyx-marketing-persian-quality-gate.md`
+  - `docs/rinovyx-public-marketing-api-v1-contract.md`
+  - `docs/rinovyx-public-marketing-api-v1-quickstart.md`
+  - `docs/rinovyx/RINA-AGENTIC-MARKETING-V1-CONTRACT.md`
+  - `docs/rinovyx/RINA-CUSTOMER-ACQUISITION-AND-SALES-AGENT-V1.md`
+  - `docs/rinovyx/RINA-LOCAL-MODEL-ONE-HOUR-DEPLOYMENT-RUNBOOK.md`
+  - `docs/rinovyx/RINA-META-GRAPH-API-CONNECTOR-BOUNDARY.md`
+  - `docs/rinovyx/RINA-PROSPECT-WORKER-V1.md`
+  - `docs/rinovyx/RINA-VISUAL-IDENTITY.md`
+  - `docs/rinovyx/RINOVYX-GROWTH-ENGINE-V1-SPEC.md`
+  - `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`
+  - `docs/rinovyx/RINOVYX-MISSION-10-PILOT-PLAN.md`
+  - `docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md`
+  - `docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md`
+  - `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`
+  - `docs/rinovyx/RINOVYX-VIP-EVIDENCE-AND-APPROVAL-CONTRACT.md`
+  - `docs/rinovyx/RINOVYX-VIP-PROGRESSION-IMPLEMENTATION.md`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.css`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.html`
+  - `docs/security/INFINYX-SECURITY-FOUNDATION-001.md`
+  - `docs/security/KEYCLOAK-LOCAL-OIDC-TEST-PLAN.md`
+  - `docs/security/PLATFORM-FINANCE-MFA-STEP-UP-001.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/RINOVYX-PLATFORM-AUTHORIZATION-ARCH-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-DESIGN-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-OPERATIONS.md`
+  - `docs/security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
+  - `docs/security/RINOVYX-V1-BUYER-CONTACT-ENCRYPTION-KEY-OPERATIONS.md`
+  - `docs/security/RINOVYX-V1-MEDIATED-CHECKOUT-SECURITY-GATE.md`
+  - `docs/security/RINOVYX-V1-SELLER-BANK-DETAILS-KEY-OPERATIONS.md`
+  - `docs/security/RINOVYX-V1-SMS-OTP-IMPLEMENTATION-CONTRACT.md`
+  - `docs/security/ZITADEL-OIDC-INTEGRATION-READINESS-001.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/security/tenant-authorization-policy-v1.md`
+  - `docs/security/tenant-invitation-lifecycle-v1.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+  - `docs/strategy/RINOVYX-RM10-SELLER-GROWTH-AND-RINA-ROADMAP-20261218.md`
+  - `docs/strategy/RINOVYX-STRATEGIC-COMPASS-AND-DECISION-GATES.md`
+
+### design/rinovyx-v1-ux-reconciliation-main-20261227
+- Commit: `7918b5c200eb738a710b042b50fb2e5c63d758b8`
+- Tree entries: 859; blobs: 799; truncated: false
+- Documentation-like paths: 197
+  - `README.md`
+  - `docs/RINOVYX-COMMISSION-RATE-REVIEW-2026-12-12.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/architecture/FIN-001-RINOVYX-FINANCIAL-DOMAIN-ARCHITECTURE.md`
+  - `docs/architecture/FIN-002-RINOVYX-SUBSCRIPTION-BILLING-ARCHITECTURE.md`
+  - `docs/architecture/FIN-003-RINOVYX-AI-USAGE-QUOTA-ARCHITECTURE.md`
+  - `docs/architecture/FIN-004-RINOVYX-AI-COST-RECONCILIATION.md`
+  - `docs/architecture/FIN-005-RINOVYX-COMMISSION-BILLING-INTEGRATION.md`
+  - `docs/architecture/FIN-006-RINOVYX-INVOICE-PAYMENT-ARCHITECTURE.md`
+  - `docs/architecture/FIN-007-RINOVYX-FINANCIAL-LEDGER-AUDIT.md`
+  - `docs/architecture/FIN-008-RINOVYX-FINANCIAL-FAILURE-RECOVERY.md`
+  - `docs/architecture/FIN-009-RINOVYX-FINANCIAL-SECURITY-TENANT-ISOLATION.md`
+  - `docs/architecture/FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md`
+  - `docs/architecture/RINOVYX-ACQUISITION-PROVENANCE-AND-CONTACT-MEDIATION-ADR-001.md`
+  - `docs/architecture/RINOVYX-AI-AGENT-GOVERNANCE-AND-USAGE-LEDGER-CONTRACT.md`
+  - `docs/architecture/RINOVYX-AI-USAGE-COST-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-ARCHITECTURE-001.md`
+  - `docs/architecture/RINOVYX-AUTOMATIC-COMMISSION-SUSPENSION-WORKER-TRANSACTION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CATEGORY-COMMISSION-IMPLEMENTATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-CORE-ORDER-DRAFT-CAPABILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-07-AI-QUOTA-POLICY-PROPOSAL-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-08-AI-FAILURE-RECOVERY-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-09-COMMISSION-OVERDUE-ENFORCEMENT-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-FIN-10-LEGAL-TAX-INVOICE-POLICY-001.md`
+  - `docs/architecture/RINOVYX-DEC-SEC-01-FINANCIAL-SECURITY-TENANT-ISOLATION-POLICY-001.md`
+  - `docs/architecture/RINOVYX-EXACT-HEAD-REPOSITORY-REALITY-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-CONTRACT-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BACKLOG-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-BLUEPRINT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-EXECUTION-SEQUENCE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-IMPLEMENTATION-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-LEDGER-DOMAIN-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-MIGRATION-DEPENDENCY-MAP-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-READINESS-REPORT-001.md`
+  - `docs/architecture/RINOVYX-FINANCIAL-RECONCILIATION-ACCEPTANCE-GO-NO-GO-FRAMEWORK-001.md`
+  - `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
+  - `docs/architecture/RINOVYX-HYBRID-REVENUE-ARCH-001.md`
+  - `docs/architecture/RINOVYX-IOS-PWA-COMPATIBILITY.md`
+  - `docs/architecture/RINOVYX-MVP-DOMAIN-IMPLEMENTATION-PLAN.md`
+  - `docs/architecture/RINOVYX-MVP-END-TO-END-TESTING-PHASE-2.md`
+  - `docs/architecture/RINOVYX-MVP-INTEGRATION-AUDIT-PHASE-1.md`
+  - `docs/architecture/RINOVYX-MVP-PHASE-0-API-PERMISSION-CONTRACTS.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-GAP-CLOSURE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-00-EXECUTION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-IMPLEMENTATION-REPORT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-01-VERIFICATION-TRIGGER.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-DETERMINISTIC-CALCULATION-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-EVIDENCE-PORTS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-IMPLEMENTATION-PROGRESS-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-SOURCE-AUDIT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-TRUSTED-INPUT-ADAPTER-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FIN-OFG-03-CONSUMER-COMPATIBILITY-AND-AUTHORIZATION-REQUEST-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-DATA-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-MIGRATION-PLAN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-POSTGRESQL-TEST-SPEC-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-BACKFILL-PROTOCOL-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-REPORT-SCHEMA-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-RECONCILIATION-SCENARIO-MATRIX-001.md`
+  - `docs/architecture/RINOVYX-ORDER-FINANCIAL-SCHEMA-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-ORDER-MANAGEMENT-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-PRIVATE-ALPHA-INTEGRATION-DESIGN.md`
+  - `docs/architecture/RINOVYX-PRIVATE-PRODUCT-IMAGE-STORAGE.md`
+  - `docs/architecture/RINOVYX-SINGLE-CORE-INTEGRATION-DEPENDENCY-MATRIX-20261217.md`
+  - `docs/architecture/RINOVYX-STORE-DASHBOARD-MVP-CONTRACT.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-BILLING-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PERSISTENCE-DESIGN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-PG-TEST-PLAN-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-REFUND-POSTGRES-ADAPTER-CONTRACT-001.md`
+  - `docs/architecture/RINOVYX-SUBSCRIPTION-SCHEMA-DRAFT-001.sql`
+  - `docs/architecture/RINOVYX-TRUSTED-STOREFRONT-ATTRIBUTION-SPEC-001.md`
+  - `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+  - `docs/architecture/TENANT-TRANSACTION-RELIABILITY-DESIGN-001.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/audits/RINOVYX-COMMISSION-SETTLEMENT-SUSPENSION-INTEGRATION-AUDIT-001.md`
+  - `docs/audits/RINOVYX-SELLER-PANEL-UX-AND-CAPABILITY-MAP.md`
+  - `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md`
+  - `docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md`
+  - `docs/audits/RINOVYX-V1-PILOT-ORDER-COMMISSION-COMPATIBILITY-AUDIT-001.md`
+  - `docs/audits/RINOVYX-V1-SCOPE-INVENTORY-AND-VERSION-BOUNDARY-20261219.md`
+  - `docs/audits/RINOVYX-V1-SELLER-PANEL-13-ITEM-IMPLEMENTATION-AUDIT.md`
+  - `docs/audits/f01-existing-database-inspection.md`
+  - `docs/brand/RINOVYX-OFFICIAL-LOGO.md`
+  - `docs/decisions/DEC-IR-001-v1-iran-rial-monetary-boundary.md`
+  - `docs/decisions/f01-audit-storage-founder-decision.md`
+  - `docs/decisions/private-alpha-trust-boundary-founder-decision.md`
+  - `docs/design/RINOVYX-V1-UX-UI-RECONCILIATION-20261227.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/f01-protected-operation-audit-integration-addendum.md`
+  - `docs/engineering/f01-sqlite-audit-persistence-contract.md`
+  - `docs/engineering/f01-sqlite-private-alpha-operator-readiness.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/engineering/protected-operation-shutdown-contract.md`
+  - `docs/engineering/shutdown-timeout-contract-v6-consolidated-draft.md`
+  - `docs/engineering/sqlite-memory-operational-boundaries.md`
+  - `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`
+  - `docs/finance/RINOVYX-V1-BANK-FEED-PROVIDER-DUE-DILIGENCE.md`
+  - `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`
+  - `docs/finance/RINOVYX-V1-SELLER-DIRECT-PAYMENT-DETAILS.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/infrastructure/RINOVYX-DOMAIN-001.md`
+  - `docs/integration/RINOVYX-V1-EXTERNAL-CONNECTION-MATRIX.md`
+  - `docs/integration/RINOVYX-V1-STAGED-INTEGRATION-PLAN.md`
+  - `docs/integration/RINOVYX-V1-STAGING-READINESS.md`
+  - `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/legal/RINOVYX-V1-IRAN-LEGAL-TAX-READINESS-MEMO.md`
+  - `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md`
+  - `docs/openapi/rinovyx-public-marketing-api-v1.yaml`
+  - `docs/operations/PRODUCTION-READINESS-GATES.md`
+  - `docs/operations/RINOVYX-DATABASE-ROLLBACK-RECOVERY-POLICY.md`
+  - `docs/operations/RINOVYX-FREE-NEON-STAGING-MIGRATIONS.md`
+  - `docs/operations/RINOVYX-MVP-ROUTE-INTEGRATION-REVIEW-001.md`
+  - `docs/operations/RINOVYX-NEON-ENVIRONMENT-INVENTORY.md`
+  - `docs/operations/RINOVYX-STAGING-RUNTIME-001.md`
+  - `docs/privacy/RINOVYX-V1-DATA-RETENTION-AND-DELETION-POLICY.md`
+  - `docs/product/RINOVYX-ADMIN-NOTIFICATION-V1.md`
+  - `docs/product/RINOVYX-CHARACTER-UNIVERSE-ROADMAP.md`
+  - `docs/product/RINOVYX-COMMISSION-DISPUTE-R0.1.md`
+  - `docs/product/RINOVYX-DAILY-SETTLEMENT-AND-SUSPENSION-POLICY-R0.2.md`
+  - `docs/product/RINOVYX-FINANCIAL-ADJUSTMENT-R0.1.md`
+  - `docs/product/RINOVYX-MARKETING-AGENT-ZERO-AI-SPEND-POLICY.md`
+  - `docs/product/RINOVYX-MASTER-ECOSYSTEM-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-DOMAIN-MODEL-AUTHORIZATION.md`
+  - `docs/product/RINOVYX-MVP-PRODUCT-ROADMAP.md`
+  - `docs/product/RINOVYX-MVP-ROADMAP-RECONCILIATION-001.md`
+  - `docs/product/RINOVYX-PLAN-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`
+  - `docs/product/RINOVYX-ROUTE-FEATURE-ENTITLEMENT-MATRIX-001.md`
+  - `docs/product/RINOVYX-SETTLEMENT-RUNTIME-API-R0.1.md`
+  - `docs/product/RINOVYX-SMART-MARKETING-AGENT-STRATEGY-ENGINE-CONTRACT.md`
+  - `docs/product/RINOVYX-SUSPENSION-RUNTIME-R0.1.md`
+  - `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
+  - `docs/product/RINOVYX-V1-ORDER-DEPOSIT-FLOW.md`
+  - `docs/product/RINOVYX-V1-ZERO-COST-COMPANIONS.md`
+  - `docs/product/rinovyx-v1-marketplace-policy.md`
+  - `docs/product/rinovyx-v1-three-assistants-contract.md`
+  - `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md`
+  - `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md`
+  - `docs/release/RINOVYX-V1-TEN-STORE-PILOT-PRODUCT-AND-GROWTH-MODEL.md`
+  - `docs/release/RINOVYX-V1.0-PILOT-PRODUCT-ENTITLEMENT.md`
+  - `docs/release/core-private-alpha-readiness-gates.md`
+  - `docs/release/private-alpha-operator-trust-profile.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/rinovyx-agentic-marketing-engine-product.md`
+  - `docs/rinovyx-architecture-ownership-and-provider-independence.md`
+  - `docs/rinovyx-growth-infrastructure-architecture.md`
+  - `docs/rinovyx-marketing-agent-architecture.md`
+  - `docs/rinovyx-marketing-agent-five-modules.md`
+  - `docs/rinovyx-marketing-architecture-decisions.md`
+  - `docs/rinovyx-marketing-intelligence-v1.md`
+  - `docs/rinovyx-marketing-language-model.md`
+  - `docs/rinovyx-marketing-persian-quality-gate.md`
+  - `docs/rinovyx-public-marketing-api-v1-contract.md`
+  - `docs/rinovyx-public-marketing-api-v1-quickstart.md`
+  - `docs/rinovyx/RINA-AGENTIC-MARKETING-V1-CONTRACT.md`
+  - `docs/rinovyx/RINA-CUSTOMER-ACQUISITION-AND-SALES-AGENT-V1.md`
+  - `docs/rinovyx/RINA-LOCAL-MODEL-ONE-HOUR-DEPLOYMENT-RUNBOOK.md`
+  - `docs/rinovyx/RINA-VISUAL-IDENTITY.md`
+  - `docs/rinovyx/RINOVYX-GROWTH-ENGINE-V1-SPEC.md`
+  - `docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md`
+  - `docs/rinovyx/RINOVYX-MISSION-10-PILOT-PLAN.md`
+  - `docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md`
+  - `docs/rinovyx/RINOVYX-V0.1-INTEGRATION-READINESS-AND-EXECUTION-PLAN-001.md`
+  - `docs/rinovyx/RINOVYX-V0.1-MIGRATION-CHAIN-RECONCILIATION-001.md`
+  - `docs/rinovyx/RINOVYX-VIP-EVIDENCE-AND-APPROVAL-CONTRACT.md`
+  - `docs/rinovyx/RINOVYX-VIP-PROGRESSION-IMPLEMENTATION.md`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.css`
+  - `docs/rinovyx/rina-avatar-preview/rina-avatar.html`
+  - `docs/security/INFINYX-SECURITY-FOUNDATION-001.md`
+  - `docs/security/KEYCLOAK-LOCAL-OIDC-TEST-PLAN.md`
+  - `docs/security/PLATFORM-FINANCE-MFA-STEP-UP-001.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/RINOVYX-PLATFORM-AUTHORIZATION-ARCH-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-DESIGN-001.md`
+  - `docs/security/RINOVYX-PLATFORM-CASE-REVIEW-OPERATIONS.md`
+  - `docs/security/RINOVYX-SECURITY-HARDENING-PRIVATE-ALPHA-PHASE-3.md`
+  - `docs/security/RINOVYX-V1-BUYER-CONTACT-ENCRYPTION-KEY-OPERATIONS.md`
+  - `docs/security/RINOVYX-V1-MEDIATED-CHECKOUT-SECURITY-GATE.md`
+  - `docs/security/RINOVYX-V1-SELLER-BANK-DETAILS-KEY-OPERATIONS.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+  - `docs/security/tenant-authorization-policy-v1.md`
+  - `docs/security/tenant-invitation-lifecycle-v1.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+  - `docs/strategy/RINOVYX-RM10-SELLER-GROWTH-AND-RINA-ROADMAP-20261218.md`
+  - `docs/strategy/RINOVYX-STRATEGIC-COMPASS-AND-DECISION-GATES.md`
+
+### docs/agent-v1-private-beta-readiness-gate-2026-11-16
+- Commit: `3674c2cc0ae7b762b47593baba6e38719e4118f9`
+- Tree entries: 98; blobs: 76; truncated: false
+- Documentation-like paths: 16
+  - `README.md`
+  - `docs/agent-runtime-capacity.md`
+  - `docs/agent-v1-audit/README.md`
+  - `docs/architecture/core-engine-v1.md`
+  - `docs/architecture/module-boundaries.md`
+  - `docs/architecture/overview.md`
+  - `docs/engineering/collaboration-protocol.md`
+  - `docs/engineering/core-engine-roadmap.md`
+  - `docs/engineering/lifecycle-shutdown-test-matrix.md`
+  - `docs/governance/merge-authority.md`
+  - `docs/releases/agent-v1-private-beta-readiness-gate.md`
+  - `docs/releases/private-alpha-v0.1.0.md`
+  - `docs/security/PROTECTED_OPERATION_EXECUTOR.md`
+  - `docs/security/memory-boundary-stage4.md`
+  - `docs/security/policy-cancellation-runtime-containment.md`
+  - `docs/security/security-baseline.md`
+
+### docs/architecture-consolidation-r1
+- Commit: `5a3db319a8a40d631539b98617f707b5464f2df1`
+- Tree entries: 14; blobs: 6; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/architecture/INFINYX-ARCH-CONSOLIDATION-R1.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/architecture-drafts
+- Commit: `83e7b7e940753889fb9d1eb50a8c1e68766966b1`
+- Tree entries: 37; blobs: 29; truncated: false
+- Documentation-like paths: 27
+  - `README.md`
+  - `docs/architecture-drafts/INFINYX-AM-AN-AP-CONSISTENCY-REVIEW-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AM-AN-ARCHITECTURE-DECISION-BRIEF-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AM-AN-AUTHORITY-RECONCILIATION-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AM-AN-DEPENDENCY-REQUIREMENTS-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AM-AN-SOURCE-TRACE-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AM-BI-ARCH-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AN-AI-PLATFORM-ARCH-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-AUTO-ARCH-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-DOCUMENT-CONSISTENCY-REGISTER-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-FOUNDER-PRODUCT-DIRECTION-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-GOVERNANCE-DECISION-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-INTEGRATION-ARCH-001.md`
+  - `docs/architecture-drafts/INFINYX-NOTIFICATION-ARCH-001.md`
+  - `docs/architecture-drafts/INFINYX-ORDER-ARCH-001.md`
+  - `docs/architecture-drafts/INFINYX-PRODUCT-ARCH-001.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-ARCH-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-ARCH-001-R0.1.1.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-ARCH-001-R0.1.2.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-VERIFICATION-PLAN-001-R0.1.0.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-VERIFICATION-PLAN-001-R0.1.1.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-VERIFICATION-PLAN-001-R0.1.2.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-VERIFICATION-PLAN-001-R0.1.3.md`
+  - `docs/architecture-drafts/INFINYX-RESILIENCE-VERIFICATION-PLAN-001-R0.1.4.md`
+  - `docs/architecture-drafts/INFINYX-WFINT-ARCH-001-R0.1.0.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/audit-governance-001
+- Commit: `79226522b1bc2c19501860ba5b00d010c4e1cd80`
+- Tree entries: 14; blobs: 6; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/governance/INFINYX-AUDIT-GOVERNANCE-001.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/audit-pr143-final-2026-12-07
+- Commit: `13a9566b082d78738e8d59ac2d5f443431a0b32b`
+- Tree entries: 15; blobs: 7; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/audits/INFINYX-PR-143-FINAL-AUDIT-2026-12-07.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/audit-register-2026-11-28
+- Commit: `152941c8c3b484655894f5d90ae873c900b0b103`
+- Tree entries: 11; blobs: 5; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/audit/2026-11-28-audit-register-fa.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/charter-consolidated-human-review
+- Commit: `5afdd9dceb57f44e1517146921fdba203f4cf9db`
+- Tree entries: 6; blobs: 3; truncated: false
+- Documentation-like paths: 3
+  - `README.md`
+  - `docs/governance/INFINYX-ENGINEERING-EXECUTION-CHARTER.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/commission-architecture-baseline-v0.1
+- Commit: `89671be1f3b8c1c024b2160dd32fef6be38742d9`
+- Tree entries: 14; blobs: 6; truncated: false
+- Documentation-like paths: 4
+  - `README.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-BASELINE-001.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+### docs/commission-architecture-r0.2.1
+- Commit: `f64b4b14c191db1bee9fb46cf53c1014f572c4d9`
+- Tree entries: 16; blobs: 8; truncated: false
+- Documentation-like paths: 6
+  - `README.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-001.md`
+  - `docs/architecture/INFINYX-COMMISSION-ARCH-002-R0.2.1.md`
+  - `docs/architecture/INFINYX-COMMISSION-REVIEW-001.md`
+  - `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md`
+  - `docs/strategy/INFINYX-MASTER-STRATEGY-V3.md`
+
+## Review cautions
+
+- Tree/path evidence does not establish implementation, test success, or merge safety.
+- Compare blob SHAs, ancestry, source changes, migrations, tests, CI, and current product decisions before classifying overlapping branches.
+- Preserve original refs and history. Any repair must be reversible and documented; no cleanup deletion is authorized.
+
+## Next steps
+
+1. Continue with branches 37 onward.
+2. Read substantive documents and map requirements to source/tests.
+3. Evaluate merge candidates only after full code and CI review.
