@@ -120,6 +120,7 @@ Source references (reviewed 2026-12-31):
 - Sandbox configuration: `https://render.com/docs/sandboxes-creating` — configurable compute, runtime/idle timeouts, outbound network policy, custom image, file transfer and lifecycle.
 - Sandbox limits/pricing: `https://render.com/docs/sandboxes-limits` — available regions, compute plans, memory and CPU billing, concurrency and storage limits.
 - Render launch announcement: `https://render.com/blog/introducing-render-sandboxes` — each sandbox runs in its own Firecracker microVM; current region is Oregon.
+- Render safe-code guide: `https://render.com/articles/run-ai-code-safely` — a verified reference implementation describes one microVM per request, empty guest environment, deny-all egress, hard command timeout, cleanup in `finally`, output caps, and reports 22/22 E2E checks for its own example deployment (not for RINOVYX).
 - Render safe-code guide: `https://render.com/articles/run-ai-generated-code-safely` — per-run disposable microVM, no secrets in guest, deny-all or allow-listed egress, hard command timeout and termination on all paths.
 - Render credential brokering: `https://render.com/docs/sandboxes-brokered-credentials` — credentials can be held outside the sandbox and injected only for matching HTTPS host/method/path requests; feature availability is early access and must be confirmed before relying on it.
 
@@ -136,7 +137,7 @@ Source references (reviewed 2026-12-31):
 | Region | Documentation currently lists Oregon only | Latency, data residency and legal review required |
 | Private access to existing Render services | Not currently supported in the Sandboxes beta | Do not give the sandbox direct private access to RINOVYX BFF/Postgres |
 | Public ports | Exposed URLs are unauthenticated | Do not expose ports for the first RINOVYX integration |
-| Custom image user | Docker `USER` is ignored; commands start as root | Start user code through a reviewed privilege-dropping wrapper; test effective UID and capabilities |
+| Guest user | Commands start as root inside the guest microVM; the documented isolation boundary is the Firecracker VM, not a restricted guest UID | Treat guest root as expected guest-level privilege; optionally drop privileges as defense in depth, but never mistake UID changes for the VM boundary |
 | Cost | Paid CPU and provisioned-memory usage | No sandbox creation or integration deploy without explicit cost approval |
 
 ### Proposed integration shape
@@ -144,7 +145,7 @@ Source references (reviewed 2026-12-31):
 1. **Trusted RINOVYX host:** authenticates the caller, validates tenant and operation scope, applies policy, creates a job ID and records an audit event. It alone holds the Render API key and application secrets.
 2. **Sandbox adapter:** a narrow Core Engine port with create/execute/upload/download/terminate operations. It accepts only validated, bounded job input and cannot expose general Render account management to RINA or evaluator code.
 3. **One disposable microVM per untrusted job:** create with the smallest suitable plan, short explicit runtime timeout, `networkPolicy: deny-all`, no exposed ports, and an empty environment unless a reviewed, non-secret value is essential.
-4. **Privilege-drop entrypoint:** the sandbox command wrapper drops from the documented default root execution context to a dedicated unprivileged user before running the submitted code. The test must prove the effective UID/GID and absence of unnecessary capabilities; if this cannot be demonstrated, do not admit untrusted code.
+4. **Guest privilege model:** Render documents that commands start as root inside the guest and that the isolation boundary is the Firecracker microVM, not a locked-down guest user. Do not treat guest root as host root or rely on a UID change as the sandbox boundary. A privilege-dropping wrapper may be added as defense in depth, but must be tested and must not replace the microVM boundary.
 5. **Bounded data exchange:** upload only the minimum input, enforce input/output byte and file-count limits, cap stdout/stderr, validate output as untrusted data, and do not mount or copy host paths.
 6. **Trusted-side audit and cleanup:** retain job metadata, policy decision, sandbox ID, timestamps, resource plan, exit status and cleanup result in the trusted host's audit path. Always terminate the sandbox in a `finally` path; reconcile orphaned sandboxes after host crashes.
 7. **No direct database path:** because private networking is not available to Sandboxes in the current beta, the guest must not connect directly to PostgreSQL or the private BFF. If a task truly requires a service, expose a narrow authenticated broker API through an approved route or wait for private networking; never expose broad database credentials.
@@ -159,7 +160,7 @@ A sandbox can default to allowing all outbound traffic, so every RINOVYX create 
 
 - Create a disposable test sandbox with explicit `deny-all`; prove DNS/HTTPS and non-HTTPS egress are blocked from inside it.
 - Verify no environment variables or mounted files contain RINOVYX application, database, OIDC or Render API credentials.
-- Verify the actual effective UID/GID and Linux capabilities of the user-code process after the privilege-dropping wrapper runs.
+- Verify that guest-level root access remains confined to the microVM and cannot access host or other-sandbox resources. If an optional privilege-dropping wrapper is used, separately test its effective UID/GID and capabilities.
 - Run bounded CPU/memory stress probes only in the disposable sandbox; verify the selected compute plan and timeout terminate the task without affecting the trusted host.
 - Test timeout, caller cancellation, host crash/orphan reconciliation, malformed output, oversized output and failed file transfer.
 - Verify termination removes the sandbox and its local filesystem; ensure no snapshots are captured for user data unless separately approved.
