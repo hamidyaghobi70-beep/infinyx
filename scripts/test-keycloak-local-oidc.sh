@@ -65,12 +65,6 @@ try {
   );
   await pool.query(tableRevoke.rows[0].statement);
 
-  const workerFunctionRevoke = await pool.query(
-    "SELECT format('REVOKE EXECUTE ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) FROM %I', $1::text) AS statement",
-    [role]
-  );
-  await pool.query(workerFunctionRevoke.rows[0].statement);
-
   const dropRole = await pool.query(
     "SELECT format('DROP ROLE IF EXISTS %I', $1::text) AS statement",
     [role]
@@ -255,7 +249,6 @@ try {
   );
   await admin.query(tableGrant.rows[0].statement);
   if (!/^[a-z0-9_]+$/.test(role)) throw new Error("Invalid disposable runtime role name");
-  await admin.query("GRANT EXECUTE ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) TO " + role);
   const appUrl = new URL(process.env.DATABASE_URL);
   appUrl.username = role;
   appUrl.password = password;
