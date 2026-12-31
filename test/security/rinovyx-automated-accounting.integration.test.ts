@@ -348,6 +348,180 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(journal.rows.some(row => row.amount === "9300")).toBe(false);
   });
 
+
+  it("posts current 7% fee and platform-only refunds through the real deposit-ledger INSERT trigger", async () => {
+    const client = await admin.connect();
+    const tenantId = \`platform-fee-trigger-\${randomUUID()}\`;
+    const orderId = randomUUID();
+    const snapshotId = randomUUID();
+    const declarationId = randomUUID();
+    const sellerAcceptanceId = randomUUID();
+    const feeMinorUnits = 700;
+    const sellerRemainderMinorUnits = 9300;
+    const destinationAccountRef = "rinovyx-account-01";
+    const transferReference = "buyer-transfer-0001";
+    const refundReference = "approved-refund-0001";
+
+    try {
+      await client.query("BEGIN");
+      // Seed the immutable historical fixture without running its creation
+      // workflow. Restore normal trigger execution before writing ledger events.
+      await client.query("SET LOCAL session_replication_role = replica");
+      await client.query(
+        \`INSERT INTO public.tenants
+           (id, name, currency_code, currency_minor_unit_exponent)
+         VALUES ($1, 'Ledger trigger fixture', 'USD', 2)\`,
+        [tenantId]
+      );
+      await client.query(
+        \`INSERT INTO public.orders
+           (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
+            subtotal_minor_units, total_minor_units)
+         VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)\`,
+        [orderId, tenantId]
+      );
+      await client.query(
+        \`INSERT INTO public.rinovyx_deposit_order_snapshots
+           (snapshot_id, tenant_id, order_id, currency_code,
+            currency_minor_unit_exponent, product_total_minor_units,
+            deposit_minor_units, seller_remaining_minor_units,
+            commission_policy_version, seller_deposit_terms_acceptance_id,
+            calculation_version)
+         VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 10000, 700, 9300,
+                 'rinovyx-platform-service-fee-7-percent-v1', $4::uuid,
+                 'platform-fee-trigger-test-v1')\`,
+        [snapshotId, tenantId, orderId, sellerAcceptanceId]
+      );
+      await client.query(
+        \`INSERT INTO public.rinovyx_deposit_payment_declarations
+           (declaration_id, tenant_id, order_id, idempotency_key,
+            amount_minor_units, destination_account_ref, transfer_reference)
+         VALUES ($1::uuid, $2, $3::uuid, 'trigger-fixture-key-0001',
+                 700, $4, $5)\`,
+        [declarationId, tenantId, orderId, destinationAccountRef, transferReference]
+      );
+      await client.query("SET LOCAL session_replication_role = origin");
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+
+      const insertEvent = async (input: {
+        eventType: string;
+        actorType: string;
+        amount: number;
+        idempotencyKey: string;
+        declaration?: boolean;
+        refundReference?: string;
+        transfer?: boolean;
+      }) => client.query(
+        \`INSERT INTO public.rinovyx_deposit_ledger_events
+           (event_id, tenant_id, order_id, declaration_id, event_type,
+            idempotency_key, amount_minor_units, destination_account_ref,
+            transfer_reference, refund_reference, actor_type, occurred_at)
+         VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7,
+                 $8, $9, $10, $11, clock_timestamp())\`,
+        [
+          randomUUID(), tenantId, orderId,
+          input.declaration ? declarationId : null,
+          input.eventType, input.idempotencyKey, input.amount,
+          input.transfer ? destinationAccountRef : null,
+          input.transfer ? transferReference : null,
+          input.refundReference ?? null, input.actorType
+        ]
+      );
+
+      await insertEvent({
+        eventType: "payment_reported", actorType: "buyer", amount: feeMinorUnits,
+        idempotencyKey: "trigger-payment-reported-01", declaration: true, transfer: true
+      });
+      await insertEvent({
+        eventType: "deposit_verified", actorType: "admin", amount: feeMinorUnits,
+        idempotencyKey: "trigger-deposit-verified-01", declaration: true, transfer: true
+      });
+
+      const afterRecognition = await client.query<{ source_operation: string; amount: string }>(
+        \`SELECT batch.source_operation, line.amount_minor_units::text AS amount
+           FROM public.rinovyx_financial_journal_batches batch
+           JOIN public.rinovyx_financial_journal_lines line
+             ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+          WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+          ORDER BY batch.source_operation, line.side\`,
+        [tenantId, orderId]
+      );
+      expect(afterRecognition.rows).toHaveLength(2);
+      expect(afterRecognition.rows.every(row =>
+        row.source_operation === "platform_fee_recognition" && row.amount === "700"
+      )).toBe(true);
+
+      await client.query("SAVEPOINT reject_buyer_refund");
+      await expect(insertEvent({
+        eventType: "refund_initiated", actorType: "buyer", amount: feeMinorUnits,
+        idempotencyKey: "trigger-buyer-refund-denied", refundReference
+      })).rejects.toMatchObject({ code: "42501" });
+      await client.query("ROLLBACK TO SAVEPOINT reject_buyer_refund");
+
+      await client.query("SAVEPOINT reject_partial_refund");
+      await expect(insertEvent({
+        eventType: "refund_initiated", actorType: "admin", amount: feeMinorUnits - 1,
+        idempotencyKey: "trigger-partial-refund-denied", refundReference
+      })).rejects.toMatchObject({ code: "23514" });
+      await client.query("ROLLBACK TO SAVEPOINT reject_partial_refund");
+
+      await insertEvent({
+        eventType: "refund_initiated", actorType: "admin", amount: feeMinorUnits,
+        idempotencyKey: "trigger-refund-approved", refundReference
+      });
+      await insertEvent({
+        eventType: "refund_completed", actorType: "admin", amount: feeMinorUnits,
+        idempotencyKey: "trigger-refund-completed", refundReference
+      });
+
+      const finalJournal = await client.query<{
+        source_operation: string;
+        account_code: string;
+        side: string;
+        amount: string;
+      }>(
+        \`SELECT batch.source_operation, account.account_code, line.side,
+                line.amount_minor_units::text AS amount
+           FROM public.rinovyx_financial_journal_batches batch
+           JOIN public.rinovyx_financial_journal_lines line
+             ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+           JOIN public.rinovyx_financial_accounts account
+             ON account.tenant_id = line.tenant_id AND account.account_id = line.account_id
+          WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+          ORDER BY batch.source_operation, line.side\`,
+        [tenantId, orderId]
+      );
+      expect(finalJournal.rows).toHaveLength(6);
+      expect(finalJournal.rows.map(row => row.source_operation).sort()).toEqual([
+        "platform_fee_recognition", "platform_fee_recognition",
+        "platform_fee_refund_completed", "platform_fee_refund_completed",
+        "platform_fee_refund_obligation", "platform_fee_refund_obligation"
+      ]);
+      expect(finalJournal.rows.every(row => row.amount === "700")).toBe(true);
+      expect(finalJournal.rows.map(row => row.account_code).sort()).toEqual([
+        "1100", "1100", "2200", "2200", "4110", "4191"
+      ]);
+      expect(finalJournal.rows.some(row => row.amount === String(sellerRemainderMinorUnits))).toBe(false);
+      expect(finalJournal.rows.some(row => row.account_code === "2100")).toBe(false);
+
+      const trigger = await client.query<{ exists: boolean }>(
+        \`SELECT EXISTS (
+           SELECT 1 FROM pg_trigger
+            WHERE tgrelid = 'public.rinovyx_deposit_ledger_events'::regclass
+              AND tgname = 'rinovyx_deposit_event_accounting'
+              AND NOT tgisinternal
+         ) AS exists\`
+      );
+      expect(trigger.rows[0]?.exists).toBe(true);
+      await client.query("ROLLBACK");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
   it("fails closed on legacy delivery-based commission settlement", async () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
