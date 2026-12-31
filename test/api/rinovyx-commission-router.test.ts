@@ -1,6 +1,6 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRinovyxCommissionRouter } from "../../src/api/rinovyx-commission-router.js";
 import { createTestPrincipal } from "../security/test-principal.js";
 
@@ -27,6 +27,7 @@ async function authenticatedApp() {
 }
 
 describe("RINOVYX commission API boundary", () => {
+  beforeEach(() => vi.clearAllMocks());
   it("keeps the 7% policy endpoint behind authentication and tenant scope", async () => {
     const unauthenticated = express();
     unauthenticated.use(express.json());
@@ -38,7 +39,7 @@ describe("RINOVYX commission API boundary", () => {
     const unavailable = await request(authenticated).get("/commission/policy").query({ tenantId: "tenant-a" });
     expect(unavailable.status).toBe(503);
     expect(unavailable.body).toEqual({ error: "tenant_service_unavailable" });
-    expect(unavailablePool.connect).not.toHaveBeenCalled();
+    expect(unavailablePool.connect).toHaveBeenCalledOnce();
     expect(unavailablePool.query).not.toHaveBeenCalled();
   });
 
@@ -51,10 +52,10 @@ describe("RINOVYX commission API boundary", () => {
     expect(denied.status).toBe(401);
     const authenticated = await authenticatedApp();
     const retired = await request(authenticated).post("/commission/policy/accept")
-      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
+      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-platform-service-fee-7-percent-v1", termsDigest: "4d407a8d52c51daa1da2f46faef8f528c0b647d55931a3b67f4611b8aedee1c9" });
     expect(retired.status).toBe(503);
     expect(retired.body).toEqual({ error: "tenant_service_unavailable" });
-    expect(unavailablePool.connect).not.toHaveBeenCalled();
+    expect(unavailablePool.connect).toHaveBeenCalledOnce();
     expect(unavailablePool.query).not.toHaveBeenCalled();
   });
 
