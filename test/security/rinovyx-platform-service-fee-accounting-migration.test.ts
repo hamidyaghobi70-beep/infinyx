@@ -81,6 +81,7 @@ describe("RINOVYX platform fee ledger transition guards migration 134", () => {
     expect(sql).toContain("refund_row.refund_reference IS DISTINCT FROM NEW.refund_reference");
     expect(sql).toContain("source_operation = 'platform_fee_refund_obligation'");
     expect(sql).toContain("Refund completion must match a prior platform-approved refund obligation");
+    expect(sql).toContain("Platform-fee refund has already been completed");
   });
 
   it("preserves historical policy accounting and is forward-only", () => {
