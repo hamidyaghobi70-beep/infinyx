@@ -291,9 +291,9 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
 
     const events = [randomUUID(), randomUUID(), randomUUID()];
     const operations = [
-      { operation: "platform_fee_recognition", debit: "1100", credit: "4110" },
-      { operation: "platform_fee_refund_obligation", debit: "4191", credit: "2200" },
-      { operation: "platform_fee_refund_completed", debit: "2200", credit: "1100" }
+      { operation: "platform_fee_recognition", debit: "1100", debitType: "asset", credit: "4110", creditType: "revenue" },
+      { operation: "platform_fee_refund_obligation", debit: "4191", debitType: "contra_revenue", credit: "2200", creditType: "liability" },
+      { operation: "platform_fee_refund_completed", debit: "2200", debitType: "liability", credit: "1100", creditType: "asset" }
     ];
     const batches: string[] = [];
     for (let index = 0; index < operations.length; index += 1) {
@@ -302,11 +302,11 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
         `SELECT public.rinovyx_post_financial_batch(
            $1::text, $2::uuid, $3::uuid, $4::text,
            'USD', 'rinovyx-platform-service-fee-7-percent-v1',
-           $5::text, 'Platform fee debit', 'asset',
-           $6::text, 'Platform fee credit', 'liability',
+           $5::text, 'Platform fee debit', $6::text,
+           $7::text, 'Platform fee credit', $8::text,
            700, NULL::uuid
          )::text AS batch_id`,
-        [tenantId, orderId, events[index], item.operation, item.debit, item.credit]
+        [tenantId, orderId, events[index], item.operation, item.debit, item.debitType, item.credit, item.creditType]
       );
       expect(result.rows[0]?.batch_id).toMatch(/^[0-9a-f-]{36}$/i);
       batches.push(result.rows[0]!.batch_id!);
