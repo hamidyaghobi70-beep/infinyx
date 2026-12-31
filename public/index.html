@@ -1179,7 +1179,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     });
     const policyRates=$("commission-policy-rates");policyRates.textContent="";
     const categoryNames={apparel_bags_shoes:"پوشاک، کیف و کفش",jewelry_accessories:"زیورآلات و اکسسوری",home_kitchen_decor:"خانه، آشپزخانه و دکوراسیون",handicrafts_art:"صنایع‌دستی و محصولات هنری",beauty_personal_care:"زیبایی و مراقبت شخصی",food_grocery:"خوراکی و محصولات غذایی",toys_children:"کودک، اسباب‌بازی و سرگرمی",books_stationery:"کتاب، نوشت‌افزار و لوازم تحریر"};
-    if(commissionPolicy&&Array.isArray(commissionPolicy.rates)){
+    if(commissionPolicy&&commissionPolicy.version==="rinovyx-flat-7-percent-universal-categories-v6"&&Array.isArray(commissionPolicy.rates)){
       commissionPolicy.rates.forEach(item=>{const row=document.createElement("div");row.className="mvp-row";const main=document.createElement("div");main.className="mvp-row-main";const name=document.createElement("b");name.textContent=categoryNames[item.categoryCode]||item.categoryCode;const rate=document.createElement("span");rate.textContent=String(item.ratePercent)+"٪";main.append(name,rate);row.append(main);policyRates.append(row);});
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
@@ -1187,7 +1187,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کارمزد خدمات پذیرفته شده است":"پذیرش شرایط کارمزد خدمات";
       $("commission-policy-accept").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
-      $("commission-policy-basis").textContent="اطلاعات شرایط کارمزد خدمات هنوز از سرور دریافت نشده است.";
+      $("commission-policy-basis").textContent="نسخهٔ منطبق شرایط کارمزد خدمات هنوز منتشر نشده است؛ پذیرش فعلاً غیرفعال است.";
       $("commission-policy-terms").textContent="";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
