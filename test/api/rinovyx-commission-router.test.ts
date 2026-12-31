@@ -36,8 +36,10 @@ describe("RINOVYX commission API boundary", () => {
 
     const authenticated = await authenticatedApp();
     const unavailable = await request(authenticated).get("/commission/policy").query({ tenantId: "tenant-a" });
-    expect(unavailable.status).toBe(503);
-    expect(unavailable.body).toEqual({ error: "tenant_service_unavailable" });
+    expect(unavailable.status).toBe(410);
+    expect(unavailable.body).toEqual({ error: "commission_policy_superseded" });
+    expect(unavailablePool.connect).not.toHaveBeenCalled();
+    expect(unavailablePool.query).not.toHaveBeenCalled();
   });
 
   it("keeps policy acceptance as a separate acknowledgement from the unpublished seller deposit contract", async () => {
@@ -47,6 +49,13 @@ describe("RINOVYX commission API boundary", () => {
     const denied = await request(unauthenticated).post("/commission/policy/accept")
       .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
     expect(denied.status).toBe(401);
+    const authenticated = await authenticatedApp();
+    const retired = await request(authenticated).post("/commission/policy/accept")
+      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
+    expect(retired.status).toBe(410);
+    expect(retired.body).toEqual({ error: "commission_policy_superseded" });
+    expect(unavailablePool.connect).not.toHaveBeenCalled();
+    expect(unavailablePool.query).not.toHaveBeenCalled();
   });
 
   it("rejects unauthenticated access to retired seller-remittance endpoints", async () => {
