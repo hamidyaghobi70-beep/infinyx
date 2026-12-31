@@ -45,7 +45,8 @@ const runtime = await startServerRuntime({
   core,
   process,
   exit: (code) => {
-    process.stdout.write(`EXIT:${code}\n`, () => process.exit(code));
+    process.stdout.write(`EXIT:${code}\n`);
+    process.exit(code);
   },
   logger: {
     info: (fields) => {
