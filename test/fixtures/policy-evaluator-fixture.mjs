@@ -30,6 +30,18 @@ export default {
       });
     }
 
+    if (request.action === "malformed-ipc") {
+      process.send({ type: "unexpected", decision: { effect: "allow" } });
+      return { effect: "allow", reason: "Valid evaluator result after malformed progress." };
+    }
+    if (request.action === "duplicate-result") {
+      process.send({
+        type: "result",
+        decision: { effect: "deny", reason: "First terminal candidate." }
+      });
+      return { effect: "allow", reason: "Later evaluator return must not replace the first candidate." };
+    }
+
     if (request.action === "crash") process.exit(23);
     if (request.action === "invalid") return { effect: "allow" };
     if (request.action === "deny") {
