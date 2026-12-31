@@ -504,16 +504,48 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       expect(finalJournal.rows.some(row => row.amount === String(sellerRemainderMinorUnits))).toBe(false);
       expect(finalJournal.rows.some(row => row.account_code === "2100")).toBe(false);
 
-      const trigger = await client.query<{ exists: boolean }>(
+      const trigger = await client.query<{ exists: boolean; lock_exists: boolean }>(
         `SELECT EXISTS (
            SELECT 1 FROM pg_trigger
             WHERE tgrelid = 'public.rinovyx_deposit_ledger_events'::regclass
               AND tgname = 'rinovyx_deposit_event_accounting'
               AND NOT tgisinternal
-         ) AS exists`
+         ) AS exists,
+         EXISTS (
+           SELECT 1 FROM pg_trigger
+            WHERE tgrelid = 'public.rinovyx_deposit_ledger_events'::regclass
+              AND tgname = 'rinovyx_00_platform_fee_refund_order_lock'
+              AND NOT tgisinternal
+         ) AS lock_exists`
       );
-      expect(trigger.rows[0]?.exists).toBe(true);
-      await client.query("ROLLBACK");
+      expect(trigger.rows[0]).toEqual({ exists: true, lock_exists: true });
+
+      // A second transaction attempts a second full refund while this
+      // transaction still holds the order lock. It must wait, then observe
+      // the committed first refund and fail instead of posting a duplicate.
+      const competingClient = await admin.connect();
+      let competingRefund: Promise<unknown> | undefined;
+      try {
+        await competingClient.query("BEGIN");
+        await competingClient.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+        competingRefund = competingClient.query(
+          `INSERT INTO public.rinovyx_deposit_ledger_events
+             (event_id, tenant_id, order_id, event_type, idempotency_key,
+              amount_minor_units, refund_reference, actor_type, occurred_at)
+           VALUES ($1::uuid, $2, $3::uuid, 'refund_initiated',
+                   'trigger-concurrent-refund-02', 700,
+                   'second-approved-refund', 'admin', clock_timestamp())`,
+          [randomUUID(), tenantId, orderId]
+        );
+        await client.query("COMMIT");
+        await expect(competingRefund).rejects.toMatchObject({ code: "23514" });
+        await competingClient.query("ROLLBACK");
+      } finally {
+        if (competingRefund) {
+          await competingClient.query("ROLLBACK").catch(() => undefined);
+        }
+        competingClient.release();
+      }
     } catch (error) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw error;
