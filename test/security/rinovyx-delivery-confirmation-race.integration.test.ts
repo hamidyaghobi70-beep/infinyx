@@ -49,7 +49,7 @@ postgresDescribe("RINOVYX retired delivery-confirmation PostgreSQL integration",
     `);
     expect(result.rows[0]?.trigger_exists).toBe(false);
     expect(result.rows[0]?.transition_function_absent).toBe(true);
-    expect(result.rows[0]?.settlement_definition.replace(/\\s+/gu, " ").toLowerCase()).toContain("return false");
+    expect(result.rows[0]?.settlement_definition.replace(/\s+/gu, " ").toLowerCase()).toContain("return false");
   });
 
   it("revokes legacy delivery and settlement entry points from app and worker roles", async () => {
