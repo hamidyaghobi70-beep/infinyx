@@ -2,7 +2,7 @@
 
 **Status:** design and verification plan; not an implemented OS sandbox  
 **Repository baseline:** `main` at `63b89f271712f54850e4ce90882323323b33a92e`  
-**Reviewed PR head:** `e089bd3103c661b736e627ace5bab09830370733`  
+**Reviewed PR head at document update:** `5ac03664fe11f13c301d5c30bbfd623ffae179d2`  
 **Last source review:** 2026-12-31
 
 ## 1. Purpose and security boundary
