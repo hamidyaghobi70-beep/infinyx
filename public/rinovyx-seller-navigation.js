@@ -149,7 +149,7 @@
   receivingHead.append(receivingTitle, create("span", "", "پرداخت مستقیم ۹۳٪ هنگام تحویل"));
   const receivingPanel = create("article", "panel");
   receivingPanel.append(create("p", "panel-sub",
-    "در نسخه اول، خریدار ۷٪ بیعانه را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً هنگام تحویل به فروشنده پرداخت می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
+    "در نسخه اول، خریدار ۷٪ کارمزد خدمات را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً طبق توافق با فروشنده تسویه می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
   const receivingSettingsForm = create("form", "mvp-form");
   receivingSettingsForm.id = "seller-receiving-details-form";
   const methodLabel = create("label", "", "روش دریافت");
