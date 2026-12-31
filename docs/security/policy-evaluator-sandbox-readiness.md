@@ -232,6 +232,8 @@ If the hosting provider does not expose delegated cgroup v2 controls and the req
 
 The Windows adapter must create a Job Object with kill-on-close semantics and assign the evaluator at process creation, before evaluator-controlled code resumes. The design must not enable breakaway behavior. It must apply and verify the required process, memory and CPU limits supported by the selected Windows version and service account.
 
+The proposed `PROC_THREAD_ATTRIBUTE_JOB_LIST` creation-time assignment is supported on Windows 10 and newer and Windows Server 2016 and newer. The adapter must declare and preflight its minimum OS baseline; unsupported systems must report the capability unavailable rather than silently falling back. Create the primary thread suspended, establish and verify Job membership (including `IsProcessInJob` where applicable), and resume only after the containment check succeeds. The interrupted-`CreateProcessW`/launcher-crash window remains an explicit unresolved design risk until fault-injection evidence and authoritative platform behavior establish cleanup guarantees.
+
 The adapter must:
 
 - keep Job Object ownership in the trusted native supervisor;
@@ -258,3 +260,15 @@ Before an execution is admitted, the host must verify platform capability, confi
 For each supported OS/runtime combination, the acceptance suite must demonstrate: evaluator plus grandchild creation; cancellation and timeout; parent/supervisor crash; descendant termination; authoritative empty-boundary observation; no capacity release before cleanup; CPU/memory/process-count limits; filesystem and network denial; malformed/oversized protocol frames; bounded backpressure; and no authorization after any supervisor, transport or cleanup failure. Tests must run in disposable isolated infrastructure and leave no orphaned process, cgroup, Job Object, VM or billable resource.
 
 No adapter, sandbox, credential, deployment, or paid test is authorized by this design section.
+
+
+## 11. Platform reference documentation
+
+The platform contract above is based on the following primary documentation, which must be rechecked against the exact kernel and Windows versions selected for deployment:
+
+- Linux kernel, Control Group v2: `https://docs.kernel.org/admin-guide/cgroup-v2.html` — documents `cgroup.kill` (kills the cgroup and descendant cgroups, handling concurrent forks), `cgroup.events` and its `populated` state, and the cgroup v2 resource controllers. Runtime feature detection and read-back are still required; a provider's advertised Linux runtime alone is not evidence that the service has delegated access to these controls.
+- Microsoft Learn, Job Objects: `https://learn.microsoft.com/en-us/windows/desktop/ProcThread/job-objects` — documents process-tree membership, child-process inheritance, job termination, accounting, and kill-on-last-handle-close semantics.
+- Microsoft Learn, UpdateProcThreadAttribute: `https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute` — documents `PROC_THREAD_ATTRIBUTE_JOB_LIST` and its Windows 10 / Windows Server 2016 minimum support.
+- Microsoft Learn, AssignProcessToJobObject: `https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject` — documents assignment behavior and suspended-process considerations.
+
+These references establish API behavior, not RINOVYX implementation readiness. The adapter still requires source review, exact-platform CI, fault-injection, integration evidence, and independent security review.
