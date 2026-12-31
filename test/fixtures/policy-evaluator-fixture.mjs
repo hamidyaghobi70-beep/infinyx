@@ -5,6 +5,9 @@ export default {
     }
 
     if (request.action === "disconnect-hang") {
+      // Keep the evaluator alive after IPC disconnect so the parent must
+      // enforce its deadline and terminate the child process.
+      setInterval(() => {}, 1_000);
       process.disconnect();
       return new Promise(() => undefined);
     }
