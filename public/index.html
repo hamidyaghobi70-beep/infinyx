@@ -270,7 +270,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <a href="#seller-assistant"><span class="nav-icon">✧</span>دستیار فروشنده</a>
         <a href="#marketing-agent"><span class="nav-icon">✦</span>رینا؛ بازاریابی</a>
         <a href="#growth-engine"><span class="nav-icon">↗</span>رشد و معرفی فروشگاه</a>
-        <a href="#commission-workflow"><span class="nav-icon">٪</span>سیاست بیعانه و کمیسیون فروشنده</a>
+        <a href="#commission-workflow"><span class="nav-icon">٪</span>سیاست کارمزد خدمات رینوویکس</a>
       </nav>
       <div class="side-note"><b>پنل فروشگاهت فروشگاه</b><p>پس از اتصال امن حساب و انتخاب فروشگاه، اطلاعات واقعی همین‌جا نمایش داده می‌شود.</p></div>
     </aside>
@@ -448,7 +448,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
             <div class="panel-sub" id="commission-policy-terms" style="white-space:pre-wrap;max-height:420px;overflow:auto" aria-label="متن کامل شرایط کارمزد خدمات"></div>
             <label class="mvp-hint" style="display:block"><input type="checkbox" id="commission-policy-confirm" style="width:auto;vertical-align:middle"> متن کامل شرایط کارمزد خدمات ۷٪ را مطالعه کردم و نسخه نمایش‌داده‌شده را می‌پذیرم.</label>
             <p class="form-status" id="commission-policy-status" role="status"></p>
-            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط بیعانه و کمیسیون ۷٪</button>
+            <button class="action-button" type="button" id="commission-policy-accept" disabled>پذیرش شرایط کارمزد خدمات ۷٪</button>
           </article>
           <h3>کارمزد خدمات ثبت سفارش رینوویکس</h3>
           <p class="panel-sub">خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً طبق توافق با فروشنده تسویه می‌کند. پس از تأیید دستی دریافت وجه، کارمزد درآمد رینوویکس است. در صورت مرجوعی معتبر، رینوویکس فقط کارمزد دریافتی خودش را طبق ضوابط بازمی‌گرداند. زمان و روش تحویل با توافق مستقیم خریدار و فروشنده تعیین می‌شود و رینوویکس مهلت تحویل یا تأیید خودکار تعیین نمی‌کند. حقوق قانونی خریدار محفوظ است.</p>
@@ -1184,10 +1184,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       $("commission-policy-basis").textContent=commissionPolicy.basis+" نسخه: "+commissionPolicy.version;
       $("commission-policy-terms").textContent=typeof commissionPolicy.termsText==="string"?commissionPolicy.termsText:"متن رسمی شرایط در دسترس نیست.";
       $("commission-policy-confirm").checked=false;
-      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط بیعانه و کمیسیون پذیرفته شده است":"پذیرش شرایط بیعانه و کمیسیون";
+      $("commission-policy-accept").textContent=commissionPolicy.acceptedAt?"شرایط کارمزد خدمات پذیرفته شده است":"پذیرش شرایط کارمزد خدمات";
       $("commission-policy-accept").disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy.acceptedAt)||!commissionPolicy.termsText||!$("commission-policy-confirm").checked;
     }else{
-      $("commission-policy-basis").textContent="اطلاعات شرایط بیعانه و کمیسیون هنوز از سرور دریافت نشده است.";
+      $("commission-policy-basis").textContent="اطلاعات شرایط کارمزد خدمات هنوز از سرور دریافت نشده است.";
       $("commission-policy-terms").textContent="";
       $("commission-policy-confirm").checked=false;
       $("commission-policy-accept").disabled=true;
@@ -1253,7 +1253,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{
       await api("/commission/policy/accept?tenantId="+encodeURIComponent(selectedTenantId),"POST",{policyVersion:commissionPolicy.version,termsDigest:commissionPolicy.termsDigest});
       await loadDashboard(selectedTenantId);
-      setFormStatus("commission-policy-status","پذیرش شرایط بیعانه و کمیسیون با موفقیت ثبت شد.","success");
+      setFormStatus("commission-policy-status","پذیرش شرایط کارمزد خدمات با موفقیت ثبت شد.","success");
     }catch{setFormStatus("commission-policy-status","پذیرش ثبت نشد؛ شرایط و دسترسی را بررسی کنید.","error");}
     finally{button.disabled=!selectedTenantId||!commissionPolicy||!hasSelectedCapability("canManageStoreSettings")||Boolean(commissionPolicy?.acceptedAt);}
   });
@@ -1314,7 +1314,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
     try{await api("/store/storefront/publish?tenantId="+encodeURIComponent(selectedTenantId),"POST",{});await loadDashboard(selectedTenantId);setFormStatus("storefront-status","فروشگاه منتشر شد.","success");}
     catch(error){
       const reason=error instanceof Error?error.message:"";
-      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط بیعانه و کمیسیون را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
+      const messages={store_currency_required:"ابتدا ارز فروشگاه را تعیین کنید.",commission_policy_acceptance_required:"ابتدا شرایط کارمزد خدمات را مشاهده و بپذیرید.",active_products_required:"حداقل یک محصول فعال لازم است.",product_categories_required:"دسته‌بندی همه محصولات فعال را مشخص کنید.",storefront_slug_required:"ابتدا نشانی فروشگاه را ذخیره کنید."};
       setFormStatus("storefront-status",messages[reason]||"انتشار فروشگاهم انجام نشد؛ پیش‌نیازها و دسترسی را بررسی کنید.","error");
     }finally{button.disabled=!selectedTenantId||!hasSelectedCapability("canManageStoreSettings")||!storefront?.slug||storefront?.status!=="draft";}
   });
