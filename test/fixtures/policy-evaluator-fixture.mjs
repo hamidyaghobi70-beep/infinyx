@@ -4,6 +4,11 @@ export default {
       return new Promise(() => undefined);
     }
 
+    if (request.action === "disconnect-hang") {
+      process.disconnect();
+      return new Promise(() => undefined);
+    }
+
     if (request.action === "ignore-sigterm") {
       process.on("SIGTERM", () => {});
       return new Promise(() => undefined);
