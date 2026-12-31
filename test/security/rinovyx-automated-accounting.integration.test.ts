@@ -410,8 +410,8 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(journalSql).toContain("platform_fee_refund_obligation");
     expect(journalSql).toContain("platform_fee_refund_completed");
     expect(journalSql).toContain("rinovyx-platform-service-fee-7-percent-v1");
-    expect(journalSql).toContain("RINOVYX platform service fee revenue");
-    expect(journalSql).toContain("RINOVYX platform service fee refunds");
+    expect(journalSql).toContain("rinovyx platform service fee revenue");
+    expect(journalSql).toContain("rinovyx platform service fee refunds");
 
     const reversal = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_post_financial_batch(text,uuid,uuid,text,text,text,text,text,text,text,text,text,bigint,uuid)'::regprocedure) AS definition"
