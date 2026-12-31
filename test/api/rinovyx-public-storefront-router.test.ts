@@ -201,7 +201,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("/api/public/storefront/products/00000000-0000-4000-8000-000000000002/image");
     expect(response.text).toContain("product-image");
     expect(response.text).toContain("انتخاب برای خرید");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("ثبت سفارش و کارمزد רینوویکس");
     expect(response.text).toContain("/api/public/storefront/deposit-quote");
     expect(response.text).toContain('id="deposit-quote"');
     expect(response.text).toContain('id="delivery-response-panel"');
@@ -233,14 +233,14 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
     expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست.");
+    expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
-    expect(response.text).toContain("حقوق قانونی انصراف، مرجوعی، ضمانت و حمایت مصرف‌کننده را از بین نمی‌برد.");
-    expect(response.text).toContain("اعتراض به‌موقع، آزادسازی بیعانه و منظورکردن آن بابت کمیسیون را تا تعیین تکلیف متوقف می‌کند.");
+    expect(response.text).toContain("حقوق قانونی خریدار و الزامات قانونی مرجوعی محفوظ است.");
+    expect(response.text).toContain("در صورت مرجوعی معتبر، رینوویکس فقط کارمزد دریافتی خودش را طبق ضوابط بازمی‌گرداند");
 
     expect(response.text).not.toContain("این وضعیت جایگزین رضایت صریح خریدار نیست");
-    expect(response.text).toContain("زمان تحویل، هزینه ارسال و نحوه تبادل اطلاعات تماس نیز هنوز نهایی نشده‌اند");
-    expect(response.text).toContain("این متن پیش‌نویس، قرارداد یا تعهد نهایی فروشنده محسوب نمی‌شود");
+    expect(response.text).toContain("زمان و روش تحویل با توافق مستقیم خریدار و فروشنده تعیین می‌شود");
+    expect(response.text).toContain("این توضیح، خلاصه مدل تجاری فعلی است");
     expect(response.text).not.toContain("نرخ ثابت رینوویکس: ۷٪.");
     expect(response.text).toContain("خرید این محصول");
     expect(response.text).toContain("تنظیمات حریم خصوصی");
@@ -253,7 +253,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('name="address"');
     expect(response.text).toContain('name="postalCode"');
     expect(response.text).toContain("اطلاعات تماس و نشانی من فقط برای هماهنگی همین سفارش استفاده شود");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
+    expect(response.text).toContain("ثبت سفارش و کارمزد רینوویکس");
     expect(response.text).toContain("shareContactWithSeller");
     expect(response.text).toContain("فقط برای هماهنگی همین سفارش");
     expect(response.text).toContain("ایمیل و یادداشت‌های خصوصی اختیاری‌اند");
@@ -265,8 +265,8 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain("required.hidden=!!proof");
     expect(response.text).toContain("Functional referral attribution is independent of optional analytics consent");
     expect(response.text).toContain("storefront-deposit-v1");
-    expect(response.text).toContain("ثبت سفارش و بیعانه");
-    expect(response.text).toContain("بیعانه ثبت سفارش رینوویکس برابر ۷٪ مبلغ کالاهاست");
+    expect(response.text).toContain("ثبت سفارش و کارمزد רینوویکس");
+    expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست");
 
 
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید");
