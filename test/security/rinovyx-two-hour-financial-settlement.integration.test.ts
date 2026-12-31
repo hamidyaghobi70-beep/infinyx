@@ -75,7 +75,7 @@ postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL
     `);
     expect(result.rows[0]?.trigger_exists).toBe(false);
     expect(result.rows[0]?.transition_function_absent).toBe(true);
-    expect(result.rows[0]?.settle_definition.replace(/\\s+/gu, " ").toLowerCase()).toContain("return false");
+    expect(result.rows[0]?.settle_definition.replace(/\s+/gu, " ").toLowerCase()).toContain("return false");
   });
 
   it("retains legacy workflow and ledger tables as historical evidence", async () => {
