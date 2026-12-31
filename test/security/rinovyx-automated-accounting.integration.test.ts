@@ -351,7 +351,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
 
   it("posts current 7% fee and platform-only refunds through the real deposit-ledger INSERT trigger", async () => {
     const client = await admin.connect();
-    const tenantId = \`platform-fee-trigger-\${randomUUID()}\`;
+    const tenantId = `platform-fee-trigger-\${randomUUID()}`;
     const orderId = randomUUID();
     const snapshotId = randomUUID();
     const declarationId = randomUUID();
@@ -368,20 +368,20 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       // workflow. Restore normal trigger execution before writing ledger events.
       await client.query("SET LOCAL session_replication_role = replica");
       await client.query(
-        \`INSERT INTO public.tenants
+        `INSERT INTO public.tenants
            (id, name, currency_code, currency_minor_unit_exponent)
-         VALUES ($1, 'Ledger trigger fixture', 'USD', 2)\`,
+         VALUES ($1, 'Ledger trigger fixture', 'USD', 2)`,
         [tenantId]
       );
       await client.query(
-        \`INSERT INTO public.orders
+        `INSERT INTO public.orders
            (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
             subtotal_minor_units, total_minor_units)
-         VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)\`,
+         VALUES ($1::uuid, $2, 'USD', 2, 10000, 10000)`,
         [orderId, tenantId]
       );
       await client.query(
-        \`INSERT INTO public.rinovyx_deposit_order_snapshots
+        `INSERT INTO public.rinovyx_deposit_order_snapshots
            (snapshot_id, tenant_id, order_id, currency_code,
             currency_minor_unit_exponent, product_total_minor_units,
             deposit_minor_units, seller_remaining_minor_units,
@@ -389,15 +389,15 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
             calculation_version)
          VALUES ($1::uuid, $2, $3::uuid, 'USD', 2, 10000, 700, 9300,
                  'rinovyx-platform-service-fee-7-percent-v1', $4::uuid,
-                 'platform-fee-trigger-test-v1')\`,
+                 'platform-fee-trigger-test-v1')`,
         [snapshotId, tenantId, orderId, sellerAcceptanceId]
       );
       await client.query(
-        \`INSERT INTO public.rinovyx_deposit_payment_declarations
+        `INSERT INTO public.rinovyx_deposit_payment_declarations
            (declaration_id, tenant_id, order_id, idempotency_key,
             amount_minor_units, destination_account_ref, transfer_reference)
          VALUES ($1::uuid, $2, $3::uuid, 'trigger-fixture-key-0001',
-                 700, $4, $5)\`,
+                 700, $4, $5)`,
         [declarationId, tenantId, orderId, destinationAccountRef, transferReference]
       );
       await client.query("SET LOCAL session_replication_role = origin");
@@ -412,12 +412,12 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
         refundReference?: string;
         transfer?: boolean;
       }) => client.query(
-        \`INSERT INTO public.rinovyx_deposit_ledger_events
+        `INSERT INTO public.rinovyx_deposit_ledger_events
            (event_id, tenant_id, order_id, declaration_id, event_type,
             idempotency_key, amount_minor_units, destination_account_ref,
             transfer_reference, refund_reference, actor_type, occurred_at)
          VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7,
-                 $8, $9, $10, $11, clock_timestamp())\`,
+                 $8, $9, $10, $11, clock_timestamp())`,
         [
           randomUUID(), tenantId, orderId,
           input.declaration ? declarationId : null,
@@ -438,12 +438,12 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       });
 
       const afterRecognition = await client.query<{ source_operation: string; amount: string }>(
-        \`SELECT batch.source_operation, line.amount_minor_units::text AS amount
+        `SELECT batch.source_operation, line.amount_minor_units::text AS amount
            FROM public.rinovyx_financial_journal_batches batch
            JOIN public.rinovyx_financial_journal_lines line
              ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
           WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
-          ORDER BY batch.source_operation, line.side\`,
+          ORDER BY batch.source_operation, line.side`,
         [tenantId, orderId]
       );
       expect(afterRecognition.rows).toHaveLength(2);
@@ -480,7 +480,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
         side: string;
         amount: string;
       }>(
-        \`SELECT batch.source_operation, account.account_code, line.side,
+        `SELECT batch.source_operation, account.account_code, line.side,
                 line.amount_minor_units::text AS amount
            FROM public.rinovyx_financial_journal_batches batch
            JOIN public.rinovyx_financial_journal_lines line
@@ -488,7 +488,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
            JOIN public.rinovyx_financial_accounts account
              ON account.tenant_id = line.tenant_id AND account.account_id = line.account_id
           WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
-          ORDER BY batch.source_operation, line.side\`,
+          ORDER BY batch.source_operation, line.side`,
         [tenantId, orderId]
       );
       expect(finalJournal.rows).toHaveLength(6);
@@ -505,12 +505,12 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       expect(finalJournal.rows.some(row => row.account_code === "2100")).toBe(false);
 
       const trigger = await client.query<{ exists: boolean }>(
-        \`SELECT EXISTS (
+        `SELECT EXISTS (
            SELECT 1 FROM pg_trigger
             WHERE tgrelid = 'public.rinovyx_deposit_ledger_events'::regclass
               AND tgname = 'rinovyx_deposit_event_accounting'
               AND NOT tgisinternal
-         ) AS exists\`
+         ) AS exists`
       );
       expect(trigger.rows[0]?.exists).toBe(true);
       await client.query("ROLLBACK");
