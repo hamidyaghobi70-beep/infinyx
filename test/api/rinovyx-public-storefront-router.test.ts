@@ -166,7 +166,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(missing.text).toContain("در حال حاضر منتشر نشده");
   });
 
-  it("renders products with refundable buyer-deposit and direct seller-settlement disclosure", async () => {
+  it("renders products with buyer-paid service-fee and direct seller-settlement disclosure", async () => {
     process.env.RINOVYX_BASE_DOMAIN = "rinovyx.ir";
     const storefront = {
       slug: "atelier",
@@ -232,7 +232,7 @@ describe("RINOVYX public storefront host routing", () => {
     expect(response.text).toContain('id="delivery-token-load-action"');
     expect(response.text).toContain('function activateDeliveryToken(token)');
     expect(response.text).toContain('activateDeliveryToken(result.data.deliveryConfirmationToken)');
-    expect(response.text).toContain('کدی را که هنگام ثبت سفارش دریافت کردی دوباره وارد کن');
+    expect(response.text).toContain("کد پیگیری سفارش");
     expect(response.text).toContain("کارمزد رینوویکس برابر ۷٪ مبلغ کالاهاست.");
     expect(response.text).toContain("۹۳٪ باقی‌مانده مبلغ کالا را مستقیماً با فروشنده تسویه می‌کنید.");
     expect(response.text).toContain("حقوق قانونی خریدار و الزامات قانونی مرجوعی محفوظ است.");
