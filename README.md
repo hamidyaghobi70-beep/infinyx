@@ -65,6 +65,7 @@ Copy `.env.example` to `.env` only for local configuration. Never commit credent
 - Never run a production migration, enable real-money payment, merge, release or deploy without the founder's explicit approval.
 
 ## Architecture and security references
+- [RINA unified intelligence fabric and multi-industry architecture](docs/architecture/RINA-UNIFIED-INTELLIGENCE-FABRIC.md) — target architecture; not an implementation claim.
 
 - [Architecture overview](docs/architecture/overview.md)
 - [Module boundaries](docs/architecture/module-boundaries.md)
