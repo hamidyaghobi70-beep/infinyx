@@ -137,7 +137,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
       rolcanlogin: false,
       rolsuper: false,
       rolbypassrls: false,
-      worker_execute: true,
+      worker_execute: false,
       hold_release_execute: true,
       schema_usage: true,
       app_is_member: false
