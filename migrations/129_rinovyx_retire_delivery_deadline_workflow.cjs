@@ -13,7 +13,9 @@ exports.up = pgm => pgm.sql(`
   BEGIN
     IF to_regprocedure('public.rinovyx_record_delivery_notice(uuid,text)') IS NULL
        OR to_regprocedure('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)') IS NULL
-       OR to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NULL THEN
+       OR to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NULL
+       OR to_regprocedure('public.rinovyx_process_pending_commission_settlements(integer)') IS NULL
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
       RAISE EXCEPTION 'Expected legacy delivery workflow functions are missing; refusing partial retirement';
     END IF;
   END;
@@ -30,8 +32,13 @@ exports.up = pgm => pgm.sql(`
     'Retired by migration 129. Delivery method and timing are agreed directly by buyer and seller; historical evidence is retained.';
   COMMENT ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text) IS
     'Retired by migration 129. No platform-managed two-hour buyer delivery response window; historical evidence is retained.';
+  REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
+    FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
+
   COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
     'Retired by migration 129. No automated delivery deadline or auto-confirmation; historical evidence is retained.';
+  COMMENT ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) IS
+    'Retired by migration 129. Legacy delivery-based commission settlement recovery is disabled pending the current V1 platform-fee accounting implementation.';
 `);
 
 exports.down = () => {
