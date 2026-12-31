@@ -261,6 +261,13 @@ For each supported OS/runtime combination, the acceptance suite must demonstrate
 
 No adapter, sandbox, credential, deployment, or paid test is authorized by this design section.
 
+### 10.7 Repository implementation and CI readiness audit
+
+A recursive Git tree inspection of PR head `d519f2e47583c49d05410101a2383762b5d9ad44` found no native C/C++ source files, headers, Visual Studio project/solution files, CMake project, or other native build manifest. The repository's current CI workflows (`.github/workflows/ci.yml` and `.github/workflows/core-engine-v1.yml`) build and test the Node.js/TypeScript application; neither defines an MSVC/native launcher build or native Job Object test suite.
+
+Accordingly, the native-launcher proof-of-concept statement in `docs/engineering/ISSUE-29-WINDOWS-NAMED-PIPE-TRANSPORT-DESIGN.md` is not reproducible from the checked-in source tree or current CI. Treat it as a design-document-reported external experiment, not as a repository-verified implementation. Before Windows adapter work can be reviewed, the native source, reproducible build instructions, dependency/toolchain pinning, and Windows CI compile/integration tests must be added to the branch. This is a verified repository gap, not a claim that the external experiment did not occur.
+
+
 
 ## 11. Platform reference documentation
 
