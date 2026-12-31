@@ -1,14 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPostgresPool } from "../../src/persistence/postgres-pool.js";
 
 const databaseUrl = process.env.INFINYX_POSTGRES_INTEGRATION_URL;
 const postgresDescribe = describe.skipIf(!databaseUrl);
 
 postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL integration", () => {
-  const pool = createPostgresPool({
-    DATABASE_URL: databaseUrl!,
-    DATABASE_SSL: "disable",
-    NODE_ENV: "test"
+  let pool: ReturnType<typeof createPostgresPool>;
+
+  beforeAll(() => {
+    pool = createPostgresPool({
+      DATABASE_URL: databaseUrl!,
+      DATABASE_SSL: "disable",
+      NODE_ENV: "test"
+    });
+  });
+
+  afterAll(async () => {
+    await pool?.end();
   });
 
   it("revokes all application and worker entry points for the two-hour workflow", async () => {
@@ -77,8 +85,4 @@ postgresDescribe("RINOVYX retired delivery-based financial settlement PostgreSQL
     expect(result.rows).toEqual([{ workflows: true, events: true, journals: true }]);
   });
 
-  it("closes the integration pool", async () => {
-    await pool.end();
-    expect(true).toBe(true);
-  });
 });
