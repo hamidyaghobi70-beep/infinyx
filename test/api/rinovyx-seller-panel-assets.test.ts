@@ -249,7 +249,7 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(navigation.status).toBe(200);
     expect(navigation.text).toContain('id = "seller-deposit-terms"');
     expect(navigation.text).toContain('settingsRequest(tenantPath("/commission/policy"))');
-    expect(navigation.text).toContain('policy.version !== "rinovyx-flat-7-percent-universal-categories-v6"');
+    expect(navigation.text).toContain('policy.version !== "rinovyx-platform-service-fee-7-percent-v1"');
     expect(navigation.text).toContain("کارمزد خدمات ثبت سفارش ۷٪");
     expect(navigation.text).toContain("خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد");
     expect(navigation.text).toContain("پذیرش قرارداد مستقل پس از تکمیل احراز هویت معتبر");
