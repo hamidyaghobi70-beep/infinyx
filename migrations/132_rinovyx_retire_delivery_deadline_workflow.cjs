@@ -5,8 +5,8 @@ exports.shorthands = undefined;
  *
  * Historical workflow rows and immutable events remain untouched. The
  * seller/buyer delivery arrangement is now outside RINOVYX deadline control.
- * This migration only removes application execution rights for the legacy
- * notice, buyer-response and auto-confirm entry points.
+ * This migration revokes legacy application/worker entry points, removes the
+ * delivery-settlement trigger and makes the old auto-confirm/settlement routines fail closed.
  */
 exports.up = pgm => pgm.sql(`
   DO $preflight$
@@ -69,8 +69,6 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid)
     FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
 
-  COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
-    'Retired by migration 132. No automated delivery deadline or auto-confirmation; historical evidence is retained.';
   COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
     'Retired by migration 132. The function is a fail-closed no-op; RINOVYX no longer manages delivery deadlines or automatic confirmation.';
   COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
