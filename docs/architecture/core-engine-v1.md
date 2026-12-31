@@ -32,12 +32,14 @@ The current `ServerRuntime` implementation:
 
 1. Installs SIGINT, SIGTERM, uncaught-exception and unhandled-rejection handlers before Core initialization/startup hooks.
 2. Establishes one absolute monotonic shutdown deadline when shutdown is requested. The default host budget is 30 seconds.
-3. Requests Core cancellation immediately, then waits for any in-flight startup hook to settle before beginning module cleanup. If startup remains unresolved at the host deadline, the runtime records an unresolved startup state, exits non-zero, and arranges safe Core cleanup only after the hook eventually settles.
+3. Requests Core cancellation immediately, then waits for any in-flight startup hook to settle before beginning module cleanup. If startup remains unresolved at the host deadline, the runtime records an unresolved startup state and invokes the configured exit function with a non-zero code. The late-cleanup continuation is scheduled for the case where the host remains alive and the startup hook eventually settles; it is **not guaranteed in production**, because `src/server.ts` injects `process.exit`, which terminates the process before that continuation can run. The I06 integration test uses a spy exit function, so it verifies the host-stays-alive recovery path, not late cleanup after a real process exit.
 4. Drains the HTTP server before calling Core stop. The same host deadline is passed into Core's protected-operation/policy drain barrier.
 5. Keeps module cleanup outside the ENG-002 required-work drain deadline. If required work is unresolved, cleanup is not started merely to meet the deadline; the runtime exits non-zero and the Core state remains unresolved until safe recovery is possible.
 6. Uses one shared shutdown promise and one guarded exit call for concurrent signals. Fatal errors preserve a non-zero exit code even if signal shutdown already began.
 
 The HTTP server is configured with `headersTimeout=10s`, `requestTimeout=30s`, `keepAliveTimeout=5s`, `maxHeadersCount=100` and `maxRequestsPerSocket=1000`.
+
+**Hard-exit limitation:** the production exit callback is `process.exit`. Once `exitOnce()` invokes it, pending JavaScript continuations and late Core cleanup do not get an opportunity to run. A shutdown deadline therefore bounds host exit; it does not guarantee post-deadline cleanup or descendant-process termination. Any requirement to finish cleanup after the deadline needs a different exit policy and real-subprocess integration tests before it can be claimed.
 
 These controls cover the Node HTTP server path. They do not by themselves establish a complete drain protocol for upgraded or independently managed long-lived connections; any such transport needs its own explicit lifecycle integration and tests.
 
