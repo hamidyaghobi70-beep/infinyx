@@ -281,8 +281,8 @@ describe("RINOVYX seller panel presentation assets", () => {
     expect(page.status).toBe(200);
     expect(page.text).not.toContain('hasSelectedCapability("canRecordOrderPaymentReceipt")');
     expect(page.text).not.toContain('"/payment-receipt?tenantId="');
-    expect(page.text).toContain("بیعانه خرید رینوویکس");
-    expect(page.text).toContain("بیعانه تا تکمیل موفق سفارش بدهی قابل‌استرداد رینوویکس است");
+    expect(page.text).toContain("کارمزد خدمات ثبت سفارش رینوویکس");
+    expect(page.text).toContain("پس از تأیید دستی دریافت وجه، این مبلغ درآمد رینوویکس است");
     expect(page.text).toContain("زمان و روش تحویل با خریدار هماهنگ می‌شود");
     expect(page.text).not.toContain("مهلت اعتراض ۲ ساعته بدون اعتراض");
     expect(page.text).toContain("حقوق قانونی خریدار");
