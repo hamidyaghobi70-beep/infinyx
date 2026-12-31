@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 const migration = require("../../migrations/133_rinovyx_platform_service_fee_accounting_v1.cjs");
+const guards = require("../../migrations/134_rinovyx_platform_fee_ledger_transition_guards.cjs");
 
 describe("RINOVYX universal 7% platform service-fee accounting migration 133", () => {
   function sqlText(): string {
@@ -47,5 +48,46 @@ describe("RINOVYX universal 7% platform service-fee accounting migration 133", (
     expect(sql).toContain("'commission_reversal'");
     expect(sql).toContain("Historical policy snapshots retain legacy deposit-liability accounting");
     expect(() => migration.down({ sql: () => undefined })).toThrow(/forward-only/);
+  });
+});
+
+
+describe("RINOVYX platform fee ledger transition guards migration 134", () => {
+  function sqlText(): string {
+    const statements: string[] = [];
+    guards.up({ sql: (statement: string) => statements.push(statement) });
+    return statements.join("\\n");
+  }
+
+  it("serializes order accounting transitions and validates exact verified fee amounts", () => {
+    const sql = sqlText();
+    expect(sql).toContain("FROM public.orders");
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain("NEW.amount_minor_units <> snapshot_row.deposit_minor_units");
+    expect(sql).toContain("Verified platform service-fee receipt must equal the immutable 7 percent snapshot");
+  });
+
+  it("requires recognized platform revenue before refund initiation and prevents duplicate refund obligations", () => {
+    const sql = sqlText();
+    expect(sql).toContain("source_operation = 'platform_fee_recognition'");
+    expect(sql).toContain("source_operation IN ('platform_fee_refund_obligation','platform_fee_refund_completed')");
+    expect(sql).toContain("Platform-fee refund has already been initiated or completed");
+  });
+
+  it("requires authorized matching refund completion after a recorded obligation", () => {
+    const sql = sqlText();
+    expect(sql).toContain("NEW.actor_type NOT IN ('admin', 'system')");
+    expect(sql).toContain("event_type = 'refund_initiated'");
+    expect(sql).toContain("refund_row.refund_reference IS DISTINCT FROM NEW.refund_reference");
+    expect(sql).toContain("source_operation = 'platform_fee_refund_obligation'");
+    expect(sql).toContain("Refund completion must match a prior platform-approved refund obligation");
+  });
+
+  it("preserves historical policy accounting and is forward-only", () => {
+    const sql = sqlText();
+    expect(sql).toContain("Preserve original accounting semantics for historical policy snapshots");
+    expect(sql).toContain("'deposit_received'");
+    expect(sql).toContain("'commission_reversal'");
+    expect(() => guards.down({ sql: () => undefined })).toThrow(/forward-only/);
   });
 });
