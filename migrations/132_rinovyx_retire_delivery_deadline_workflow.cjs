@@ -15,6 +15,8 @@ exports.up = pgm => pgm.sql(`
        OR to_regprocedure('public.rinovyx_submit_buyer_delivery_response(bytea,text,text)') IS NULL
        OR to_regprocedure('public.rinovyx_auto_confirm_expired_delivery_windows(integer)') IS NULL
        OR to_regprocedure('public.rinovyx_process_pending_commission_settlements(integer)') IS NULL
+       OR to_regprocedure('public.rinovyx_try_settle_commission(text,uuid)') IS NULL
+       OR to_regprocedure('public.rinovyx_settle_after_delivery_transition()') IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'rinovyx_financial_worker') THEN
       RAISE EXCEPTION 'Expected legacy delivery workflow functions are missing; refusing partial retirement';
     END IF;
@@ -35,8 +37,30 @@ exports.up = pgm => pgm.sql(`
   REVOKE ALL ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer)
     FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
 
+  DROP TRIGGER IF EXISTS rinovyx_delivery_commission_settlement
+    ON public.rinovyx_delivery_confirmation_workflows;
+  DROP FUNCTION public.rinovyx_settle_after_delivery_transition();
+
+  CREATE OR REPLACE FUNCTION public.rinovyx_try_settle_commission(
+    requested_tenant text,
+    requested_order uuid
+  ) RETURNS boolean
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public
+  SET row_security = off
+  AS $retired$
+  BEGIN
+    RETURN false;
+  END;
+  $retired$;
+
+  REVOKE ALL ON FUNCTION public.rinovyx_try_settle_commission(text, uuid)
+    FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
+
   COMMENT ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer) IS
     'Retired by migration 132. No automated delivery deadline or auto-confirmation; historical evidence is retained.';
+  COMMENT ON FUNCTION public.rinovyx_try_settle_commission(text, uuid) IS
+    'Retired by migration 132. Legacy delivery-triggered commission settlement is disabled; current V1 platform fee is not delivery-gated.';
   COMMENT ON FUNCTION public.rinovyx_process_pending_commission_settlements(integer) IS
     'Retired by migration 132. Legacy delivery-based commission settlement recovery is disabled pending the current V1 platform-fee accounting implementation.';
 `);
