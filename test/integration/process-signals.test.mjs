@@ -91,6 +91,26 @@ test("real SIGINT during initialization waits for the hook and skips module star
   assert.doesNotMatch(run.output(), /STARTED|READY/);
 });
 
+test("real SIGTERM at the startup hard deadline exits non-zero without racing cleanup", {
+  skip: process.platform === "win32" ? "POSIX signal semantics are not available on Windows" : false
+}, async (t) => {
+  const run = launch("startup-hang");
+  t.after(() => {
+    if (run.child.exitCode === null && run.child.signalCode === null) run.child.kill("SIGKILL");
+  });
+
+  await waitForOutput(run.child, run.output, "STARTUP_HANG");
+  const exited = waitForExit(run.child);
+  assert.equal(run.child.kill("SIGTERM"), true);
+  const result = await exited;
+
+  assert.equal(result.code, 1, run.errors());
+  assert.equal(result.signal, null);
+  assert.equal(count(run.output(), "SIGNAL:SIGTERM"), 1);
+  assert.equal(count(run.output(), "EXIT:1"), 1);
+  assert.doesNotMatch(run.output(), /STARTED|READY|STOPPED/);
+});
+
 test("real SIGTERM shuts down a running child process exactly once", {
   skip: process.platform === "win32" ? "POSIX signal semantics are not available on Windows" : false
 }, async (t) => {
@@ -158,7 +178,6 @@ test("IPC requests graceful shutdown for platforms without POSIX signal semantic
   assert.equal(count(run.output(), "STOPPED"), 1);
   assert.equal(count(run.output(), "EXIT:0"), 1);
 });
-
 
 for (const mode of ["uncaught", "unhandled"]) {
   test(`fatal process event (${mode}) drains and stops exactly once with exit code 1`, async (t) => {
