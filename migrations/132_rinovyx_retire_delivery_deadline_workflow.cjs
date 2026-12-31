@@ -24,11 +24,11 @@ exports.up = pgm => pgm.sql(`
   $preflight$;
 
   REVOKE ALL ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text)
-    FROM PUBLIC, infinyx_app;
+    FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
   REVOKE ALL ON FUNCTION public.rinovyx_submit_buyer_delivery_response(bytea, text, text)
-    FROM PUBLIC, infinyx_app;
+    FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
   REVOKE ALL ON FUNCTION public.rinovyx_auto_confirm_expired_delivery_windows(integer)
-    FROM PUBLIC, infinyx_app;
+    FROM PUBLIC, infinyx_app, rinovyx_financial_worker;
 
   COMMENT ON FUNCTION public.rinovyx_record_delivery_notice(uuid, text) IS
     'Retired by migration 132. Delivery method and timing are agreed directly by buyer and seller; historical evidence is retained.';
