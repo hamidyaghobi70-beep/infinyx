@@ -362,7 +362,7 @@ jobs:
             await pool.end();
           }
           NODE
-      - name: Upgrade historical baseline to current 127 migrations
+      - name: Upgrade historical baseline to current migration sources
         run: npm run db:migrate:up
       - name: Verify forward upgrade and rerun idempotency
         run: |
@@ -373,7 +373,6 @@ jobs:
           import pg from 'pg';
 
           const expectedHistoricalCount = 36;
-          const expectedCurrentCount = 127;
           const readLedger = async () => {
             const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
@@ -392,17 +391,27 @@ jobs:
             throw new Error('Historical source snapshot does not contain 36 unique migration names.');
           }
 
+          const currentMigrationNames = readdirSync(path.join(process.cwd(), 'migrations'))
+            .filter((name) => name.endsWith('.cjs'))
+            .map((name) => name.replace(/\.cjs$/, ''))
+            .sort();
+          if (currentMigrationNames.length === 0 ||
+              new Set(currentMigrationNames).size !== currentMigrationNames.length) {
+            throw new Error('Current migration sources must contain unique migration names.');
+          }
+
           const beforeRerun = await readLedger();
-          if (beforeRerun.length !== expectedCurrentCount ||
-              new Set(beforeRerun).size !== expectedCurrentCount ||
+          if (beforeRerun.length !== currentMigrationNames.length ||
+              new Set(beforeRerun).size !== currentMigrationNames.length ||
+              currentMigrationNames.some((name) => !beforeRerun.includes(name)) ||
               historicalNames.some((name) => !beforeRerun.includes(name))) {
             throw new Error(
-              `Expected ${expectedCurrentCount} unique current records preserving all historical names; found ${beforeRerun.length}.`
+              `Expected the migration ledger to match all ${currentMigrationNames.length} current sources and preserve historical names; found ${beforeRerun.length}.`
             );
           }
           const addedNames = beforeRerun.filter((name) => !historicalNames.includes(name));
-          if (addedNames.length !== expectedCurrentCount - expectedHistoricalCount) {
-            throw new Error(`Expected ${expectedCurrentCount - expectedHistoricalCount} new migration records, found ${addedNames.length}.`);
+          if (addedNames.length !== currentMigrationNames.length - expectedHistoricalCount) {
+            throw new Error(`Expected ${currentMigrationNames.length - expectedHistoricalCount} new migration records, found ${addedNames.length}.`);
           }
 
           const rerun = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm',
@@ -413,7 +422,7 @@ jobs:
           if (JSON.stringify(afterRerun) !== JSON.stringify(beforeRerun)) {
             throw new Error('Second upgrade-path migration run changed the ordered ledger.');
           }
-          console.log(`Verified historical upgrade: ${expectedHistoricalCount} -> ${expectedCurrentCount}; all historical names preserved, ${addedNames.length} new migrations applied, second run was a no-op.`);
+          console.log(`Verified historical upgrade: ${expectedHistoricalCount} -> ${currentMigrationNames.length}; all historical names preserved, ${addedNames.length} new migrations applied, second run was a no-op.`);
           NODE
 
   dependency-security-audit:
