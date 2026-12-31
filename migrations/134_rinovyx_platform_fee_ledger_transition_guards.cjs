@@ -124,6 +124,14 @@ exports.up = pgm => pgm.sql(`
           RAISE EXCEPTION 'Refund completion requires an existing refund payable journal'
             USING ERRCODE = '23514';
         END IF;
+        IF EXISTS (
+          SELECT 1 FROM public.rinovyx_financial_journal_batches
+           WHERE tenant_id = NEW.tenant_id AND order_id = NEW.order_id
+             AND source_operation = 'platform_fee_refund_completed'
+        ) THEN
+          RAISE EXCEPTION 'Platform-fee refund has already been completed'
+            USING ERRCODE = '23505';
+        END IF;
         PERFORM public.rinovyx_post_financial_batch(
           NEW.tenant_id, NEW.order_id, NEW.event_id, 'platform_fee_refund_completed',
           snapshot_row.currency_code, snapshot_row.commission_policy_version,
