@@ -36,8 +36,8 @@ describe("RINOVYX commission API boundary", () => {
 
     const authenticated = await authenticatedApp();
     const unavailable = await request(authenticated).get("/commission/policy").query({ tenantId: "tenant-a" });
-    expect(unavailable.status).toBe(410);
-    expect(unavailable.body).toEqual({ error: "commission_policy_superseded" });
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.body).toEqual({ error: "tenant_service_unavailable" });
     expect(unavailablePool.connect).not.toHaveBeenCalled();
     expect(unavailablePool.query).not.toHaveBeenCalled();
   });
@@ -47,13 +47,13 @@ describe("RINOVYX commission API boundary", () => {
     unauthenticated.use(express.json());
     unauthenticated.use(createRinovyxCommissionRouter(unavailablePool as never));
     const denied = await request(unauthenticated).post("/commission/policy/accept")
-      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
+      .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-platform-service-fee-7-percent-v1", termsDigest: "4d407a8d52c51daa1da2f46faef8f528c0b647d55931a3b67f4611b8aedee1c9" });
     expect(denied.status).toBe(401);
     const authenticated = await authenticatedApp();
     const retired = await request(authenticated).post("/commission/policy/accept")
       .query({ tenantId: "tenant-a" }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
-    expect(retired.status).toBe(410);
-    expect(retired.body).toEqual({ error: "commission_policy_superseded" });
+    expect(retired.status).toBe(503);
+    expect(retired.body).toEqual({ error: "tenant_service_unavailable" });
     expect(unavailablePool.connect).not.toHaveBeenCalled();
     expect(unavailablePool.query).not.toHaveBeenCalled();
   });
