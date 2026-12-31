@@ -35,6 +35,7 @@ describe("RINOVYX universal 7% platform service-fee accounting migration 133", (
     expect(sql).toContain("'4191', 'RINOVYX platform service fee refunds', 'contra_revenue'");
     expect(sql).toContain("'platform_fee_refund_completed'");
     expect(sql).toContain("must reverse the full 7 percent platform fee only");
+    expect(sql).toContain("NEW.actor_type NOT IN ('admin', 'system')");
     expect(sql).toContain("Seller 93% is outside the RINOVYX ledger");
     expect(sql).not.toContain("seller_remaining_minor_units");
   });
