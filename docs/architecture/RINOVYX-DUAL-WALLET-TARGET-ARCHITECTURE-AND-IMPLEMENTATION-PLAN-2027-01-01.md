@@ -53,8 +53,8 @@ Conceptual postings, subject to final accounting approval:
 | RINOVYX grants buyer credit | Recognize the approved platform-funded grant cost and buyer-credit liability |
 | Buyer reserves credit | Encumber available credit; no seller payable yet |
 | Reservation released | Return unredeemed amount to available buyer credit |
-| Buyer credit captured | Reduce buyer-credit liability and create equal seller-redemption payable |
-| Seller commission assessed | Create separate seller commission receivable and RINOVYX commission revenue |
+| Buyer credit captured at seller acceptance | Reduce buyer-credit liability and create an equal seller-redemption payable in the same atomic acceptance transaction |
+| Seller commission assessed at the same seller-acceptance transaction | Create separate seller commission receivable and RINOVYX commission revenue; keep it independent from buyer-credit and seller-redemption entries |
 | Seller redemption settled | Clear seller-redemption payable only after separately authorized, evidenced settlement |
 | Commission reversal | Compensating entry linked to original assessment; never rewrite the original journal |
 
@@ -73,10 +73,10 @@ No automatic offset between commission debt and redemption payable is allowed. N
 
 - Persist a complete immutable order snapshot with gross merchandise, seller discount, final net merchandise, tax, shipping, currency/exponent and calculation version.
 - Commission basis is final net merchandise after seller discounts; exclude tax and shipping. Buyer credit is tender and is not subtracted from the commission basis.
-- Seller acceptance is the approved commission assessment trigger. The order transition, immutable commission calculation, unique assessment and balanced journal posting must commit atomically.
+- Seller acceptance is the approved trigger for both buyer-credit capture and seller commission assessment. The buyer must first confirm the final server-generated quote and explicitly authorize the stated credit amount; the seller then accepts that exact order snapshot. At seller acceptance, reserved buyer credit is consumed exactly once, an equal seller-redemption payable is created, and the seller's 7% commission receivable/revenue is assessed from the immutable final discounted-merchandise basis. These postings and the order transition must commit in one database transaction or none may commit. Buyer credit is tender, not a discount, and does not reduce the commission basis.
 - Fulfillment, delivery confirmation and seller payment receipt are not commission triggers.
-- Buyer credit is reserved against a server-generated order quote. The exact capture trigger in the order lifecycle remains a founder decision; seller acceptance may be evaluated as a candidate, but it is not locked by this ADR. Once credit is validly captured, an equal seller-redemption payable must be recorded atomically, with idempotency and a hard check that capture cannot exceed the reservation.
-- Do not infer that seller acceptance as the commission-assessment trigger also decides buyer-credit capture. These are separate financial events: seller commission debt is assessed at acceptance; buyer-credit capture remains unresolved.
+- Before seller acceptance, buyer credit is reserved against the server-generated quote and remains releasable. If the seller rejects or the offer expires before acceptance, release the reservation without consuming credit. On seller acceptance, capture no more than the exact reservation and create the equal seller-redemption payable atomically. Duplicate acceptance requests must be idempotent and must not capture or assess commission twice.
+- Buyer-credit capture and seller commission assessment are distinct ledger events with distinct accounts and amounts, but share seller acceptance as their approved trigger. They must not be collapsed into one balance or automatically netted.
 - Rejected/cancelled orders, post-acceptance cancellation, seller non-performance, returns and disputes require explicitly approved release/reversal semantics. No automatic reservation release, captured-credit reversal or refund behavior is defined here; the detailed refund/reversal policy remains unresolved.
 
 ## 7. Source and currency separation
@@ -98,11 +98,11 @@ No automatic offset between commission debt and redemption payable is allowed. N
 
 ## 9. Explicitly unresolved — do not infer
 
-1. Seller redemption receivable settlement method and timing. No seller settlement cap or per-settlement limit has been approved; do not encode an amount or promise payout timing.
+1. Seller redemption receivable settlement method and timing. A seller settlement cap of 2,000,000 toman (20,000,000 IRR) is approved, but whether it applies per settlement or to total outstanding/eligible receivable remains unresolved. Do not enforce either interpretation or promise payout timing until scope and settlement method are confirmed.
 2. Buyer credit expiry and expiry treatment.
 3. Mixed-tender refund routing, including partial returns.
 4. Buyer mobile verification provider, account recovery, multiple contact points and number-reassignment disputes.
-5. Exact buyer-credit capture trigger in the order lifecycle. This is distinct from the approved seller-acceptance commission-assessment trigger and remains unresolved.
+5. Buyer-credit capture trigger is approved: capture occurs exactly when the seller accepts the buyer-confirmed order/quote. The buyer must have authorized the exact credit amount before seller acceptance. Capture, seller redemption payable creation, commission assessment and order acceptance must be atomic and idempotent.
 6. Post-acceptance cancellation, seller non-performance, returns, disputes and their release/reversal/refund evidence.
 7. Detailed commission rounding/allocation for discounted totals, if no controlling accounting decision exists.
 8. Buyer-debt evidence, appeal, settlement and write-off accounting. The approved order gate compares independently confirmed debt with usable buyer credit; debt assessment itself must leave buyer credit unchanged. Automatic application/seizure of purchase credit to settle debt is not approved.
@@ -125,7 +125,7 @@ These blockers and source evidence are documented in PR #429. They must be recon
 The architecture is not implemented until:
 - Every credit grant has a unique RINOVYX source and immutable audit history.
 - Every reservation is uniquely bound to buyer, seller tenant and order.
-- Every captured credit amount reduces buyer credit and creates an equal seller payable atomically.
+- Every captured credit amount is consumed exactly at seller acceptance and creates an equal seller payable atomically; the same acceptance transaction assesses seller commission separately.
 - Every commission is assessed once at seller acceptance from the correct discounted-merchandise basis.
 - Commission debt and redemption payable remain separate, with no automatic netting.
 - Buyer debt can be created only by an authorized RINOVYX review process. Debt assessment must preserve buyer credit; compare debt with usable credit only for the narrow new-order eligibility gate. No automatic credit-to-debt application.
