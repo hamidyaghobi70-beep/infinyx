@@ -847,3 +847,53 @@ Read-only inspection of the populated staging database confirms:
 `public/index.html` still displays the buyer-paid 7% / seller-direct 93% model and states that payment is disabled and no money should be transferred. It also contains a commission-policy acceptance panel. Its script requests `GET /commission/policy` and attempts `POST /commission/policy/accept`; current commission-router middleware returns HTTP 410 for both routes. The failed policy load leaves `commissionPolicy=null`, and the UI deliberately disables acceptance with a message that no matching policy version is published. The same panel still contains old seller receivable/statement/payment-submission UI and old buyer-paid explanations.
 
 **Finding:** this is not merely stale documentation. The seller-facing application still communicates the superseded buyer-paid model, while the corresponding policy read/accept APIs are fail-closed. Do not re-enable those APIs to make the old UI work. Replace the visible policy copy and controls as part of the coordinated seller-paid 7% acceptance-at-order-acceptance cutover, and ensure the UI binds only to the new versioned policy.
+
+
+## 31. Neon staging migration-lineage divergence and legacy wallet schema — read-only audit (2027-01-01)
+
+### 31.1 Environment identity and applied migration ledger
+
+The connected Neon project `rinovyx-test` is on the free plan. Its non-default branch `rinovyx-v1-staging-20261225` contains a populated lower-case database `rinovyx_test` (147 public tables); the similarly named case-sensitive `Rinovyx_test` database is empty. The project's default `main` branch has no application tables. The populated staging database has 195 `pgmigrations` records and its highest applied filename prefix is 199; migrations 200–202 are not applied.
+
+The `pgmigrations` table stores only `id`, `name` and `run_on`; it has no migration content hash. Therefore the database cannot prove which exact source-file contents were applied when two branches reuse the same migration filename.
+
+### 31.2 The staging schema is from the unmerged integration branch, not current main
+
+The open Draft PR #365 uses branch `integration/rinovyx-v1-staged-finance-20261222` and contains migrations 172–202. Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` contains none of migrations 172–200. The staging database has applied migrations 172–199, matching the old integration branch's migration range; PR #365 remains unmerged and its latest PostgreSQL 17 migration rehearsal fails at migration 202.
+
+This is a real migration-lineage divergence, not merely a stale deployment label. PR #365 also changes existing migrations 039, 074, 078, 119, 121, 123 and 131; each checked file has a different content SHA from current main. The database ledger cannot distinguish those file variants.
+
+### 31.3 Migration-prefix and same-name content collisions
+
+- Staging has applied `132_rinovyx_unknown_attribution_order_intents`; current main has a different file, `132_rinovyx_retire_delivery_deadline_workflow`. A current-main migration run would see the main migration name as absent even though prefix 132 is already recorded in staging.
+- Current main's `201_session_revocation_executor_least_privilege.cjs` and PR #365's file with the same name have different content SHAs. Neither 201 version is applied in staging.
+- PR #365 adds migration 200 and 202; current main has no migration 200 or 202. PR #365's migration 202 rehearsal fails because the database role `rinovyx_migrator` remains a member of `rinovyx_rina_worker` with `admin_option=true`, violating the migration's final worker-membership boundary.
+
+**Hard stop:** do not run current-main migrations, PR #365 migrations, migration 201, or any rollback/cleanup against this Neon staging branch until a migration-by-migration lineage reconciliation is approved and tested on a disposable clone. Do not renumber, edit, or delete applied migration records/files.
+
+### 31.4 What the old staging wallet actually represents
+
+Migrations 172–185 from PR #365 create a buyer-fee credit/remedy model:
+- `rinovyx_buyer_wallet_credit_approvals` uses policy `buyer-fee-credit-v1` and ties approval to a source deposit event and a customer case.
+- Ledger source types include `platform_fee_refund`, `wallet_redemption` and `approved_correction`; this is a credit remedy for the old buyer-paid platform fee, not RINOVYX-funded purchase credit.
+- `rinovyx_buyer_order_account_links` claims a guest order through a receipt-confirmation token; it is not verified-mobile-to-global-user identity linking.
+- Four platform wallet account rows are seeded for buyer wallet credit liability, fee cash clearing, fee remedy expense and platform fee revenue.
+
+Read-only counts show zero rows in buyer wallets, buyer wallet ledger entries, credit approvals, reservations, guest account links, fee checkouts, fee checkout events, cash declarations and platform wallet journal batches/lines. The four platform account seeds are the only rows found in the queried old wallet/accounting tables. Buyer-wallet tables have RLS enabled; executor roles are NOLOGIN/BYPASSRLS and the runtime role is NOBYPASSRLS. This is schema presence, not evidence of live buyer balances or transactions.
+
+### 31.5 Staging delivery/commission behavior is not identical to current main
+
+The staging branch contains migration 124's historical two-hour workflow, then its own later controls:
+- Migration 156/157 recognizes the old buyer-paid platform share immediately on verified deposit under the legacy deposit model.
+- Migration 159 revokes selected seller delivery-deadline management entry points.
+- Migration 198 removes application/runtime EXECUTE access to the deferred auto-confirm worker.
+- In the live staging catalog, the auto-confirm and pending-settlement functions remain present but are not executable by `infinyx_app`, `rinovyx_runtime` or the NOLOGIN `rinovyx_financial_worker`. A delivery-settlement trigger remains enabled, but its called helper only checks for an existing commission-settlement journal; it does not create a new posting.
+- Current main's migration 132 is not applied there; staging has the different migration-132 name above.
+
+Do not describe the staging schema as if current-main migration 132 had run. Preserve its historical rows and function definitions until a separate, verified staging reconciliation.
+
+### 31.6 Render preview connection remains unproven
+
+The Render backend preview service is deployed from `preview/rinovyx-full-platform-20261219-resume`, not current main or PR #365's integration branch; its latest live deploy is commit `39c9c6e4...` from 2026-12-19. The service-level environment-variable listing does not expose a database URL; linked environment-group resolution was not available in this audit. Therefore no claim is made that this Render service connects to the populated Neon staging branch. The separate Keycloak preview service's latest deploys failed; no healthy Keycloak preview was established.
+
+**Operational disposition:** keep the Neon staging branch untouched. First export and hash the migration ledger/schema, compare every applied migration name and source variant against current main and the integration branch, inventory dependent functions/triggers/roles/policies, and clone the branch for rehearsals. Only after a signed-off reconciliation plan should the team choose whether to preserve, isolate or reset this staging branch.
