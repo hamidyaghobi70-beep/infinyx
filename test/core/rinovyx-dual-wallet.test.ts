@@ -295,6 +295,11 @@ describe("RINOVYX dual-wallet projection core", () => {
         buyerUserId: "another-buyer", currencyCode: currency, amountMinorUnits: "1",
         source: "seller", sourceReference: "bad-source", occurredAt: at }
     ] as unknown as RinovyxWalletEvent[];
+    malformed.push({
+      type: "buyer_credit_granted", eventId: "foreign-invalid-source", idempotencyKey: "foreign-invalid-source",
+      buyerUserId: "another-buyer", currencyCode: currency, amountMinorUnits: "1",
+      source: "seller", sourceReference: "invalid-source", occurredAt: at
+    } as unknown as RinovyxWalletEvent);
     for (const item of malformed) {
       expect(() => rebuildRinovyxDualWalletSnapshot([item], buyer, seller, currency))
         .toThrowError(new RinovyxDualWalletError("invalid_event"));
