@@ -585,3 +585,48 @@ A follow-up inspection of the actual main-tree filename `migrations/132_rinovyx_
 - Migration 132 preserves historical workflow rows and immutable events. It explicitly states delivery method/timing are agreed directly by buyer and seller and are outside RINOVYX deadline control.
 - Therefore, do **not** describe the two-hour automation as currently active on a database that has applied migration 132. The V6 terms source still contains the old two-hour text, but the current migration chain has a later retirement migration. Confirm the deployed database's applied migration level before asserting runtime state in any environment.
 - This is a good example of why a deprecation register must distinguish historical migration code, current schema/function state, and deployed environment state. Migration 132 retires the deadline workflow; it does not by itself replace the old buyer-paid deposit/commission financial model with the approved seller-paid-at-acceptance model.
+
+
+## 24. Discount-source and order-price provenance audit — current main (2027-01-01)
+
+### 24.1 Current order creation is product-list-price × quantity, without a discount operation
+
+Inspection of `src/core/rinovyx-order-draft-capability.ts`, `src/api/rinovyx-order-router.ts` and migration 026 confirms:
+- The draft capability loads active tenant products' `price_minor_units` and computes each line as `unit price × quantity` using integer arithmetic.
+- It persists `orders.subtotal_minor_units = orders.total_minor_units = sum(order_items.line_total_minor_units)`.
+- No request discount field, coupon redemption, seller markdown, order-level promotion, percentage discount, discount eligibility decision, or discount allocation is read or persisted in this order-creation path.
+- The API order creation route sets `campaign_id` to null. The separate draft capability can copy a customer's existing `campaign_id` into an order, but that is acquisition attribution metadata, not evidence of a price reduction.
+- Migration 026 enforces `total_minor_units = subtotal_minor_units`, and the deferred order-total trigger verifies the exact sum of item lines. This is a hard legacy constraint, not merely a UI convention.
+
+**Finding:** The current order pipeline has no verified active seller-discount mechanism. The approved 7% post-discount commission base is therefore a future capability, not a calculation that can be safely activated against today's order data. Do not infer a discount from campaign attribution or marketing campaign records.
+
+### 24.2 OFG-01/OFG-02 schema can represent discounts, but this is not an operational source
+
+- Migration 047 has an immutable snapshot header with a discount amount column, but its validator compares snapshot merchandise subtotal and payable to the legacy order columns for all versions; its `legacy-subtotal-only-v1` branch explicitly requires discount/tax/shipping/other amounts to be zero.
+- Migration 048 adds item gross/discount/net allocations, discount evaluation records, per-discount item allocations, stacking/policy metadata and immutable calculation audit structures. Its OFG-02 validation requires complete, reconciled evidence.
+- These structures establish storage and integrity design. They do not provide an authoritative seller discount policy, a coupon service, a promotion decision, an actor permission model or a production evidence repository.
+- The OFG-02 source audit and evidence-port contract explicitly state that no approved authoritative discount repository/policy source is wired, and that percentage discounts, coupon stacking, caps, exclusions, campaign precedence and rounding remain unresolved pending Founder approval.
+
+### 24.3 Marketing campaigns and subscription discounts are not order merchandise discounts
+
+- The order's `campaign_id` / customer campaign provenance belongs to acquisition attribution; it must not be repurposed as a monetary discount.
+- Marketing campaign entities and campaign IDs do not by themselves establish an approved price reduction or the order items to which it applies.
+- The existing pricing/quota policy document is explicitly historical/future-release and says subscription billing-period discounts are not approved. It does not define merchandise discounts for marketplace orders.
+
+### 24.4 Required decision and implementation boundary
+
+Before any seller-discount capability is implemented, the commercial policy must define:
+1. Which actor can create/approve a discount (seller, platform, or both) and which authenticated permission is required.
+2. Supported forms: fixed amount per item, fixed order-level amount, percentage, coupon, campaign/promotion, or manual override. Do not enable a form by inference.
+3. Eligibility, product/category exclusions, caps, validity window, stacking/precedence and rounding.
+4. Allocation algorithm for order-level discounts across eligible items, including deterministic remainder tie-breaking.
+5. Whether platform-funded buyer credits are explicitly excluded from seller discounts and from the 7% commission base (they are a separate tender/liability, not a price reduction).
+6. Immutable evidence: source ID, actor, policy version, evaluation outcome including explicit `evaluated_none`, eligible items, applied amounts, allocation algorithm, timestamps and input/output digests.
+7. How discounted customer payable will coexist with migration 026's subtotal=total invariant, payment-receipt validation, refund/return, reporting and commission consumers.
+
+Until these are approved and implemented:
+- keep current product-list-price order creation and legacy subtotal-only confirmation behavior intact;
+- do not accept client-supplied discount, tax or shipping values;
+- do not create synthetic zero-discount evidence from a missing source;
+- do not calculate or post the approved 7% commission from an assumed discounted amount;
+- do not modify migrations 026/047/048 in place or backfill historic orders.
