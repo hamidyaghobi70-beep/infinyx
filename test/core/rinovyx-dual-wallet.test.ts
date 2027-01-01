@@ -293,4 +293,43 @@ describe("RINOVYX dual-wallet projection core", () => {
     expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("invalid_event"));
   });
+
+  it("rejects reuse of one seller settlement reference across different orders", () => {
+    const events: RinovyxWalletEvent[] = [
+      grant("grant-global-settlement", "200"),
+      reserve("reserve-global-a", "reservation-global-a", "order-global-a", "100"),
+      reserve("reserve-global-b", "reservation-global-b", "order-global-b", "100"),
+      redeem("redeem-global-a", "reservation-global-a", "order-global-a", "100"),
+      redeem("redeem-global-b", "reservation-global-b", "order-global-b", "100"),
+      event({ type: "seller_redemption_settled", eventId: "settle-global-a", idempotencyKey: "settle-global-a",
+        sellerTenantId: seller, orderId: "order-global-a", currencyCode: currency,
+        amountMinorUnits: "50", settlementReference: "same-bank-proof", occurredAt: at }),
+      event({ type: "seller_redemption_settled", eventId: "settle-global-b", idempotencyKey: "settle-global-b",
+        sellerTenantId: seller, orderId: "order-global-b", currencyCode: currency,
+        amountMinorUnits: "50", settlementReference: "same-bank-proof", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("duplicate_seller_redemption_settlement"));
+  });
+
+  it("rejects reuse of one seller reversal reference across different assessments", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "seller_commission_assessed", eventId: "assessment-global-a", idempotencyKey: "assessment-global-a",
+        sellerTenantId: seller, orderId: "order-global-a", currencyCode: currency,
+        amountMinorUnits: "100", occurredAt: at }),
+      event({ type: "seller_commission_assessed", eventId: "assessment-global-b", idempotencyKey: "assessment-global-b",
+        sellerTenantId: seller, orderId: "order-global-b", currencyCode: currency,
+        amountMinorUnits: "100", occurredAt: at }),
+      event({ type: "seller_commission_reversed", eventId: "reversal-global-a", idempotencyKey: "reversal-global-a",
+        sellerTenantId: seller, orderId: "order-global-a", currencyCode: currency,
+        amountMinorUnits: "10", originalAssessmentEventId: "assessment-global-a",
+        reversalReference: "same-return-case", occurredAt: at }),
+      event({ type: "seller_commission_reversed", eventId: "reversal-global-b", idempotencyKey: "reversal-global-b",
+        sellerTenantId: seller, orderId: "order-global-b", currencyCode: currency,
+        amountMinorUnits: "10", originalAssessmentEventId: "assessment-global-b",
+        reversalReference: "same-return-case", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("duplicate_commission_reversal"));
+  });
 });
