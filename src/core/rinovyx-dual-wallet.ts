@@ -43,7 +43,7 @@ const CURRENCY = /^[A-Z]{3}$/u;
 
 function fail(): never { throw new RinovyxDualWalletError("invalid_event"); }
 function reservationKey(buyerUserId: string, sellerTenantId: string, orderId: string): string {
-  return [buyerUserId, sellerTenantId, orderId].join("|");
+  return JSON.stringify([buyerUserId, sellerTenantId, orderId]);
 }
 function amount(value: string): bigint {
   if (typeof value !== "string" || !AMOUNT.test(value)) fail();
@@ -159,7 +159,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_commission_assessed":
         if (belongsToSeller) {
-          const orderKey = [event.sellerTenantId, event.orderId].join("|");
+          const orderKey = JSON.stringify([event.sellerTenantId, event.orderId]);
           if (assessmentOrders.has(orderKey)) throw new RinovyxDualWalletError("seller_commission_assessment_duplicate");
           assessmentOrders.add(orderKey);
           assessments.set(event.eventId, { amount: value, sellerTenantId: event.sellerTenantId, orderId: event.orderId });
