@@ -216,3 +216,14 @@ This closes a runtime-shape validation gap for the pure reducer. It does not mak
 Grant source validation is now performed for every grant event during runtime shape validation, not only when the event belongs to the buyer projection currently being rebuilt. Only `rinovyx` is accepted as the source in this reducer slice. A test now includes a non-target buyer grant with a seller source and expects rejection.
 
 This does not implement seller-funded benefits. It deliberately prevents an unimplemented source from being silently accepted or ignored. A future seller-funded benefit domain requires its own account ownership, funding, refund and posting rules before it can be introduced.
+
+
+## 16. Latest PR #428 test-only hardening
+
+**Latest observed PR #428 head:** `7458321ab619097945fdcd67679fced82a98c9b0`.
+
+The latest head adds an adversarial case proving that a malformed grant source is rejected even when the grant belongs to a different buyer than the buyer projection currently being rebuilt. The source validator already checks the allowed `rinovyx` funding source globally before projection logic; the new test protects that boundary from regression.
+
+This remains a pure reducer check. Seller-funded grants are not implemented and must not be accepted as a silent no-op. The source domain remains deliberately restricted to RINOVYX-funded credit until seller-funded benefits receive a separately approved accounting model.
+
+**CI:** no workflow run was returned for this exact head at the time of this update. Earlier cancelled runs are not evidence of success or failure for this head. Exact-head CI remains required.
