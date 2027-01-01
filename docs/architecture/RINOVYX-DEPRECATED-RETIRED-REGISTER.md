@@ -153,7 +153,7 @@ Current-main source/migration search found no persistent buyer-credit wallet sch
 No wallet migration prefix is reserved. Existing main history and unmerged branches conflict across 202–205; select a new prefix only after full migration-lineage and deployed-schema checks. Do not renumber applied migrations.
 
 
-## 17. Deployment and migration state — verified read-only snapshot (2027-01-01)
+## 18. Deployment and migration state — verified read-only snapshot (2027-01-01)
 
 The populated Neon application schema is on project `rinovyx-test`, branch `rinovyx-v1-staging-20261225`, database `rinovyx_test`, with latest applied migration name `199_rinovyx_bind_seller_referral_to_authenticated_context`. Current repository main contains migration 201, which is not applied there. The default Neon main branch returned no application tables. Render's live `rinovyx-backend-preview` service is configured to deploy the divergent preview branch `preview/rinovyx-full-platform-20261219-resume` and its latest live deploy is commit `39c9c6e41f2d255e685d02107a5a72e35342c42b`; the service's linked environment-group/database mapping remains unknown. The separate Keycloak preview service has no successful live deploy in the inspected history.
 
