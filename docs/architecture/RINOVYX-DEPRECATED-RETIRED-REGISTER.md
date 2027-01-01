@@ -184,14 +184,14 @@ This schema is a buyer credit against the RINOVYX platform fee and a buyer-paid 
 Staging migrations 159 and 198 revoke seller deadline-extension/overdue-scan access and auto-confirm worker execution, respectively. However, the buyer response function remains executable by `infinyx_app`, its SQL still applies deadline-based `auto_confirmed`/`late_objection` outcomes, the integration-candidate storefront still exposes the two-hour response UI/API, and the delivery-settlement trigger remains enabled. The trigger's current settlement lookup does not post a journal, and the auto-confirm worker is not executable by the application/financial-worker roles. This is a partially restricted legacy workflow, not a fully retired one. Do not reconnect it to the approved product; resolve the migration lineage and preserve historical evidence.
 
 
-## 24. Seller-facing checkout and commission-policy UI mismatch — 2027-01-01
+## 23. Seller-facing checkout and commission-policy UI mismatch — 2027-01-01
 
 Current `public/index.html` still presents the buyer-paid 7% / seller-direct 93% model and says payment is disabled/no transfer should be made. Its policy panel calls `GET /commission/policy` and `POST /commission/policy/accept`, both of which are HTTP 410-gated on current main; the UI consequently disables acceptance because no matching policy is returned. The dynamic public storefront checkout also uses `storefront-deposit-v1`, displays the buyer-paid 7% split, and creates a legacy deposit order intent. Its payment-declaration API has no frontend caller.
 
 The buyer receipt-evidence/confirm-receipt route family is blocked by an earlier HTTP 404 middleware; later source handlers are unreachable. Seller payment-receipt submission is HTTP 410. The visible old policy copy and dormant controls must be replaced in the coordinated cutover; do not re-enable legacy APIs to make them function.
 
 
-## 23. Neon migration/runtime role split — security blocker
+## 24. Neon migration/runtime role split — security blocker
 
 On the populated staging database, `rinovyx_app` is a LOGIN role with CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS attributes and membership in `neon_superuser` plus scoped executor roles. It is privileged migration-only. `infinyx_app` is NOLOGIN; `rinovyx_runtime` is restricted LOGIN and inherits the app group. No dedicated `rinovyx_migrator` role exists. The staging operations document identifies the configured `RINOVYX_STAGING_DATABASE_URL` secret as using `rinovyx_app`; the secret value was not accessed.
 
