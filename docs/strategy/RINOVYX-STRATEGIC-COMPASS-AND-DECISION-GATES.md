@@ -22,12 +22,12 @@ The long-term ambition is to become the trusted growth infrastructure for small 
 The V1 mission is to onboard **10 qualified small or home-based businesses** and validate a real operating cycle:
 
 1. Seller identity and the seller's operating/settlement details are verified before activation.
-2. Seller creates a useful storefront and a bounded product catalogue.
+2. Seller creates a useful storefront and product catalogue, subject to technical resource and abuse controls rather than a commercial product-count cap.
 3. Seller shares their own storefront through channels they already use.
-4. Buyers discover products and see the total merchandise amount, the 7% RINOVYX order-service fee, its recipient, the seller's direct-settlement remainder and clear fulfilment/refund responsibilities.
-5. Buyer pays the 7% order-service fee to RINOVYX only after bank, legal and operational gates are live; the remaining 93% is settled directly between buyer and seller.
-6. The fee is RINOVYX's service revenue, not a seller deposit or seller-settlement amount. If the order fails, RINOVYX refunds the fee it received and the seller refunds any amount received directly; no fee revenue is recognized for an unsuccessful order.
-7. Rina is the only V1 assistant and generates concise, factual product-marketing copy; it does not plan campaigns, analyze performance, answer buyer/sales messages or publish content.
+4. Buyers discover products and see clear product, seller, fulfilment and payment responsibilities. RINOVYX's 7% commission is a seller-side obligation, not a buyer-paid order-service fee.
+5. When the seller accepts an order, RINOVYX assesses a 7% seller commission on the discounted merchandise amount, excluding tax and shipping. Buyer-to-seller payment/settlement remains a separate flow and must follow the approved operational terms.
+6. The seller commission becomes a seller liability at order acceptance. It is not contingent on delivery. The only approved commission reversal exception is independently verified buyer refusal/non-acceptance under the current finance contract; legacy buyer-paid fee records must remain historically distinguishable.
+7. RINA product scopes and activation follow the latest approved RINA contracts. Seller-facing assistance and any marketplace intelligence remain permission-separated; no assistant may claim capabilities or data access that are not implemented and authorized.
 8. The pilot measures seller activation, meaningful usage, buyer interest, completed order journeys, costs and seller feedback.
 
 Ten registrations alone do not constitute success. The pilot must produce evidence of active stores and a functioning, trustworthy business cycle. Do not promise sales or customers.
@@ -84,7 +84,7 @@ The default response to a proposed feature outside the V1 boundary is **defer**,
 - Verify the real business owner and settlement-account ownership before enabling the relevant live seller/settlement capabilities.
 - The seller remains responsible for product truthfulness, quality, packaging, dispatch and fulfilment under the published terms.
 - Clearly disclose RINOVYX's marketplace role and the seller's storefront identity; do not imply that a seller owns the platform.
-- Initial catalogue policy: up to 50 products by default; up to 100 only for eligible stores after review; above that requires separate approval. Image count, file size, storage and bandwidth limits remain independent server-side controls.
+- Seller catalogue has no commercial product-count cap. Image count, file size, storage, bandwidth and abuse controls may be bounded through reasonable server-side technical limits.
 - Seller sharing should use channels the seller actually operates. No spam, hidden penalties or unverifiable technical follow-status gate.
 - Seller promotional artwork must keep the seller and product visually dominant. Follow the approved RINOVYX logo/brand rules; do not place the RINOVYX logo on seller promotional artwork where the approved seller-artwork standard prohibits it.
 - VIP progression must reward sustained, meaningful, responsible participation—not elapsed time or sales volume alone. Never display fictional benefits or unlock unbuilt capabilities.
@@ -179,6 +179,7 @@ Record material conflicts and resolve them before implementation. Never silently
 
 **Compass disposition:** ACTIVE for planning, prioritization and implementation decisions.  
 **V1 mission:** 10 qualified stores and a verified seller-to-order learning cycle.  
+**Current commission basis:** 7% of discounted merchandise total, excluding tax and shipping; assessed as seller debt when the seller accepts the order.  
 **Merge / release / production authorization:** NOT GRANTED.
 
 
