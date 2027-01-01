@@ -247,4 +247,6 @@ The initial full snapshot is [RINOVYX Repository Inventory Snapshot — 2027-01-
 
 Refresh the snapshot after major branch/PR reconciliation, before any branch deletion, before release readiness review, and whenever the default branch changes materially. Keep historical snapshots rather than overwriting evidence without trace.
 
+The first priority-PR review is recorded in [RINOVYX PR Triage Register — Batch 01](RINOVYX-PR-TRIAGE-REGISTER-2027-01-01-BATCH-01.md). It covers PRs #381–#387, #398, #401, #405, #406 and #420–#425. This is a bounded first-pass triage, not completion of all 221 open-PR reviews. It records exact-head CI outcomes, the buyer-paid fee conflict in #420/#421, the non-main dependency chain #381–#387, and the failed historical-migration CI job in #401.
+
 **Definition of success:** a new contributor or future assistant can start at this page, find the authoritative decision and implementation evidence for any capability, identify all outstanding work and safely choose the next action without relying on undocumented memory or guessing.
