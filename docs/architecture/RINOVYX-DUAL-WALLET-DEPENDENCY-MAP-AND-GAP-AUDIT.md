@@ -630,3 +630,15 @@ Until these are approved and implemented:
 - do not create synthetic zero-discount evidence from a missing source;
 - do not calculate or post the approved 7% commission from an assumed discounted amount;
 - do not modify migrations 026/047/048 in place or backfill historic orders.
+
+
+## 25. Delivery-settlement worker source after migration 132 — residual code classification
+
+A repository-wide code search for `createRinovyxFinancialSettlementWorkerModule` and `rinovyx-financial-settlement-worker` found only the module's own source file and its unit test; no production composition-root import or registration was found on current `main`.
+
+The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls `rinovyx_process_pending_commission_settlements(integer)` and, during initialization, requires the current database identity to have EXECUTE permission and membership in `rinovyx_financial_worker`. Migration 132 revokes EXECUTE from PUBLIC, `infinyx_app` and `rinovyx_financial_worker`, and turns the SQL routine into a no-op. Consequently:
+- the historical worker implementation remains in source, but no active app registration was found;
+- if a stale external composition root tries to initialize it against a database with migration 132 applied, its authorization readiness check should fail rather than run the retired settlement job;
+- no deployment manifest/process inventory was available in this source audit, so absence from the repository composition root is not proof that no external process exists.
+
+**Disposition:** classify the worker source as REVIEW-REQUIRED / RETIRED-BEHAVIOR RESIDUAL, not as an active commission worker. Keep it and its tests until deployment manifests, environment process definitions and operational logs are checked. Then remove or explicitly mark the module deprecated in a separately reviewed code change, preserving historical migration and settlement evidence. Do not reconnect it to the new seller-acceptance commission flow.
