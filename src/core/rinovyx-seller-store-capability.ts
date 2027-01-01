@@ -172,7 +172,7 @@ export interface RinovyxSellerStoreCapabilityPort {
   ): Promise<void>;
   /**
    * Archive or restore a product inside the already-authorized tenant
-   * transaction. Capacity policy remains in the application route.
+   * transaction. Product-count limits are not a commercial entitlement.
    */
   archiveProduct(
     transaction: TenantTransaction,
@@ -380,7 +380,7 @@ export function createRinovyxSellerStoreCapability(): {
           WHERE p.tenant_id = $1
             AND ($2::boolean OR p.archived_at IS NULL)
           ORDER BY p.created_at DESC, p.product_id DESC
-          LIMIT 100`,
+
         [context.tenantId, includeArchived]
       );
     },
