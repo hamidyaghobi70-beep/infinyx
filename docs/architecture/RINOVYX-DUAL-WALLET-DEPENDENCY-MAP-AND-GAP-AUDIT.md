@@ -1005,6 +1005,8 @@ An earlier PR #428 reducer revision accepted `buyer_debt_assessed.creditAppliedM
 The latest source/test pair now records the full assessed debt amount, leaves buyer available credit unchanged, derives the new-order block separately from assessed debt versus usable credit, and tests that a buyer with 100,000 units of credit retains that credit after a 250,000-unit debt assessment while new orders are blocked.
 
 **Disposition:** the latest pure reducer behavior aligns with the current approved product boundary and must not regress to automatic credit-to-debt application without a separate founder decision. This still does not implement the production debt-review service: `caseId` is only a linkage key and does not prove independent evidence review, buyer responsibility, reviewer authority, notification or appeal. The exact-head CI for this reducer correction remains a separate validation gate.
+
+
 ## 44. Existing commission primitive uses half-up rounding; current target still needs explicit policy confirmation
 
 Current-main `src/core/rinovyx-commission-policy.ts` calculates integer minor-unit commission using `(basis × rateBps + 5,000) / 10,000`, i.e. half-up rounding, once per order. Its mixed-category allocator then distributes the rounded total across item IDs by largest remainder. This is a generic existing primitive and historical commission path, not proof that the January 1 seller-paid target has formally adopted that rounding contract.
@@ -1084,9 +1086,21 @@ A focused current-main search of product schema, seller product APIs, order-draf
 
 **Required decision and implementation sequence:** define seller discount authoring (whether price replacement, item discount, order discount, campaign, coupon or manual override), who may authorize each type, eligibility and stacking, effective period, currency/rounding, allocation to items, immutable provenance and buyer-visible price display. Then persist the trusted discount evaluation in the same tenant transaction as the draft order/confirmation and integrate OFG-02 snapshot persistence. Keep historical product price and order snapshots immutable; do not retroactively reinterpret existing line totals.
 
+### 46.1 Seller catalogue price mutation is not a discount engine — source-level route proof
+
+The current-main seller catalogue and order routes were re-read directly:
+
+- `POST /store/products` in `src/api/rinovyx-store-router.ts` accepts only `name`, `description`, `sku`, `price`, `categoryCode` and `stockQuantity`. It stores one `products.price_minor_units` value.
+- `PATCH /store/products/:productId` accepts only `name`, `description`, `sku`, `price` and `categoryCode`. Updating `price` replaces the catalogue unit price; there is no old-price/list-price pair, sale-price field, discount amount/percentage, coupon, promotion, campaign discount or discount provenance.
+- Seller-panel order creation and draft item replacement in `src/api/rinovyx-order-router.ts` read the current product `price_minor_units`, multiply by quantity and write that amount as the order-item line total. The order update contract accepts only customer, notes and item list; it has no discount input.
+- The deterministic OFG-02 calculation kernel accepts explicit fixed-discount inputs, stacking order, eligible item IDs and policy versions, but it is pure and performs no promotion discovery or I/O. Its interface is not evidence that any trusted discount source is connected.
+- The active seller-confirmation path still writes `legacy-subtotal-only-v1` with zero discount/tax/shipping after seller acknowledgement; no OFG-02 evidence repository, policy-version provider or production route consumer has been found.
+
+**Conclusion:** the currently implemented seller action is a catalogue-price change, not an evidenced discount. The approved 7% commission basis after seller discounts cannot yet be computed from the current production order flow. Do not infer a discount from a price edit, compare an undocumented former price, accept client-supplied discount totals, or silently treat missing discount evidence as zero. Before activation, design explicit seller discount mechanisms (item price reduction vs order-level discount vs promotion/coupon), actor permissions, stacking/eligibility, allocation/rounding, immutable provenance, and reconciliation into receipts/refunds/commission.
+
 ## 47. Persistent Neon staging lineage and legacy financial schema — read-only verification
 
-### 31.1 Exact database lineage
+### 47.1 Exact database lineage
 
 The connected Neon staging target was re-read without writes:
 - Project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`.
@@ -1097,7 +1111,7 @@ The connected Neon staging target was re-read without writes:
 
 This is a branch-lineage reconciliation requirement, not permission to renumber or rewrite any applied migration. Before applying main's migration 132 or any later migration to this persistent database, rehearse the exact ordered candidate set against a disposable clone of this exact schema/ledger and review the resulting diff. Do not assume a numeric prefix alone establishes equivalence.
 
-### 31.2 Delivery workflow: partially restricted, not fully retired in staging
+### 47.2 Delivery workflow: partially restricted, not fully retired in staging
 
 The staging DB confirms:
 - Migration 159 revoked application execution of the seller deadline-extension and overdue-delivery operations.
@@ -1108,7 +1122,7 @@ The staging DB confirms:
 
 **Disposition:** the automatic deadline worker and delivery-settlement worker are restricted, and the trigger's current callee is a journal-existence check, but the two-hour buyer response endpoint and enabled legacy trigger remain in schema. This is not equivalent to main migration 132's full retirement (revokes buyer-response execution, drops the trigger/function, and replaces old routines with fail-closed no-ops). The main migration 132 has not been applied to this database. Preserve historical evidence; do not re-enable any legacy worker.
 
-### 31.3 Direct-settlement writers are schema-retained but runtime-revoked
+### 47.3 Direct-settlement writers are schema-retained but runtime-revoked
 
 The staging DB has applied migration 188. Catalog ACL inspection confirms:
 - All inspected direct-settlement writer overloads have no EXECUTE permission for `infinyx_app` or `rinovyx_runtime`.
@@ -1117,7 +1131,7 @@ The staging DB has applied migration 188. Catalog ACL inspection confirms:
 
 This supersedes any interpretation that the older direct-settlement functions are merely dormant but callable. They are retained and explicitly revoked from runtime roles.
 
-### 31.4 Buyer contact disclosure migration 204 is pending
+### 47.4 Buyer contact disclosure migration 204 is pending
 
 The staging DB has not applied `204_rinovyx_deposit_buyer_contact_disclosure_gate`. Current deployed function definitions therefore must not be described as if migration 204's new gate is active. Migration 204, when separately rehearsed and approved, changes the contact read boundary:
 - buyer name/phone disclosure for deposit-v1 orders requires explicit deposit verification and accepted deposit terms;
@@ -1158,34 +1172,21 @@ Current-main source inspection of `src/api/rinovyx-order-router.ts` and `src/api
 **Required vertical slice:** replace the legacy deposit gate only through a reviewed, versioned cutover; connect authoritative order financial evidence and immutable discounted-merchandise snapshot; calculate the approved 700 bps seller commission using a separately approved rounding policy; assess exactly once inside the same seller-acceptance transaction; persist idempotent seller obligation and balanced platform/tenant accounting entries; and test rollback, duplicate acceptance, retries, RLS, tenant isolation and historical order compatibility. Do not activate a partial route that confirms an order without a complete financial assessment or double-recognizes old deposit revenue.
 
 
-## 46. Seller catalogue price mutation is not a discount engine — source-level route proof
+## 49. Buyer-debt assessment has no current adjudication/evidence source
 
-The current-main seller catalogue and order routes were re-read directly:
-
-- `POST /store/products` in `src/api/rinovyx-store-router.ts` accepts only `name`, `description`, `sku`, `price`, `categoryCode` and `stockQuantity`. It stores one `products.price_minor_units` value.
-- `PATCH /store/products/:productId` accepts only `name`, `description`, `sku`, `price` and `categoryCode`. Updating `price` replaces the catalogue unit price; there is no old-price/list-price pair, sale-price field, discount amount/percentage, coupon, promotion, campaign discount or discount provenance.
-- Seller-panel order creation and draft item replacement in `src/api/rinovyx-order-router.ts` read the current product `price_minor_units`, multiply by quantity and write that amount as the order-item line total. The order update contract accepts only customer, notes and item list; it has no discount input.
-- The deterministic OFG-02 calculation kernel accepts explicit fixed-discount inputs, stacking order, eligible item IDs and policy versions, but it is pure and performs no promotion discovery or I/O. Its interface is not evidence that any trusted discount source is connected.
-- The active seller-confirmation path still writes `legacy-subtotal-only-v1` with zero discount/tax/shipping after seller acknowledgement; no OFG-02 evidence repository, policy-version provider or production route consumer has been found.
-
-**Conclusion:** the currently implemented seller action is a catalogue-price change, not an evidenced discount. The approved 7% commission basis after seller discounts cannot yet be computed from the current production order flow. Do not infer a discount from a price edit, compare an undocumented former price, accept client-supplied discount totals, or silently treat missing discount evidence as zero. Before activation, design explicit seller discount mechanisms (item price reduction vs order-level discount vs promotion/coupon), actor permissions, stacking/eligibility, allocation/rounding, immutable provenance, and reconciliation into receipts/refunds/commission.
-
-
-## 46. Buyer-debt assessment has no current adjudication/evidence source
-
-### 46.1 Current order-case capability is intake, seller response and read-only platform review
+### 49.1 Current order-case capability is intake, seller response and read-only platform review
 
 Current main's `migrations/075_rinovyx_buyer_order_cases.cjs` defines structured buyer case types (cancellation, return, complaint), reason codes, buyer/seller response codes and append-only events whose actors are only buyer or seller. The buyer API accepts a bearer-token-scoped structured case request and buyer action; it does not adjudicate responsibility or create a financial debt.
 
 The seller-side order-case router records seller responses such as received, reviewing, need-buyer-action, cannot-process and closed-no-order-change. It does not perform refunds, order cancellation or financial adjudication. Migration 119 explicitly creates a **read-only** platform case-review capability. Its dedicated reviewer permission can inspect structured case data/event history; it cannot change case state, resolve a delivery objection, change a ledger, create refunds or make legal/financial decisions.
 
-### 46.2 Reducer event shape is insufficient as a durable debt authorization record
+### 49.2 Reducer event shape is insufficient as a durable debt authorization record
 
 The current PR #428 pure reducer's `buyer_debt_assessed` event carries buyer ID, amount, `caseId`, timestamp, currency and event/idempotency IDs. It does not carry a platform adjudication/decision ID, authorized reviewer/actor, evidence-set digest/reference, policy version, responsibility finding or an immutable decision outcome. A case ID proves that a case exists; it does not prove that RINOVYX independently investigated and found the buyer responsible.
 
 The reducer is a projection and may legitimately trust a pre-authorized event from a future service. But until such a service and trusted event contract exist, this event must not be treated as sufficient authorization to create a real buyer debt. Do not wire it to case intake, seller responses, or the read-only reviewer.
 
-### 46.3 Required prerequisite before any persistent debt posting
+### 49.3 Required prerequisite before any persistent debt posting
 
 Create and separately review a platform-finance/customer-case adjudication contract that:
 - requires an active, explicitly authorized platform reviewer distinct from the buyer and seller;
@@ -1199,7 +1200,7 @@ Create and separately review a platform-finance/customer-case adjudication contr
 Until that prerequisite exists, PR #428's debt projection remains a pure arithmetic model only. No buyer-debt event may be persisted or used to block new orders based solely on a case ID.
 
 
-## 48. OFG-02 contract quality versus production integration — verified source boundary
+## 50. OFG-02 contract quality versus production integration — verified source boundary
 
 The OFG-02 foundation is materially stronger than the current order path:
 - Migration 047 creates a tenant/order-bound immutable financial header with separate merchandise subtotal, discount, tax, shipping, other charges, payable total and calculation version. It enforces arithmetic reconciliation and requires a snapshot before order confirmation.
