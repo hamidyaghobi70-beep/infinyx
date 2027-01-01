@@ -279,10 +279,11 @@ describe("RINOVYX Store API boundary", () => {
     };
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
-      readProducts: vi.fn(async (_transaction: unknown, _principal: unknown, includeArchived: boolean) => {
+      readProducts: vi.fn(async (_transaction: unknown, _principal: unknown, includeArchived: boolean, page: { limit: number; cursor: unknown }) => {
         order.push("core-catalogue-read");
         expect(includeArchived).toBe(false);
-        return [product];
+        expect(page).toEqual({ limit: 50, cursor: null });
+        return { products: [product], nextCursor: null };
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
@@ -304,6 +305,7 @@ describe("RINOVYX Store API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.products).toHaveLength(1);
+    expect(response.body.nextCursor).toBeNull();
     expect(response.body.products[0]).toMatchObject({
       productId: product.product_id,
       name: "Handmade item",
@@ -315,7 +317,7 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
-  it("delegates product creation to Core after tenant, capacity, and currency checks", async () => {
+  it("delegates product creation to Core after tenant and currency checks", async () => {
     const order: string[] = [];
     let releaseCount = 0;
     const client = {
@@ -340,10 +342,6 @@ describe("RINOVYX Store API boundary", () => {
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
           }], rowCount: 1 };
-        }
-        if (sql.includes("SELECT count(*)::int AS active_count")) {
-          order.push("capacity-checked");
-          return { rows: [{ active_count: 0 }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
@@ -412,7 +410,6 @@ describe("RINOVYX Store API boundary", () => {
       "membership-verified",
       "suspension-checked",
       "store-locked",
-      "capacity-checked",
       "core-product-created",
       "audit-written"
     ]);

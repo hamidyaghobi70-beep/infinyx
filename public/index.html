@@ -404,7 +404,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         <div class="section-head"><h2 id="product-workflow-title">مدیریت محصولات</h2><span>ثبت و مشاهده محصولات فروشگاه</span></div>
         <div class="mvp-grid"><article class="panel"><h3>افزودن محصول</h3><div class="panel-sub">قیمت با ارز فروشگاه و بدون گرد کردن ثبت می‌شود.</div>
           <form class="mvp-form" id="product-form"><label>نام محصول<input name="name" maxlength="160" required></label><label>شناسه / SKU<input name="sku" maxlength="64"></label><label class="wide">توضیحات<textarea name="description" maxlength="2000"></textarea></label><label>قیمت<input name="price" inputmode="decimal" required></label><label>دسته‌بندی<select name="categoryCode" required><option value="">انتخاب دسته‌بندی</option><option value="apparel_bags_shoes">پوشاک، کیف و کفش</option><option value="jewelry_accessories">زیورآلات و اکسسوری</option><option value="home_kitchen_decor">خانه، آشپزخانه و دکوراسیون</option><option value="handicrafts_art">صنایع‌دستی و محصولات هنری</option><option value="beauty_personal_care">زیبایی و مراقبت شخصی</option><option value="food_grocery">خوراکی و محصولات غذایی</option><option value="toys_children">کودک، اسباب‌بازی و سرگرمی</option><option value="books_stationery">کتاب، نوشت‌افزار و لوازم تحریر</option></select></label><label>موجودی (اختیاری)<input name="stockQuantity" type="number" min="0" max="2147483647" step="1" placeholder="خالی = بدون کنترل تعداد"></label><p class="mvp-hint wide">کارمزد خدمات ثبت سفارش رینوویکس ۷٪ است و پس از تأیید دستی دریافت وجه به‌عنوان درآمد رینوویکس ثبت می‌شود. موجودی صفر، محصول را ناموجود می‌کند؛ خالی گذاشتن موجودی یعنی کنترل تعداد غیرفعال است.</p><div class="wide"><button class="action-button" type="submit" id="product-submit">ثبت محصول</button><p class="form-status" id="product-status" role="status"></p></div></form><p class="mvp-hint" id="currency-hint">ارز فروشگاه از API دریافت می‌شود.</p>
-        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">حداکثر ۱۰۰ محصول فعال</div><div class="mvp-list" id="product-list"></div></article></div>
+        </article><article class="panel"><h3>فهرست محصولات</h3><div class="panel-sub">تعداد محصولات نامحدود؛ محدودیت‌های فنی برای پایداری اعمال می‌شوند.</div><div class="mvp-list" id="product-list"></div></article></div>
       </section>
       <section id="customer-workflow" aria-labelledby="customer-workflow-title">
         <div class="section-head"><h2 id="customer-workflow-title">مدیریت فرصت‌های خرید و فروش</h2><span>ثبت دستی و منبع مشخص</span></div>
@@ -645,6 +645,8 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
   let storeCurrencyCode = null;
   let storeTimezone = "UTC";
   let products = [];
+  let productNextCursor = null;
+  let productPageLoading = false;
   let customers = [];
   let followUps = [];
   let orders = [];
@@ -722,7 +724,7 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
         api("/commission/policy"+query).catch(()=>({policy:null}))
       ]);
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=Array.isArray(p.products)?p.products:[];customers=Array.isArray(c.customers)?c.customers:[];
+      products=Array.isArray(p.products)?p.products:[];productNextCursor=typeof p.nextCursor==="string"?p.nextCursor:null;customers=Array.isArray(c.customers)?c.customers:[];
       followUps=Array.isArray(f.followUps)?f.followUps:[];orders=Array.isArray(o.orders)?o.orders:[];
       storefront=storefrontResponse.storefront??null;
       storeProfile=profileResponse.store??null;
@@ -730,8 +732,26 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       renderMvpData();
     } catch {
       if(generation!==requestGeneration||selectedTenantId!==tenantId)return;
-      products=[];customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
+      products=[];productNextCursor=null;customers=[];followUps=[];orders=[];storefront=null;storeProfile=null;commissionPolicy=null;renderMvpData();
       ["product-status","customer-status","followup-status","order-status"].forEach(id=>setFormStatus(id,"بارگذاری داده‌های عملیاتی انجام نشد؛ دسترسی و اتصال را بررسی کنید.","error"));
+    }
+  }
+  async function loadNextProductPage() {
+    if(productPageLoading||!productNextCursor||!selectedTenantId)return;
+    const tenantId=selectedTenantId,generation=requestGeneration,cursor=productNextCursor;
+    productPageLoading=true;
+    try{
+      const result=await api("/store/products?tenantId="+encodeURIComponent(tenantId)+"&cursor="+encodeURIComponent(cursor));
+      if(generation!==requestGeneration||tenantId!==selectedTenantId)return;
+      const next=Array.isArray(result.products)?result.products:[];
+      const known=new Set(products.map(item=>item.productId));
+      products=products.concat(next.filter(item=>!known.has(item.productId)));
+      productNextCursor=typeof result.nextCursor==="string"?result.nextCursor:null;
+    }catch{
+      if(generation===requestGeneration&&tenantId===selectedTenantId)setFormStatus("product-status","دریافت صفحه بعدی محصولات انجام نشد؛ دوباره تلاش کن.","error");
+    }finally{
+      productPageLoading=false;
+      if(generation===requestGeneration&&tenantId===selectedTenantId)renderMvpData();
     }
   }
   function formatCommissionMinorUnits(value, exponent) {
@@ -1118,6 +1138,10 @@ main{padding-top:30px}.topbar{align-items:center;margin-bottom:30px}.top-actions
       }
       productList.append(row);
     });
+    if(productNextCursor){
+      const more=document.createElement("button");more.type="button";more.className="action-button";more.textContent=productPageLoading?"در حال بارگذاری…":"نمایش محصولات بیشتر";more.disabled=productPageLoading;
+      more.addEventListener("click",loadNextProductPage);productList.append(more);
+    }
     const customerList=$("customer-list");customerList.textContent="";
     if(!customers.length)showEmpty(customerList,"فرصت خرید و فروش یا مشتری ثبت نشده است","رکوردها به‌صورت دستی ثبت می‌شوند.");
     customers.forEach(item=>{
