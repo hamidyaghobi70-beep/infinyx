@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL DECISION CHRONOLOGY.** This file already marks the buyer-paid service-fee model as withdrawn, but its replacement reference to the December buyer-deposit model is itself superseded. Current model: seller-paid flat 7% commission at seller acceptance on final discounted merchandise value (tax/shipping excluded); buyer pays seller directly; RINOVYX-funded buyer credit is separate with a seller receivable. Preserve both the original withdrawal and its December replacement history; do not implement either buyer-paid fee or buyer-deposit semantics. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 > **SUPERSEDED — NOT THE OPERATIVE V1 MODEL.** The buyer-paid service-fee model below is withdrawn. The founder's current decision is a refundable 7% buyer deposit that, after successful delivery, settles the seller's agreed 7% commission. See `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. This file is retained as historical decision evidence only; do not implement its service-fee semantics.
 
 # تصمیم مالی تاریخی V1 رینوویکس — مدل کارمزد خدمات خریدار (ملغی)

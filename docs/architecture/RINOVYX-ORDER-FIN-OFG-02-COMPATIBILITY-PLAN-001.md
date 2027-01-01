@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — RECEIPT/COMMISSION COMPATIBILITY.** This December OFG-02 compatibility design preserves existing receipt and commission consumers. The current approved model requires seller commission assessment at seller acceptance, independent of buyer-to-seller payment receipt. Migration 049's receipt prerequisite must therefore be replaced through a separately reviewed, versioned cutover; do not treat this plan's unchanged-consumer boundary as current authorization. Preserve its immutable snapshot, tenant isolation and migration-safety ideas only after review. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX OFG-02 — Compatibility and Atomic Confirmation Plan
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001`

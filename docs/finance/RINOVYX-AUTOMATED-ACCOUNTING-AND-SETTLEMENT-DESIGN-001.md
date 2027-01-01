@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL ACCOUNTING DESIGN.** The buyer-paid 7% deposit, deposit verification, two-hour delivery settlement and related commission journals described here belong to the superseded December model. They must not be repurposed as seller-paid commission-at-acceptance or buyer-credit redemption accounting. Preserve existing journals/migrations and this design as historical evidence; no old workflow is authorized for reactivation. Current dual-wallet posting intent and open decisions are documented in draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX Automated Accounting & Deposit Settlement Design
 
 **Status:** Engineering design / implementation gate — not a live-money authorization  

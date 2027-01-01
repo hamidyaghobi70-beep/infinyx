@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL DEPOSIT NOTIFICATION.** This notification contract is tied to the old buyer-paid deposit and `deposit_verified` workflow. It is not the current seller-paid commission-at-acceptance or buyer-credit/seller-receivable workflow. Preserve its notification and audit implementation history; do not reuse `deposit_verified` as proof of seller commission or buyer-to-seller payment. Current financial cutover is tracked in draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX V1 — Verified Purchase Admin Notifications
 
 **Status:** Implemented and exact-head CI/PostgreSQL/browser validation passed on `3703b873a647162df5ac21808cac68eab4c13d3d`; release readiness remains subject to operational provisioning and final product/security review.  

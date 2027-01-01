@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — DOWNSTREAM COMMISSION GATES.** This December OFG-02 design remains a draft technical calculation reference, but its statement that commission eligibility is subject to fulfillment/receipt/accepted-agreement gates and that OFG-02 must not change commission posting is superseded by the January 2027 seller-paid 7% commission assessed once at seller acceptance. The pure calculation and immutable evidence concepts may remain useful; they do not authorize a receipt-gated commission trigger or production integration. Current commission target and compatibility blockers are documented in draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX OFG-02 — Deterministic Order Financial Calculation Design
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-DESIGN-001`

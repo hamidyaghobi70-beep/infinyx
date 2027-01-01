@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — DOWNSTREAM FINANCIAL CONSUMERS.** This OFG-02 persistence contract is a non-approved technical design. Its snapshot/evidence concepts may remain useful, but it does not implement the January seller-paid 7% commission-at-acceptance flow and must not preserve the legacy buyer-receipt prerequisite as the commission trigger. A complete discounted-merchandise snapshot is necessary but not sufficient; the commission assessment validator and consumer contract need a separate reviewed cutover. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX OFG-02 — Additive Persistence Contract
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001`

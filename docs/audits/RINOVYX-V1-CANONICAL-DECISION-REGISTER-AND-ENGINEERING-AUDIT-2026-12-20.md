@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE.** This December 20 decision register is a historical snapshot, not the current finance/fulfilment/assistant authority. Its buyer-deposit, 93% seller remainder, two-hour delivery workflow and three-assistant V1 decisions have been superseded. Current approved direction: seller-paid 7% on final discounted merchandise net (tax/shipping excluded) at seller acceptance; buyer pays the seller directly; RINOVYX-funded buyer credit is separate and creates a seller receivable; RINA marketing assistant is the only active V1 assistant; no RINOVYX-managed two-hour delivery deadline. Preserve this dated register as evidence; do not silently rewrite its chronology. See draft review [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX V1 — Canonical Decision Register & Engineering Audit
 
 **تاریخ ثبت:** 2026-12-20  

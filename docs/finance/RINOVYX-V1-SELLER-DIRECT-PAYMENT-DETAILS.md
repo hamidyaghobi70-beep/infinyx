@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL BUYER-DEPOSIT FLOW.** This document's 7% buyer deposit / 93% seller-remainder instructions are not current. Buyer merchandise payment is directly between buyer and seller; RINOVYX does not collect or custody it. The platform's 7% is a seller-paid commission assessed at seller acceptance on final discounted merchandise value (tax/shipping excluded). RINOVYX-funded buyer credit is a separate accounting flow and is not the old buyer deposit. Preserve this document as historical operational evidence; do not present its payment instructions to current users. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX V1 — Seller Direct Payment Details
 
 **Status:** Implemented on the RINOVYX V1 integration branch; exact-head automated CI, migration rehearsal, RLS integration and browser validation passed on `39595eb9393cd8972a2c76078a9466833c904442`. Independent security review and private-staging acceptance remain pending. This is not a live payment or payout integration.

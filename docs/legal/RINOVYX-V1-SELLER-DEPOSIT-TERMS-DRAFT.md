@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — WITHDRAWN LEGAL DRAFT.** This seller deposit/commission terms draft is based on the superseded December 2026 buyer-paid deposit model and its associated settlement trigger. It is not a current seller agreement and must not be presented for acceptance or publication. Preserve as historical legal drafting evidence only. A replacement seller agreement must reflect seller-paid 7% commission at seller acceptance on final discounted merchandise value, direct buyer-to-seller payment, separate RINOVYX-funded buyer credit/seller receivable, and must receive fresh legal/accounting review before use. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # پیش‌نویس قرارداد همکاری فروشنده — بیعانه و تسویه کمیسیون RINOVYX V1
 
 > مرجع: `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. این متن پیش‌نویس داخلی است و پیش از انتشار باید توسط مشاور حقوقی و حسابداری بررسی شود.
