@@ -1,8 +1,8 @@
 export type RinovyxWalletEvent =
-  | { readonly type: "buyer_credit_granted"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly source: "rinovyx"; readonly occurredAt: string }
-  | { readonly type: "buyer_credit_reserved"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
-  | { readonly type: "buyer_credit_redeemed"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
-  | { readonly type: "buyer_credit_released"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
+  | { readonly type: "buyer_credit_granted"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly source: "rinovyx"; readonly sourceReference: string; readonly occurredAt: string }
+  | { readonly type: "buyer_credit_reserved"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
+  | { readonly type: "buyer_credit_redeemed"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
+  | { readonly type: "buyer_credit_released"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
   | { readonly type: "buyer_debt_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly creditAppliedMinorUnits: string; readonly caseId: string; readonly occurredAt: string }
   | { readonly type: "buyer_debt_settled"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly settlementReference: string; readonly occurredAt: string }
   | { readonly type: "seller_commission_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
@@ -27,7 +27,11 @@ export type RinovyxDualWalletErrorCode =
   | "currency_mismatch" | "buyer_credit_insufficient"
   | "buyer_credit_reservation_insufficient" | "buyer_debt_credit_application_exceeds_debt"
   | "buyer_debt_settlement_exceeds_balance" | "seller_commission_reversal_exceeds_assessment"
-  | "seller_redemption_settlement_exceeds_receivable" | "original_commission_assessment_not_found" | "seller_commission_assessment_duplicate" | "seller_commission_reversal_identity_mismatch";
+  | "seller_redemption_settlement_exceeds_receivable" | "original_commission_assessment_not_found"
+  | "seller_commission_assessment_duplicate" | "seller_commission_reversal_identity_mismatch"
+  | "duplicate_grant_source" | "duplicate_reservation" | "reservation_not_found"
+  | "reservation_identity_mismatch" | "duplicate_buyer_debt_case"
+  | "duplicate_buyer_debt_settlement" | "duplicate_seller_redemption_settlement";
 
 export class RinovyxDualWalletError extends Error {
   constructor(readonly code: RinovyxDualWalletErrorCode) {
@@ -42,9 +46,6 @@ const IDENTIFIER = /^[^\u0000-\u001f\u007f-\u009f]{1,160}$/u;
 const CURRENCY = /^[A-Z]{3}$/u;
 
 function fail(): never { throw new RinovyxDualWalletError("invalid_event"); }
-function reservationKey(buyerUserId: string, sellerTenantId: string, orderId: string): string {
-  return JSON.stringify([buyerUserId, sellerTenantId, orderId]);
-}
 function amount(value: string): bigint {
   if (typeof value !== "string" || !AMOUNT.test(value)) fail();
   return BigInt(value);
@@ -60,6 +61,11 @@ function validate(event: RinovyxWalletEvent): void {
   if ("buyerUserId" in event && !IDENTIFIER.test(event.buyerUserId)) fail();
   if ("sellerTenantId" in event && !IDENTIFIER.test(event.sellerTenantId)) fail();
   if ("orderId" in event && !IDENTIFIER.test(event.orderId)) fail();
+  if (event.type === "buyer_credit_granted" && !IDENTIFIER.test(event.sourceReference)) fail();
+  if (event.type === "buyer_credit_reserved" || event.type === "buyer_credit_redeemed" ||
+      event.type === "buyer_credit_released") {
+    if (!IDENTIFIER.test(event.reservationId)) fail();
+  }
   if (event.type === "buyer_debt_assessed") {
     if (!IDENTIFIER.test(event.caseId)) fail();
     nonNegativeAmount(event.creditAppliedMinorUnits);
@@ -67,6 +73,13 @@ function validate(event: RinovyxWalletEvent): void {
   if (event.type === "buyer_debt_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
   if (event.type === "seller_redemption_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
   if (event.type === "seller_commission_reversed" && !IDENTIFIER.test(event.originalAssessmentEventId)) fail();
+}
+
+interface ReservationState {
+  readonly buyerUserId: string;
+  readonly sellerTenantId: string;
+  readonly orderId: string;
+  remaining: bigint;
 }
 
 /**
@@ -86,12 +99,16 @@ export function rebuildRinovyxDualWalletSnapshot(
 
   let available = 0n, reserved = 0n, buyerDebt = 0n;
   let commissionDebt = 0n, redemptionReceivable = 0n;
-  const reservations = new Map<string, bigint>();
+  const reservations = new Map<string, ReservationState>();
   const assessments = new Map<string, { readonly amount: bigint; readonly sellerTenantId: string; readonly orderId: string }>();
   const assessmentOrders = new Set<string>();
   const reversals = new Map<string, bigint>();
   const redeemedByOrder = new Map<string, bigint>();
   const settledByOrder = new Map<string, bigint>();
+  const grantSources = new Set<string>();
+  const buyerDebtCases = new Set<string>();
+  const buyerDebtSettlementReferences = new Set<string>();
+  const sellerRedemptionSettlementReferences = new Set<string>();
   const eventIds = new Set<string>(), idempotencyKeys = new Set<string>();
   let lastEventId: string | null = null;
   let lastOccurredAt = Number.NEGATIVE_INFINITY;
@@ -113,21 +130,38 @@ export function rebuildRinovyxDualWalletSnapshot(
       case "buyer_credit_granted":
         if (belongsToBuyer) {
           if (event.source !== "rinovyx") fail();
+          const sourceKey = [event.buyerUserId, event.source, event.sourceReference].join("|");
+          if (grantSources.has(sourceKey)) throw new RinovyxDualWalletError("duplicate_grant_source");
+          grantSources.add(sourceKey);
           available += value;
         }
         break;
       case "buyer_credit_reserved": {
-        const key = reservationKey(event.buyerUserId, event.sellerTenantId, event.orderId);
+        if (reservations.has(event.reservationId)) {
+          throw new RinovyxDualWalletError("duplicate_reservation");
+        }
         if (belongsToBuyer && available < value) throw new RinovyxDualWalletError("buyer_credit_insufficient");
-        reservations.set(key, (reservations.get(key) ?? 0n) + value);
+        reservations.set(event.reservationId, {
+          buyerUserId: event.buyerUserId,
+          sellerTenantId: event.sellerTenantId,
+          orderId: event.orderId,
+          remaining: value
+        });
         if (belongsToBuyer) { available -= value; reserved += value; }
         break;
       }
       case "buyer_credit_redeemed": {
-        const key = reservationKey(event.buyerUserId, event.sellerTenantId, event.orderId);
-        const orderReserved = reservations.get(key) ?? 0n;
-        if (orderReserved < value) throw new RinovyxDualWalletError("buyer_credit_reservation_insufficient");
-        reservations.set(key, orderReserved - value);
+        const reservation = reservations.get(event.reservationId);
+        if (!reservation) throw new RinovyxDualWalletError("reservation_not_found");
+        if (reservation.buyerUserId !== event.buyerUserId ||
+            reservation.sellerTenantId !== event.sellerTenantId ||
+            reservation.orderId !== event.orderId) {
+          throw new RinovyxDualWalletError("reservation_identity_mismatch");
+        }
+        if (reservation.remaining < value) {
+          throw new RinovyxDualWalletError("buyer_credit_reservation_insufficient");
+        }
+        reservation.remaining -= value;
         if (belongsToBuyer) reserved -= value;
         if (belongsToSeller) {
           redemptionReceivable += value;
@@ -136,15 +170,25 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       }
       case "buyer_credit_released": {
-        const key = reservationKey(event.buyerUserId, event.sellerTenantId, event.orderId);
-        const orderReserved = reservations.get(key) ?? 0n;
-        if (orderReserved < value) throw new RinovyxDualWalletError("buyer_credit_reservation_insufficient");
-        reservations.set(key, orderReserved - value);
+        const reservation = reservations.get(event.reservationId);
+        if (!reservation) throw new RinovyxDualWalletError("reservation_not_found");
+        if (reservation.buyerUserId !== event.buyerUserId ||
+            reservation.sellerTenantId !== event.sellerTenantId ||
+            reservation.orderId !== event.orderId) {
+          throw new RinovyxDualWalletError("reservation_identity_mismatch");
+        }
+        if (reservation.remaining < value) {
+          throw new RinovyxDualWalletError("buyer_credit_reservation_insufficient");
+        }
+        reservation.remaining -= value;
         if (belongsToBuyer) { reserved -= value; available += value; }
         break;
       }
       case "buyer_debt_assessed":
         if (belongsToBuyer) {
+          const caseKey = [event.buyerUserId, event.caseId].join("|");
+          if (buyerDebtCases.has(caseKey)) throw new RinovyxDualWalletError("duplicate_buyer_debt_case");
+          buyerDebtCases.add(caseKey);
           const applied = nonNegativeAmount(event.creditAppliedMinorUnits);
           if (applied > value) throw new RinovyxDualWalletError("buyer_debt_credit_application_exceeds_debt");
           if (available < applied) throw new RinovyxDualWalletError("buyer_credit_insufficient");
@@ -153,13 +197,18 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "buyer_debt_settled":
         if (belongsToBuyer) {
+          const settlementKey = [event.buyerUserId, event.settlementReference].join("|");
+          if (buyerDebtSettlementReferences.has(settlementKey)) {
+            throw new RinovyxDualWalletError("duplicate_buyer_debt_settlement");
+          }
+          buyerDebtSettlementReferences.add(settlementKey);
           if (buyerDebt < value) throw new RinovyxDualWalletError("buyer_debt_settlement_exceeds_balance");
           buyerDebt -= value;
         }
         break;
       case "seller_commission_assessed":
         if (belongsToSeller) {
-          const orderKey = JSON.stringify([event.sellerTenantId, event.orderId]);
+          const orderKey = [event.sellerTenantId, event.orderId].join("|");
           if (assessmentOrders.has(orderKey)) throw new RinovyxDualWalletError("seller_commission_assessment_duplicate");
           assessmentOrders.add(orderKey);
           assessments.set(event.eventId, { amount: value, sellerTenantId: event.sellerTenantId, orderId: event.orderId });
@@ -183,6 +232,11 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_redemption_settled":
         if (belongsToSeller) {
+          const settlementKey = [event.sellerTenantId, event.settlementReference].join("|");
+          if (sellerRedemptionSettlementReferences.has(settlementKey)) {
+            throw new RinovyxDualWalletError("duplicate_seller_redemption_settlement");
+          }
+          sellerRedemptionSettlementReferences.add(settlementKey);
           const redeemed = redeemedByOrder.get(event.orderId) ?? 0n;
           const settled = settledByOrder.get(event.orderId) ?? 0n;
           if (settled + value > redeemed || redemptionReceivable < value) {
