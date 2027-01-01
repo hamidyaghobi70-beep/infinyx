@@ -253,3 +253,18 @@ Current-main `src/api/rinovyx-dispute-router.ts` handles disputes against seller
 No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer order-creation restriction was found. PR #428's in-memory `debt_assessed` reducer event does not implement a persistent or callable buyer-debt service. Its `buyer_debt_assessed` event also accepts `creditAppliedMinorUnits` and immediately reduces available buyer credit, but the event carries no authorization/evidence field and the reducer cannot verify a separate debt-review decision. The current approved rule permits comparing confirmed debt with usable credit for the new-order gate; it does not yet authorize automatic credit application to settle debt. Until separately approved, the production event must not apply credit to debt (use zero) and the test wording must not claim the reducer itself proves authorization. The authenticated `POST /store/orders` route is seller-tenant initiated and accepts an optional tenant-local customer ID; the public `POST /api/public/storefront/orders` route is a guest order-intent path without a verified global buyer principal. Neither is a safe place to enforce buyer-global debt using local customer IDs or raw phone text.
 
 **Disposition:** do not reuse seller commission arrears, disputes, statements or merchant suspension for buyer debt. Implement buyer debt as a separate platform-global, independently reviewed and auditable domain bound to verified global buyer identity. The approved access rule is narrow: when confirmed buyer debt exceeds usable credit, block only new order creation; preserve login, wallet/history access and existing case/appeal follow-up.
+
+
+## 20. December 26 staged integration candidate — historical buyer-paid fee architecture
+
+**Status:** HISTORICAL / INCOMPATIBLE INTEGRATION CANDIDATE — PRESERVE FOR AUDIT; DO NOT PROMOTE TO MAINLINE.
+
+**Scope:** Branch `fix/rinovyx-v1-integration-candidate-20261226`, the base of Draft PR #388, including its migration family 156, 159, 161, 172–186, 198 and 201–204 and associated buyer-wallet / buyer-fee-checkout architecture documents.
+
+**Reason:** This candidate models a buyer-paid 7% RINOVYX fee, manual verification of that buyer payment, and seller receipt of the remaining 93%. Its buyer wallet offsets the buyer-paid platform fee. Current approved V1 instead uses seller-paid 7% commission on final discounted merchandise value at seller acceptance, excludes tax/shipping, and treats RINOVYX-funded buyer purchase credit as a separate platform liability with a seller receivable. The candidate's wallet and fee-checkout tables cannot be relabelled into the current dual-wallet ledger.
+
+**Specific residual behavior:** Migration 198 revokes the automatic two-hour worker from application roles but does not retire all buyer-response functions or remove the delivery settlement trigger. Migration 204 gates contact disclosure on the legacy verified-deposit path. These are historical candidate behaviors, not proof of current-main deployment state.
+
+**Replacement:** Current-main target is the seller-acceptance commission assessment plus the separate buyer RINOVYX-funded credit and seller redemption receivable model. Current implementation remains staged: PR #428 is a pure in-memory reducer; no persistent wallet schema or production assessment integration is approved.
+
+**Data/dependency preservation:** Keep all historical migrations, immutable wallet/fee-checkout events, journal evidence, policy acceptance records, order snapshots and buyer contact consent records intact. Do not renumber, delete, replay into main, or cherry-pick the candidate migration chain. Reconcile actual deployed DB history before any new forward-only migration.
