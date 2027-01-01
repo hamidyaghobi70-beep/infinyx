@@ -179,7 +179,7 @@ The open-PR inventory found an older wallet implementation on PR #365 and severa
 
 ### 12.1 PR #365 contains an older buyer-fee wallet model
 
-- PR #365 is open, Draft and unmerged. Its head is `211f4c0b2891f70bec7773ce818c9a802f7a4098`; its base is an older `main` SHA `3f22c5d04c765bb25bc2022ca0d6a71af4d10971`.
+- PR #365 is open, Draft and unmerged. Its head is `211f4c0b2891f70bec7773ce818c9a802f7a4098`; its base is an older `main` SHA `3f22c5d04c765bb25bc2022ca0d6a71af4d10971`. In addition to adding later migration files, it changes the contents (different blob SHAs) of migration filenames already present in current main: 039, 074, 078, 119, 121, 123 and 131. These are historical migration-source rewrites, not safe additive changes; a merged branch could leave fresh installs and already-migrated databases with different outcomes.
 - Its branch contains wallet migrations 172–175 and buyer-fee checkout migrations 181–185, plus `src/wallet/buyer-wallet-ledger.ts` and `src/api/rinovyx-buyer-wallet-router.ts`.
 - The accompanying wallet architecture explicitly defines the wallet as a **platform-fee credit** wallet: credits can pay only the RINOVYX platform fee, not product price, shipping, taxes or seller charges. The seller receives the remaining product price directly; no seller balance or seller payout ledger is created.
 - Migration 172 restricts the ordinary grant source to `platform_fee_refund` (with `approved_correction` for administrative correction). This is not a general RINOVYX-funded purchase credit that can be applied to merchandise. It also creates a dedicated wallet executor role with `BYPASSRLS`; that privilege must be independently justified and redesigned/restricted before any primitive is reused.
@@ -188,7 +188,7 @@ The open-PR inventory found an older wallet implementation on PR #365 and severa
 - The branch's SMS OTP router is explicitly mounted behind authenticated seller API controls, requires tenant authorization, and binds challenges to the `seller_deposit_terms` purpose. Its contract says buyer SMS is not required for ordinary purchases. It is seller phone ownership evidence, not a buyer-owned verified mobile registry or guest-order identity proof.
 - Migrations 181–185 implement a buyer **platform-fee** split-checkout path (wallet credit plus remaining platform-fee cash declaration/review), not the current approved model in which RINOVYX-funded buyer credit contributes to the merchandise purchase and creates a separate seller receivable owed by RINOVYX.
 
-**Disposition:** PR #365 is valuable historical design/code evidence and may contain reusable security/accounting primitives, but it is not compatible as-is with the current buyer-credit and seller-receivable contract. Do not merge it or reuse its fee-checkout semantics as the new wallet. Re-evaluate each primitive against current product rules and current main.
+**Disposition:** PR #365 is valuable historical design/code evidence and may contain reusable security/accounting primitives, but it is not compatible as-is with the current buyer-credit and seller-receivable contract. It also rewrites several migration files already present in main, so it must not be merged as a stacked branch. Do not reuse its fee-checkout semantics as the new wallet. Extract any approved behavior into new forward-only migrations or code changes after checking the applied migration ledger and re-evaluating each primitive against current product rules.
 
 ### 12.2 Unmerged branches contain conflicting migration sequences
 
