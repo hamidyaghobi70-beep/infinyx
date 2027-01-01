@@ -1,0 +1,124 @@
+# RINOVYX Dual-Wallet — Source Dependency Map and Gap Audit
+
+**Baseline:** `main` at `8daf345e48ca09194e50719efedc57856a30e4d0`  
+**Prepared:** 2027-01-01  
+**Purpose:** Establish a traceable source map before designing persistent dual-wallet migrations or changing order/commission behavior.  
+**Status:** Read-only source audit; not an implementation authorization.
+
+## 1. Executive result
+
+The current repository has substantial tenant-scoped order, financial snapshot, commission, deposit, accounting, authorization and audit infrastructure. It does **not** yet provide the approved global buyer identity and dual-wallet product contract as an implemented, persistent system.
+
+The key risk is not merely missing wallet tables. Existing order/commission paths still encode commercial assumptions that conflict with the approved wallet and commission rules. A new ledger must not be connected until these upstream contracts are reconciled.
+
+## 2. Dependency map
+
+| Domain | Current source of truth / evidence | Existing scope | Required dual-wallet dependency | Current finding |
+|---|---|---|---|---|
+| Global user identity | `migrations/004_internal_identity_foundation.cjs`, `migrations/005_internal_user_membership_mapping.cjs`, authentication/principal modules | Platform user identity and tenant membership | Canonical global buyer ID and verified contact ownership, separate from seller tenant identity | Existing platform identity is not yet proven to be the buyer wallet ownership contract |
+| Seller tenant authorization | `src/core/authenticated-principal.ts`, `src/security/authorized-tenant-operation.ts`, tenant transaction/pool adapters, RLS migrations | Tenant-scoped seller operations | Keep seller actions tenant-scoped; add separately authorized platform-global buyer wallet operations | Existing tenant auth cannot be reused as proof of buyer ownership |
+| Orders and customers | `migrations/024_rinovyx_customers_and_leads.cjs`, `migrations/026_rinovyx_orders.cjs`, `src/core/rinovyx-order-draft-capability.ts`, `src/core/rinovyx-order-read-capability.ts` | Order has tenant-local `customer_id`; customer FK is composite with tenant | Add immutable canonical buyer identity reference and secure guest-to-global-account linking | No `buyer_user_id` field was found in main; local customer IDs are not globally unique identity |
+| Public checkout and buyer private data | `migrations/052_rinovyx_public_storefront_orders.cjs`, `migrations/066`, `migrations/072`, `migrations/073`, `migrations/100`, `docs/security/RINOVYX-V1-MEDIATED-CHECKOUT-SECURITY-GATE.md` | Storefront creates seller-scoped order/customer data and separately protected buyer contact/evidence | Verify buyer ownership before linking order, reserving/spending credit, or assessing buyer debt | Security gate requires verified buyer channel and order-bound capability; current seller-side phone verification is not buyer proof |
+| Order financial components | `migrations/047_rinovyx_order_financial_snapshots.cjs`, `migrations/048_rinovyx_order_financial_evidence.cjs`, `migrations/049_rinovyx_order_financial_consumer_provenance.cjs`, OFG-02 calculation/allocation modules | Immutable snapshot and per-item allocation infrastructure exists | Commission basis and wallet tender must consume the same immutable, versioned order components | Legacy snapshots can be subtotal-only; unknown components must not be treated as zero |
+| Commission assessment | `src/api/rinovyx-commission-router.ts`, `src/core/rinovyx-commission-eligibility.ts`, migrations 030, 034, 047–057, 091 | Tenant/order assessment, rate/policy snapshots, assessment items, commission ledger | Commission event must be triggered exactly once at seller acceptance under approved 7% net-merchandise basis | Current route assesses only fulfilled orders with snapshot and seller receipt; it is not the approved acceptance-time trigger |
+| Commission policy acceptance | `src/core/rinovyx-commission-terms.ts`, policy migrations 112–114 and later policy migrations, acceptance tables | Immutable seller policy versions and acceptances | A new version must reflect seller-paid 7% on discounted merchandise net; old terms remain historical | Current source contains incompatible pre-discount and buyer-deposit/service-fee terms; exact active acceptance/version path requires cutover |
+| Commission ledger and settlement | `migrations/030_rinovyx_daily_settlement_ledger.cjs`, `migrations/033_rinovyx_financial_adjustments.cjs`, commission/dispute routers | Tenant-scoped commission assessments, statements, payment submissions, adjustments and append-only ledger | Keep seller commission debt separate from redemption payable owed by RINOVYX | Existing ledger is commission-oriented and tenant-scoped, not a buyer credit wallet |
+| Deposit / delivery-era accounting | `migrations/108–132`, especially 108, 121, 122, 124, 127, 131, 132 | Historical buyer deposit, delivery confirmation, settlement journal and review paths | Preserve records, prevent reactivation, and build wallet ledger separately | Migration 132 retires selected automation, not all old tables or evidence |
+| Double-entry journal | `migrations/121_rinovyx_automated_double_entry_accounting.cjs`, 122, 124, 127, 131 | Journal batches/lines tied to tenant/order/deposit-era flows | New global buyer-credit, seller-redemption receivable and commission domains need explicit account ownership and balancing rules | Not safe to repurpose as global cross-tenant wallet |
+| Platform finance/admin review | `migrations/039_rinovyx_platform_staff_authorization.cjs`, `migrations/119_rinovyx_platform_customer_case_read_review.cjs`, `migrations/131_rinovyx_manual_deposit_admin_review.cjs` | Privileged staff roles and audited case review | Grant/revoke credit, debt assessment, exception review and settlement evidence need dedicated permissions and immutable audit | Existing case-review patterns may be reusable after review; deposit-specific actions are not wallet operations |
+| Runtime and migration order | Migration tree through `201_session_revocation_executor_least_privilege.cjs`, migration runner and CI | Current migration sequence is non-contiguous; 201 is latest in main | New migration number and compatibility plan must be selected from current runner/tree, not guessed | Do not assume 202 until migration runner and branch inventory are checked |
+| Tests and CI | `test/security/postgres-rls.integration.test.ts`, `test/security/rinovyx-automated-accounting.integration.test.ts`, order/commission tests, CI workflows | Existing tenant isolation and legacy finance test coverage | Add concurrency, double-entry balance, identity-linking, wallet lifecycle, refund and cross-tenant tests | PR #428 CI run 53155596453 was still queued at last check; no successful exact-head CI claim |
+
+## 3. Critical source findings
+
+### 3.1 Buyer identity is not yet a global wallet identity
+
+- Migration 026 defines `orders.customer_id` with a composite foreign key to `customers(tenant_id, customer_id)`.
+- Public storefront order creation in migration 052 creates/uses a tenant-local customer record.
+- The main-branch search did not find a canonical `buyer_user_id` field on orders.
+- Migration 108 stores `verified_phone_sha256`, `otp_event_id`, and `identity_verification_ref` as part of seller deposit-terms acceptance. Its trigger checks seller owner/admin membership. This is seller acceptance evidence, not a buyer identity registry.
+- The mediated-checkout security gate explicitly requires an approved buyer verification channel bound to the exact tenant and order. Client-supplied user IDs, OTP IDs or arbitrary bearer tokens are not ownership proof.
+
+**Consequence:** do not create a wallet keyed to `customer_id`, do not merge guest identities by matching phone text alone, and do not assess buyer debt until the verified global account binding is authoritative and auditable.
+
+### 3.2 Existing commission trigger and basis conflict with approved direction
+
+The current `src/api/rinovyx-commission-router.ts` path shows:
+
+- `isRinovyxCommissionOrderEligible` requires order status `fulfilled`, a non-null `fulfilled_at`, a financial snapshot and calculation version.
+- Assessment separately requires a persisted seller payment receipt. The receipt is seller attestation, not independent bank verification.
+- For legacy/non-storefront orders using `legacy-subtotal-only-v1`, the eligible basis is `orders.total_minor_units`.
+- For storefront orders, the route consumes per-item immutable allocations. However, policy versions `pilot-2026-12-v2` and `pilot-2026-12-v3` select `gross_minor_units` as commission basis; other versions select `net_merchandise_minor_units`.
+- The route checks for a deposit snapshot and returns `deposit_share_already_collected` when one exists.
+- Assessment is protected by tenant/order uniqueness and an idempotent insert, but the business trigger is still fulfillment + seller receipt, not seller acceptance.
+
+**Approved target:** 7% of discounted merchandise total, excluding tax and shipping, assessed once at seller acceptance. The current route and old policy versions must be cut over through a reviewed, versioned compatibility change. Historical assessments must not be recalculated or rewritten.
+
+### 3.3 Existing ledgers have different ownership boundaries
+
+- Migration 030 creates tenant-scoped commission assessments, daily settlement statements and an append-only `rinovyx_financial_ledger`.
+- Migration 033 adds commission adjustments and allocation records, also tenant-scoped.
+- Migration 121 creates a double-entry journal system used by later deposit/settlement-era migrations. Its tenant/order model does not establish global buyer credit.
+- Seller commission debt and seller redemption receivable are different obligations. The wallet design must prevent automatic netting and must not mutate the existing commission ledger to represent buyer credit.
+
+### 3.4 Migration 132 is a targeted retirement, not a data purge
+
+Migration 132:
+- revokes legacy delivery notice and buyer delivery response functions;
+- replaces selected auto-confirm and settlement functions with fail-closed no-ops;
+- removes the delivery-settlement trigger and transition function;
+- preserves historical workflow rows and immutable events;
+- is forward-only.
+
+Therefore migration 132 is evidence that delivery automation was retired, not evidence that all migrations 115–131 or their tables can be dropped.
+
+## 4. Required target architecture boundaries
+
+1. **Global buyer identity domain:** canonical platform user, verified contact challenges, guest-link requests, collision/ambiguity resolution, and immutable order-to-buyer identity snapshots.
+2. **Buyer credit domain:** source-attributed grants (RINOVYX-funded vs future seller-funded), reservations, redemption, release, expiry (policy pending), reversals and non-withdrawable balance.
+3. **Seller redemption receivable domain:** records the amount RINOVYX owes the seller for redeemed RINOVYX-funded buyer credit; tenant-scoped seller view, platform-owned settlement state.
+4. **Seller commission domain:** 7% commission assessment on discounted merchandise net, once at seller acceptance; separate from redemption receivable.
+5. **Cash payment evidence domain:** direct buyer-to-seller cash evidence and seller attestation remain distinct from internal credit tender. No payment gateway, custody or automated bank transfer is implied.
+6. **Platform operations domain:** least-privilege staff actions for credit grants, debt assessment, exceptions and manual settlement evidence, all audited.
+7. **Read models:** buyer global wallet view and seller tenant wallet/receivable view must be projections from immutable postings, not independent mutable balances.
+
+## 5. Minimum persistence invariants
+
+- Use integer minor units and an explicit currency/exponent snapshot; never floating point.
+- Journal postings balance per currency and per journal; reject incomplete/unbalanced postings transactionally.
+- Append-only posted entries; corrections are linked reversals/adjustments.
+- Unique idempotency key scoped to domain and operation, with concurrency-safe replay semantics.
+- Buyer account identity is global; seller account and receivable are tenant-scoped.
+- Composite foreign keys and RLS protect tenant-owned data; global buyer operations require separate, explicit authorization.
+- Buyer credit cannot be withdrawn, transferred to bank, or treated as seller cash.
+- A redemption creates a seller receivable from RINOVYX; it does not reduce seller commission debt.
+- Credit grant source is immutable. Seller-funded benefits cannot be represented as RINOVYX-funded credit.
+- Debt is assessed only by RINOVYX after independent review; seller cannot create buyer debt.
+- Insufficient credit, identity ambiguity, currency mismatch or missing financial evidence fails closed.
+- No order acceptance, redemption, refund, debt or commission operation can create a second posting under concurrency.
+
+## 6. Decisions still intentionally open
+
+- Seller redemption settlement mechanism and timing (cash/manual evidence, seller credit, commission offset or combination): **not selected**. No automatic payout or netting.
+- Credit expiry and expiry treatment: **not selected**.
+- Mixed-tender refund routing (cash portion vs RINOVYX credit portion): **not selected**.
+- Exact verified buyer mobile registry/provider and recovery process: **not implemented or selected**.
+- Whether an existing platform user may link multiple verified buyer contact points and how disputes are resolved: **requires explicit identity policy**.
+- Exact migration number: **pending migration-runner and branch-sequence verification**.
+
+## 7. Implementation gate sequence
+
+1. Finish full order/identity/auth/RLS/finance dependency inventory and call-graph review.
+2. Approve global buyer identity and guest-link security contract.
+3. Reconcile current commission policy/acceptance versions with the approved seller-paid discounted-net 7% rule.
+4. Correct order financial snapshots so merchandise discount, tax and shipping are explicit and immutable; legacy unknowns remain unknown.
+5. Design a new global buyer-credit and seller-receivable ledger with balanced postings and domain ownership.
+6. Add reservation/redemption/release/debt/settlement services with atomic order integration and idempotency.
+7. Add buyer and seller read APIs and platform staff review APIs with least privilege.
+8. Add refund and expiry only after the unresolved policy decisions are made.
+9. Run exact-HEAD migration, integration, security, concurrency and reconstruction tests.
+10. Do not merge or activate financial operations until all gates pass and no unresolved critical issue remains.
+
+## 8. Evidence discipline
+
+This map records findings at the stated `main` SHA. Every implementation PR must refresh the map against its exact base/head and attach file-level test evidence. Existing docs, tests, schemas or function names alone do not prove runtime activation or production readiness.
