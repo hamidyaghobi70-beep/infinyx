@@ -1005,3 +1005,12 @@ PR #428's pure reducer accepts `buyer_debt_assessed.creditAppliedMinorUnits`. Wh
 The current approved buyer-debt rule says RINOVYX independently verifies responsibility and blocks only new order creation when confirmed debt exceeds usable credit. It does **not**, by itself, approve automatic seizure, debit or application of buyer purchase credit against debt. Treating `creditAppliedMinorUnits` as a routine/default offset would therefore add an unapproved financial action.
 
 **Disposition:** keep this reducer field as an explicit projection input only; do not emit nonzero values or wire automatic application until the Founder separately approves the legal/product rule, buyer notice/consent, evidence and accounting treatment. Default debt assessment must preserve buyer credit and record the full independently established debt separately. The order gate may compare the resulting debt with usable credit without mutating either balance. Any later approved credit application must be a distinct, authorized, immutable event with its own idempotency and accounting posting.
+
+
+## 43. Existing commission primitive uses half-up rounding; current target still needs explicit policy confirmation
+
+Current-main `src/core/rinovyx-commission-policy.ts` calculates integer minor-unit commission using `(basis × rateBps + 5,000) / 10,000`, i.e. half-up rounding, once per order. Its mixed-category allocator then distributes the rounded total across item IDs by largest remainder. This is a generic existing primitive and historical commission path, not proof that the January 1 seller-paid target has formally adopted that rounding contract.
+
+The January 1 product decision fixes the rate at 700 basis points and the basis at final discounted merchandise value, excluding tax/shipping, but the founder-approved decision record does not yet specify minor-unit rounding. The accounting posting matrix correctly keeps this as an open accounting/policy input.
+
+**Disposition:** treat half-up once per order as the existing code behavior and a candidate for reuse, not as an approved target rule. Before implementing the new acceptance-time assessment, record an explicit versioned rounding rule and edge-case test vectors, including sub-minor fractions and item allocation. Do not accidentally inherit legacy category-allocation semantics where they do not apply to the flat-rate V1 model.
