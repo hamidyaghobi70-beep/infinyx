@@ -154,3 +154,8 @@ The earlier sections above remain as the original review record. This section is
 For PR #428 head `ecdb5493aae7bdbba26066571f72b9210f42a61e`, workflow run `53157397533` has completed with overall conclusion **cancelled**. Eight of nine jobs completed successfully. The only non-success job is `verify (macos-latest, 24)`, which was cancelled while queued; this is not a test failure, but it is also not a successful validation.
 
 Do not label this exact head fully green. A rerun of only the cancelled macOS job is the smallest validation action, subject to repository Actions-minute availability and explicit approval if it could incur paid usage. The other eight successful jobs include dependency security audit, Ubuntu/Windows runtime matrices, PostgreSQL RLS integration, Keycloak OIDC/BFF interoperability and historical migration upgrade.
+
+
+## 15. New PR #428 head observed after the cancelled run
+
+A newer PR #428 head was subsequently observed: `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`. The reducer source blob remains `a0850fb4ccbb4a743cc6e1d596c5ac1521e983cd`; the test blob is now `0d65895520b52caf014b0075a1f95f69e8eed0d7`. This is a newer test-only change relative to the reviewed source snapshot. The exact-head CI run is `53157675585` and is currently in progress; do not apply the prior run's cancelled result to this newer head, and do not claim the new head is green until all jobs finish.
