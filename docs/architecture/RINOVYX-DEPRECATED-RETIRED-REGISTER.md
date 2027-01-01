@@ -189,3 +189,10 @@ Staging migrations 159 and 198 revoke seller deadline-extension/overdue-scan acc
 Current `public/index.html` still presents the buyer-paid 7% / seller-direct 93% model and says payment is disabled/no transfer should be made. Its policy panel calls `GET /commission/policy` and `POST /commission/policy/accept`, both of which are HTTP 410-gated on current main; the UI consequently disables acceptance because no matching policy is returned. The dynamic public storefront checkout also uses `storefront-deposit-v1`, displays the buyer-paid 7% split, and creates a legacy deposit order intent. Its payment-declaration API has no frontend caller.
 
 The buyer receipt-evidence/confirm-receipt route family is blocked by an earlier HTTP 404 middleware; later source handlers are unreachable. Seller payment-receipt submission is HTTP 410. The visible old policy copy and dormant controls must be replaced in the coordinated cutover; do not re-enable legacy APIs to make them function.
+
+
+## 23. Neon migration/runtime role split — security blocker
+
+On the populated staging database, `rinovyx_app` is a LOGIN role with CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS attributes and membership in `neon_superuser` plus scoped executor roles. It is privileged migration-only. `infinyx_app` is NOLOGIN; `rinovyx_runtime` is restricted LOGIN and inherits the app group. No dedicated `rinovyx_migrator` role exists. The staging operations document identifies the configured `RINOVYX_STAGING_DATABASE_URL` secret as using `rinovyx_app`; the secret value was not accessed.
+
+The restricted runtime role currently lacks the table privileges required by `src/web/session-store.ts` for web session and OIDC identity/security reads/writes. Integration-lineage migration 201 is intended to grant these exact ACLs but is pending; current-main migration 201 is a different migration. Do not run migrations or use `rinovyx_app` as runtime until migration lineage, a dedicated migration login, secret configuration and runtime ACLs are reconciled and independently verified.
