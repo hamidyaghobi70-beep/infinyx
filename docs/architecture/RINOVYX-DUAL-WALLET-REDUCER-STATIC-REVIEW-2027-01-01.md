@@ -147,3 +147,10 @@ New adversarial tests cover duplicate grant source, duplicate buyer debt case, d
 **Current validation:** GitHub Actions run `53157397533` tested the preceding head `ecdb5493aae7bdbba26066571f72b9210f42a61e`; eight jobs had succeeded and macOS verification was still queued at last check. The current head `adf7cdacf1b192ecd064f8922a87bb4d5c86157c` adds duplicate-reservation and mismatched-release tests; exact-head CI has not yet been observed. Do not call the current head passed.
 
 The earlier sections above remain as the original review record. This section is the current remediation status and supersedes the earlier open/closed labels where they conflict.
+
+
+## 14. Exact-head CI terminal state
+
+For PR #428 head `ecdb5493aae7bdbba26066571f72b9210f42a61e`, workflow run `53157397533` has completed with overall conclusion **cancelled**. Eight of nine jobs completed successfully. The only non-success job is `verify (macos-latest, 24)`, which was cancelled while queued; this is not a test failure, but it is also not a successful validation.
+
+Do not label this exact head fully green. A rerun of only the cancelled macOS job is the smallest validation action, subject to repository Actions-minute availability and explicit approval if it could incur paid usage. The other eight successful jobs include dependency security audit, Ubuntu/Windows runtime matrices, PostgreSQL RLS integration, Keycloak OIDC/BFF interoperability and historical migration upgrade.
