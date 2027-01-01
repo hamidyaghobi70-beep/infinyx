@@ -43,6 +43,8 @@ The current dual-wallet ADR is a draft design reference on PR #423, not merged o
 | PR #420 and #421 buyer-paid 7% fee drafts | SUPERSEDED / DO NOT MERGE AS-IS | Seller-paid commission model | Conflict with approved commission payer and checkout economics | Open draft PR artifacts only | Keep unmerged; close or annotate after final review |
 | PR #423 global identity / dual-wallet ADR | DRAFT DESIGN ONLY | Becomes authoritative only after current-main reconciliation and approval | Not merged; base may be stale | Docs-only draft; source findings need refresh | Do not treat as implementation or merge without base update and review |
 | PR #428 pure dual-wallet reducer | PARTIAL / NOT PRODUCTION READY | Persistent balanced ledger, verified identity, atomic order integration, APIs and RLS still required | Pure reducer is not durable accounting or secure multi-tenant persistence | CI run 53155596453 completed successfully on the checked PR head; business edge cases and persistent ledger remain unimplemented | Keep draft; do not merge until full acceptance gates pass |
+| PR #365 wallet foundation and buyer-fee checkout | HISTORICAL BRANCH / INCOMPATIBLE AS-IS | Current RINOVYX-funded buyer purchase credit and separate seller redemption receivable | Old branch wallet credits only offset RINOVYX platform fees; it excludes product/seller charges and does not implement the current seller receivable obligation | Unmerged Draft; migrations 172–175 and 181–185 plus wallet API/reducer live only on its old integration branch; mutation feature flags are disabled | Do not merge as-is; assess individual primitives only after current-main reconciliation |
+| PRs #379, #381 and #397 migration sequences | REVIEW-REQUIRED / BRANCH CONFLICT | One reconciled migration lineage based on current main | Different unmerged branches reuse migration prefixes 202–205 for different changes and are based on stale/non-main refs | PR #381/#379 include one migration 202; PR #397 includes a different migration 202 and later 203–205 | No migration number or file is active until branch lineage is reconciled and revalidated |
 
 ## Mandatory checks before changing or removing a registered item
 
@@ -80,3 +82,8 @@ A direct review of `src/api/rinovyx-public-storefront-router.ts` and migrations 
 - Migration 132 retires selected delivery-deadline and delivery-triggered settlement routines. It does not retire the deposit quote/order-intent functions or replace the buyer-paid deposit semantics.
 
 **Correction:** migrations 108–111 and their public-router consumers must remain **REVIEW-REQUIRED / ACTIVE LEGACY CHECKOUT DEPENDENCY** until the current route is replaced by the approved seller-paid commission and dual-wallet contract. Do not call this path retired, do not merge a wallet implementation that silently assumes it has already been removed, and do not enable payment.
+
+
+## 10. Unmerged wallet and migration branch warning
+
+PR #365 contains a buyer-fee credit wallet, not the current purchase-credit/seller-receivable model. Its wallet credits offset only RINOVYX platform fees, and its checkout flow is intentionally feature-gated. PRs #379, #381 and #397 also contain overlapping migration prefixes 202–205 on divergent/stale branches. None is part of current main. Treat these as historical/unmerged evidence, not active implementation; do not merge or cherry-pick without a full exact-base review.
