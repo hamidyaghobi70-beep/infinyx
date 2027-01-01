@@ -182,3 +182,10 @@ This schema is a buyer credit against the RINOVYX platform fee and a buyer-paid 
 ## 22. Buyer two-hour delivery-response workflow — partially restricted residual
 
 Staging migrations 159 and 198 revoke seller deadline-extension/overdue-scan access and auto-confirm worker execution, respectively. However, the buyer response function remains executable by `infinyx_app`, its SQL still applies deadline-based `auto_confirmed`/`late_objection` outcomes, the integration-candidate storefront still exposes the two-hour response UI/API, and the delivery-settlement trigger remains enabled. The trigger's current settlement lookup does not post a journal, and the auto-confirm worker is not executable by the application/financial-worker roles. This is a partially restricted legacy workflow, not a fully retired one. Do not reconnect it to the approved product; resolve the migration lineage and preserve historical evidence.
+
+
+## 20. Seller-facing checkout and commission-policy UI mismatch — 2027-01-01
+
+Current `public/index.html` still presents the buyer-paid 7% / seller-direct 93% model and says payment is disabled/no transfer should be made. Its policy panel calls `GET /commission/policy` and `POST /commission/policy/accept`, both of which are HTTP 410-gated on current main; the UI consequently disables acceptance because no matching policy is returned. The dynamic public storefront checkout also uses `storefront-deposit-v1`, displays the buyer-paid 7% split, and creates a legacy deposit order intent. Its payment-declaration API has no frontend caller.
+
+The buyer receipt-evidence/confirm-receipt route family is blocked by an earlier HTTP 404 middleware; later source handlers are unreachable. Seller payment-receipt submission is HTTP 410. The visible old policy copy and dormant controls must be replaced in the coordinated cutover; do not re-enable legacy APIs to make them function.
