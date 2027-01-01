@@ -1169,3 +1169,31 @@ The current-main seller catalogue and order routes were re-read directly:
 - The active seller-confirmation path still writes `legacy-subtotal-only-v1` with zero discount/tax/shipping after seller acknowledgement; no OFG-02 evidence repository, policy-version provider or production route consumer has been found.
 
 **Conclusion:** the currently implemented seller action is a catalogue-price change, not an evidenced discount. The approved 7% commission basis after seller discounts cannot yet be computed from the current production order flow. Do not infer a discount from a price edit, compare an undocumented former price, accept client-supplied discount totals, or silently treat missing discount evidence as zero. Before activation, design explicit seller discount mechanisms (item price reduction vs order-level discount vs promotion/coupon), actor permissions, stacking/eligibility, allocation/rounding, immutable provenance, and reconciliation into receipts/refunds/commission.
+
+
+## 46. Buyer-debt assessment has no current adjudication/evidence source
+
+### 46.1 Current order-case capability is intake, seller response and read-only platform review
+
+Current main's `migrations/075_rinovyx_buyer_order_cases.cjs` defines structured buyer case types (cancellation, return, complaint), reason codes, buyer/seller response codes and append-only events whose actors are only buyer or seller. The buyer API accepts a bearer-token-scoped structured case request and buyer action; it does not adjudicate responsibility or create a financial debt.
+
+The seller-side order-case router records seller responses such as received, reviewing, need-buyer-action, cannot-process and closed-no-order-change. It does not perform refunds, order cancellation or financial adjudication. Migration 119 explicitly creates a **read-only** platform case-review capability. Its dedicated reviewer permission can inspect structured case data/event history; it cannot change case state, resolve a delivery objection, change a ledger, create refunds or make legal/financial decisions.
+
+### 46.2 Reducer event shape is insufficient as a durable debt authorization record
+
+The current PR #428 pure reducer's `buyer_debt_assessed` event carries buyer ID, amount, `caseId`, timestamp, currency and event/idempotency IDs. It does not carry a platform adjudication/decision ID, authorized reviewer/actor, evidence-set digest/reference, policy version, responsibility finding or an immutable decision outcome. A case ID proves that a case exists; it does not prove that RINOVYX independently investigated and found the buyer responsible.
+
+The reducer is a projection and may legitimately trust a pre-authorized event from a future service. But until such a service and trusted event contract exist, this event must not be treated as sufficient authorization to create a real buyer debt. Do not wire it to case intake, seller responses, or the read-only reviewer.
+
+### 46.3 Required prerequisite before any persistent debt posting
+
+Create and separately review a platform-finance/customer-case adjudication contract that:
+- requires an active, explicitly authorized platform reviewer distinct from the buyer and seller;
+- binds the decision to a closed evidence set and immutable case/order identity;
+- records the responsibility finding, exact amount/currency, reason, policy version and decision timestamp;
+- records reviewer identity, permission, MFA/step-up evidence where policy requires it, and an audit/correlation reference;
+- prevents seller-submitted assertions alone from creating debt and prevents duplicate or superseded decisions;
+- supports buyer notification, response/appeal and later correction without deleting historical evidence; and
+- emits a signed/trusted internal decision reference consumed by the wallet/ledger layer, with no client-supplied reviewer or decision fields.
+
+Until that prerequisite exists, PR #428's debt projection remains a pure arithmetic model only. No buyer-debt event may be persisted or used to block new orders based solely on a case ID.
