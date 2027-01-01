@@ -1215,3 +1215,14 @@ However, these are not yet a production calculation-and-persistence path:
 - The payment-receipt and commission consumer schemas can bind a record to a snapshot/version, but the legacy receipt consumer still reconciles the order payable and the legacy commission path requires a full-payment receipt. The current commission assessment routes remain fail-closed; no seller-acceptance assessment is wired.
 
 **Disposition:** retain OFG-02 as a valid deterministic contract and persistence schema foundation, but do not mark it operational. The remaining blockers are trusted discount/component source adapters, version provider, same-transaction evidence persistence, a deliberate compatibility/cutover plan for existing order snapshots, and downstream receipt/commission/refund/report consumers. No client-provided total or missing evidence may be silently converted to an approved zero-discount result.
+
+
+### 47.7 Legacy finance account and transaction inventory
+
+A further read-only catalog/data count confirmed the old platform-wallet account chart contains exactly four accounts:
+- `BUYER_WALLET_CREDIT_LIABILITY` — buyer fee-credit liability;
+- `PLATFORM_FEE_CASH_CLEARING` — manually verified platform-fee cash clearing;
+- `PLATFORM_FEE_REMEDY_EXPENSE` — platform fee remedy expense;
+- `PLATFORM_FEE_REVENUE` — platform fee revenue.
+
+This is a fee-only chart, not the approved dual-wallet chart. It contains no dedicated seller redemption payable or seller commission receivable account. The inspected staging database also has zero rows in commission assessments/items, commission adjustments/disputes, seller policy acceptances, deposit snapshots/events, OFG-01 financial snapshots and OFG-02 item allocations. Thus the legacy financial schema is present, but no pilot financial activity was found in these inspected tables. This does not prove absence of records in every unrelated table or external system.
