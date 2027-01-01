@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — FINANCE AND V1 ASSISTANT SCOPE.** This master requirements document contains decisions from earlier V1 stages. Its December finance/fulfilment references and any three-assistant scope do not override the January 2027 approved direction: seller-paid flat 7% commission on final discounted merchandise value (tax/shipping excluded) at seller acceptance; buyer pays seller directly; RINOVYX-funded buyer credit is a separate platform liability with a distinct seller receivable; RINA marketing assistant only in V1; no RINOVYX-managed two-hour delivery deadline. Preserve the document's other non-conflicting product and brand requirements; validate each before implementation. Current financial audit/ADR: draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx).
+
 # RINOVYX — Master Requirements, Decisions & Delivery Register
 
 > مرجع مادر محصول، کسب‌وکار، معماری، امنیت، عملیات و تحویل RINOVYX  
