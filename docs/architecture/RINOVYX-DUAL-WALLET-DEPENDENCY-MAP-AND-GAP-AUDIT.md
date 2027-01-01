@@ -208,3 +208,17 @@ Before implementation:
 3. Reconcile PR #381, #379 and #397 migration 202–205 conflicts; no migration from these branches is assumed active.
 4. Re-run migration filename/order validation on the reconciled branch and inspect the actual applied migration ledger in a non-production database.
 5. Only then create the new wallet persistence migration and its exact-base tests.
+
+
+## 13. Commission and seller-acceptance runtime cutover — current main
+
+A further exact-source pass confirms the old buyer-paid policy is still exposed by current main, while the legacy seller-remittance/assessment APIs are fail-closed:
+
+- `src/core/rinovyx-commission-terms.ts` defines policy V6 as buyer-paid 7% based on the registered product price before seller discount; the seller receives 93% directly and pays no second 7%.
+- `GET /commission/policy` and `POST /commission/policy/accept` in `src/api/rinovyx-commission-router.ts` still expose and record acceptance of that V6 policy. Its buyer-facing basis text says seller discounts do not reduce the commission base.
+- A request guard in the same router returns HTTP 410 for legacy seller commission assessment, remittance, statement and receivable endpoints. The underlying assessment handler remains in source but is not an active API path. Its old logic requires `fulfilled`, `fulfilled_at`, an immutable financial snapshot and a seller payment receipt; it rejects orders with a deposit snapshot and uses gross allocation for policy v2/v3. Do not describe that handler as active seller-paid commission.
+- `POST /store/orders/:orderId/payment-receipt` in `src/api/rinovyx-order-router.ts` also returns HTTP 410. Thus the old receipt-dependent assessment handler and the seller receipt writer are both disabled.
+- The current seller confirmation route (`POST /store/orders/:orderId/confirm`) still checks a storefront order's deposit snapshot and requires the latest deposit ledger event to be `deposit_verified`. It also requires seller receiving details and an explicit `confirmSubtotalOnly` acknowledgement. In that same transaction it writes a `legacy-subtotal-only-v1` financial snapshot with discount, tax, shipping and other-charge fields set to zero, then performs the order state transition. It does not assess the approved seller-paid commission at acceptance.
+- The current storefront public order-intent route still writes the buyer-paid deposit intent described in section 11.
+
+**Result:** current main does not implement the approved seller-paid commission-at-acceptance contract. It still exposes buyer-paid V6 policy acceptance and buyer-deposit checkout, while seller commission assessment is disabled. The future cutover must be a coordinated, versioned change across policy terms/acceptance, public checkout, order acceptance, immutable discounted-merchandise financial snapshots, commission assessment and ledger posting. Do not merely enable the existing 410-gated assessment route.
