@@ -245,3 +245,43 @@ The exact buyer-credit capture trigger in the order lifecycle remains unresolved
 - the seller commission assessment must remain its own acceptance-triggered operation, with no dependency on buyer-credit capture and no automatic netting.
 
 This is an additional hard blocker alongside seller redemption settlement method/timing, credit expiry and mixed-tender refund rules.
+
+
+## 14. Worked financial example and journal separation
+
+This example illustrates the approved product economics; it is not a final statutory chart of accounts or a live posting instruction.
+
+**Order assumptions**
+- Final merchandise value after seller discount: 2,000,000 IRR.
+- Tax and shipping: excluded from commission basis.
+- RINOVYX buyer credit captured: 200,000 IRR.
+- Buyer pays seller directly: 1,800,000 IRR.
+- Seller commission rate: 7%.
+- Seller commission: 140,000 IRR.
+
+**Economic result**
+- Seller sale consideration remains 2,000,000 IRR.
+- RINOVYX owes seller 200,000 IRR for the RINOVYX-funded credit captured.
+- Seller separately owes RINOVYX 140,000 IRR commission.
+- The two obligations remain separately visible and legally/accountingly distinct; no automatic 60,000 IRR net settlement is inferred.
+
+**Conceptual journal events**
+
+| Event | Debit | Credit | Amount |
+|---|---|---|---:|
+| RINOVYX grant (accounting counterpart requires approval) | Approved grant expense / contra-revenue account — TBD | Buyer credit liability | 200,000 IRR |
+| Credit reservation | No general-ledger posting; reserve subledger encumbrance only | — | 200,000 IRR |
+| Credit capture/redemption | Buyer credit liability | Seller redemption payable | 200,000 IRR |
+| Seller commission assessment | Seller commission receivable | Commission revenue | 140,000 IRR |
+| Verified manual seller redemption settlement | Seller redemption payable | Approved cash-clearing account | 200,000 IRR |
+
+The grant's debit account and recognition timing require accounting approval. The manual settlement credit account must be selected only after the actual settlement method and evidence process are approved. The table does not authorize bank transfer automation, custody, or cash clearing without evidence.
+
+**Reconciliation invariants**
+1. Buyer credit liability decreases by exactly the captured credit amount.
+2. Seller redemption payable increases by exactly the same captured amount.
+3. Seller commission receivable is calculated from net merchandise, not reduced by RINOVYX credit tender.
+4. Tax, shipping and other charges are excluded from the commission base.
+5. Buyer direct cash payment is outside RINOVYX custody and must not be booked as RINOVYX cash received.
+6. Commission receivable and seller redemption payable remain separate accounts, statements and settlement processes.
+7. Every batch balances per currency; no cross-currency or implicit IRR/toman conversion is permitted.
