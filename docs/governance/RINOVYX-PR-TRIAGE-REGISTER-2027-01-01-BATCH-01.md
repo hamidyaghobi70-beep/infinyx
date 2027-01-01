@@ -19,7 +19,7 @@
 
 | PR | Head branch | Base | Changed files | Current state | First-pass disposition |
 |---:|---|---|---:|---|---|
-| #425 | `docs/rinovyx-intelligence-core-roadmap-20270101` | `main` | 6 | Open, Draft, mergeable; latest head `dc87d4430caa3e1250108f7327a1fd16c12b847d`; CI for this new head not yet returned | KEEP / GOVERNANCE. Control Center, inventory and first triage register anchor. Earlier head `81cb691...` had CI 9/9; do not transfer that result to the newer head. |
+| #425 | `docs/rinovyx-intelligence-core-roadmap-20270101` | `main` | 7 | Open, Draft, mergeable; final-head CI must be checked before merge | KEEP / GOVERNANCE. Control Center, inventory, PR triage and unassociated-branch triage anchor. Earlier head `81cb691...` had CI 9/9; that result does not cover the later triage commits. |
 | #424 | `docs/rinovyx-strategic-coherence-principle-20270101` | `main` | 1 | Open, Draft, mergeable | KEEP / GOVERNANCE. Principle is compatible with ecosystem direction; verify against current Control Center and avoid duplicate authority. |
 | #423 | `feat/rinovyx-global-buyer-wallet-commission-20270101` | `main` | 1 | Open, Draft, mergeable | KEEP / GOVERNANCE. Canonical target contract for global buyer identity and dual wallets; documentation only, not implementation. |
 | #422 | `fix/rinovyx-core-engine-doc-reconciliation-20261231` | `main` | 11 | Open, Draft, mergeable; exact head `ee6d6a2ffdb8cdaa77f1ad92b2d8a6feb2497205`; CI run 53041687802 succeeded 9/9 | KEEP / TECHNICAL CANDIDATE. First-pass review completed: 11 changed files are documentation, tests and fixtures; no runtime source changed. Added coverage addresses malformed/competing IPC, disconnect/hang, detached child drain, real SIGTERM hard deadline and durable-COMMIT/lost-ack reconciliation. Docs accurately retain major limitations (trusted evaluator only; no OS sandbox; local plaintext SQLite; no descendant containment). Merge remains held for the PR's stated independent exact-head review gate. |
@@ -39,7 +39,7 @@
 
 ## Verified CI evidence
 
-- PR #425: earlier head `81cb691933afa8d61403ceeb5b216014cf42ca36`; workflow run `53124223642`; all 9 jobs completed successfully. The register update created a newer head `dc87d4430caa3e1250108f7327a1fd16c12b847d`; no workflow run was returned for that newer head at the time of this update, so the earlier green result must not be reused as its CI evidence.
+- PR #425: earlier head `81cb691933afa8d61403ceeb5b216014cf42ca36`; workflow run `53124223642`; all 9 jobs completed successfully. Subsequent triage commits changed the PR head. No workflow run was returned for the final triage head at the time of this register update; the earlier green result must not be reused as its CI evidence.
 - PR #422: current head `ee6d6a2ffdb8cdaa77f1ad92b2d8a6feb2497205`; workflow run `53041687802`; all 9 jobs completed successfully across the same major verification categories.
 - PR #401: current head `c77c0391355b351453bf278edb399c91a8dda7e8`; workflow run `52951886917`; PostgreSQL Historical Migration Upgrade failed; the other 8 jobs succeeded. Do not represent this PR as green.
 
