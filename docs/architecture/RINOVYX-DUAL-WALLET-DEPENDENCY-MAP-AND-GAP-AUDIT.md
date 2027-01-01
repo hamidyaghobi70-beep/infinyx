@@ -1226,3 +1226,10 @@ A further read-only catalog/data count confirmed the old platform-wallet account
 - `PLATFORM_FEE_REVENUE` — platform fee revenue.
 
 This is a fee-only chart, not the approved dual-wallet chart. It contains no dedicated seller redemption payable or seller commission receivable account. The inspected staging database also has zero rows in commission assessments/items, commission adjustments/disputes, seller policy acceptances, deposit snapshots/events, OFG-01 financial snapshots and OFG-02 item allocations. Thus the legacy financial schema is present, but no pilot financial activity was found in these inspected tables. This does not prove absence of records in every unrelated table or external system.
+
+
+### 48.1 Commission rounding primitive is technical precedent, not a newly approved policy
+
+Current `src/core/rinovyx-commission-policy.ts` rounds the supplied commission basis once per order using half-up to the nearest currency minor unit. Its mixed-category helper uses order-level half-up followed by deterministic largest-remainder item allocation with immutable item-ID tie-breaks. Tests cover half-up boundary behavior and deterministic allocation.
+
+This establishes the existing code's technical behavior, but it does not by itself establish Founder/accounting approval that the new flat 7% seller commission must use this exact rounding/allocation contract. Preserve the distinction. Before activating the new seller-acceptance assessment, explicitly bind the chosen rounding version to the seller policy and immutable assessment snapshot; do not silently inherit historical category-rate or commission-ledger semantics.
