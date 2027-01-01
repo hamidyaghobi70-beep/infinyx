@@ -130,7 +130,7 @@ export function rebuildRinovyxDualWalletSnapshot(
       case "buyer_credit_granted":
         if (belongsToBuyer) {
           if (event.source !== "rinovyx") fail();
-          const sourceKey = [event.buyerUserId, event.source, event.sourceReference].join("|");
+          const sourceKey = JSON.stringify([event.buyerUserId, event.source, event.sourceReference]);
           if (grantSources.has(sourceKey)) throw new RinovyxDualWalletError("duplicate_grant_source");
           grantSources.add(sourceKey);
           available += value;
@@ -186,7 +186,7 @@ export function rebuildRinovyxDualWalletSnapshot(
       }
       case "buyer_debt_assessed":
         if (belongsToBuyer) {
-          const caseKey = [event.buyerUserId, event.caseId].join("|");
+          const caseKey = JSON.stringify([event.buyerUserId, event.caseId]);
           if (buyerDebtCases.has(caseKey)) throw new RinovyxDualWalletError("duplicate_buyer_debt_case");
           buyerDebtCases.add(caseKey);
           const applied = nonNegativeAmount(event.creditAppliedMinorUnits);
@@ -197,7 +197,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "buyer_debt_settled":
         if (belongsToBuyer) {
-          const settlementKey = [event.buyerUserId, event.settlementReference].join("|");
+          const settlementKey = JSON.stringify([event.buyerUserId, event.settlementReference]);
           if (buyerDebtSettlementReferences.has(settlementKey)) {
             throw new RinovyxDualWalletError("duplicate_buyer_debt_settlement");
           }
@@ -208,7 +208,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_commission_assessed":
         if (belongsToSeller) {
-          const orderKey = [event.sellerTenantId, event.orderId].join("|");
+          const orderKey = JSON.stringify([event.sellerTenantId, event.orderId]);
           if (assessmentOrders.has(orderKey)) throw new RinovyxDualWalletError("seller_commission_assessment_duplicate");
           assessmentOrders.add(orderKey);
           assessments.set(event.eventId, { amount: value, sellerTenantId: event.sellerTenantId, orderId: event.orderId });
@@ -232,7 +232,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_redemption_settled":
         if (belongsToSeller) {
-          const settlementKey = [event.sellerTenantId, event.settlementReference].join("|");
+          const settlementKey = JSON.stringify([event.sellerTenantId, event.settlementReference]);
           if (sellerRedemptionSettlementReferences.has(settlementKey)) {
             throw new RinovyxDualWalletError("duplicate_seller_redemption_settlement");
           }
