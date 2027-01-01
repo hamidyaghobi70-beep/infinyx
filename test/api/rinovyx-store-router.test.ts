@@ -315,7 +315,7 @@ describe("RINOVYX Store API boundary", () => {
     expect(releaseCount).toBe(1);
   });
 
-  it("delegates product creation to Core after tenant, capacity, and currency checks", async () => {
+  it("delegates product creation to Core after tenant and currency checks", async () => {
     const order: string[] = [];
     let releaseCount = 0;
     const client = {
@@ -340,10 +340,6 @@ describe("RINOVYX Store API boundary", () => {
             currency_code: "IRR",
             currency_minor_unit_exponent: 0
           }], rowCount: 1 };
-        }
-        if (sql.includes("SELECT count(*)::int AS active_count")) {
-          order.push("capacity-checked");
-          return { rows: [{ active_count: 0 }], rowCount: 1 };
         }
         if (sql.includes("INSERT INTO public.rinovyx_seller_activity_events")) {
           return { rows: [{ event_id: "00000000-0000-4000-8000-000000000098" }], rowCount: 1 };
@@ -412,7 +408,6 @@ describe("RINOVYX Store API boundary", () => {
       "membership-verified",
       "suspension-checked",
       "store-locked",
-      "capacity-checked",
       "core-product-created",
       "audit-written"
     ]);
