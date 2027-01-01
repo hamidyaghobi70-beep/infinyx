@@ -328,6 +328,7 @@ Current seller product create/update routes accept one catalogue `price` value a
 - `docs/architecture/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md` — contains December financial references and must not override January 2027 commission/wallet decisions.
 - `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md` — retains useful order-intent/security descriptions, but its V3 seller terms, commission-policy acceptance and legacy payment-receipt sections do not implement the January seller-acceptance commission contract.
 - `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md` — already marked superseded; preserve as historical scope only.
+- `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md` and `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md` — withdrawn December buyer-deposit legal drafts; not current agreements and must not be published or presented for acceptance.
 - `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md` — already marked superseded at its header; preserve as decision chronology only.
 
 Do not bulk-rewrite these documents as though all their non-financial content is invalid. Add explicit cross-references or scoped supersession notices in a separately reviewed documentation pass, preserving original dates and historical decision evidence.
