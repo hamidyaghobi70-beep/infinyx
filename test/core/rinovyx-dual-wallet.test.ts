@@ -306,6 +306,24 @@ describe("RINOVYX dual-wallet projection core", () => {
     }
   });
 
+  it("rejects invalid money and currency payloads", () => {
+    const malformed = [
+      { type: "buyer_credit_granted", eventId: "zero-amount", idempotencyKey: "zero-amount",
+        buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "0",
+        source: "rinovyx", sourceReference: "zero-amount", occurredAt: at },
+      { type: "buyer_credit_granted", eventId: "bad-currency", idempotencyKey: "bad-currency",
+        buyerUserId: buyer, currencyCode: "IR", amountMinorUnits: "10",
+        source: "rinovyx", sourceReference: "bad-currency", occurredAt: at },
+      { type: "buyer_credit_reserved", eventId: "blank-reservation", idempotencyKey: "blank-reservation",
+        reservationId: "", buyerUserId: buyer, sellerTenantId: seller, orderId: "order-invalid",
+        currencyCode: currency, amountMinorUnits: "10", occurredAt: at }
+    ] as unknown as RinovyxWalletEvent[];
+    for (const item of malformed) {
+      expect(() => rebuildRinovyxDualWalletSnapshot([item], buyer, seller, currency))
+        .toThrowError(new RinovyxDualWalletError("invalid_event"));
+    }
+  });
+
   it("rejects a decreasing event timestamp", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-14", "100"),
