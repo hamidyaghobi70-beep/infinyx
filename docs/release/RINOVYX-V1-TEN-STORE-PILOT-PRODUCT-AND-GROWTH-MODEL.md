@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — FINANCIAL POLICY.** The category-specific commission schedule, completed-sale recognition and legacy financial workflow in this December 2026 pilot document are not the operative model. Current target is a flat seller-paid 7% commission assessed once at seller acceptance on final discounted merchandise value, excluding tax/shipping. Preserve the pilot/adoption and growth material only where it does not conflict; do not implement commission or settlement from this document. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx).
+
 # RINOVYX V1 — Ten-Store Pilot Product and Growth Model
 
 **Decision status:** Founder-directed product model for the first 10-store pilot.
