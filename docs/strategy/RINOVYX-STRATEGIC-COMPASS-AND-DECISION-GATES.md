@@ -180,3 +180,85 @@ Record material conflicts and resolve them before implementation. Never silently
 **Compass disposition:** ACTIVE for planning, prioritization and implementation decisions.  
 **V1 mission:** 10 qualified stores and a verified seller-to-order learning cycle.  
 **Merge / release / production authorization:** NOT GRANTED.
+
+
+## 13. Long-term technology direction — RINOVYX Intelligence Core
+
+**Status:** APPROVED STRATEGIC DIRECTION; architecture documented, implementation not yet claimed.  
+**Product relationship:** Long-term ecosystem architecture, delivered incrementally alongside—not instead of—the V1 pilot.
+
+### 13.1 Strategic objective
+
+RINOVYX's long-term technology ambition is to become an **Intelligent Growth Infrastructure** for small and home-based businesses. Its differentiating capability is not the presence of a storefront, marketplace, dashboard or chatbot in isolation. It is the ability to turn trustworthy business data into evidence-backed diagnosis, prioritized decisions, approved actions and measured learning.
+
+The intended closed loop is:
+
+**Business events and authorized data → business context → analysis and opportunity detection → explainable decision → permissioned action → outcome measurement → improved future decisions.**
+
+This is a target architecture and product hypothesis. Competitive superiority and business impact must be demonstrated through implementation and pilot evidence; they must not be advertised as achieved.
+
+### 13.2 Core architecture capabilities
+
+1. **Trusted Data Foundation:** canonical identity, tenant and ownership boundaries, product/catalogue records, order and financial records, event history, data provenance and stable APIs.
+2. **Business Context Model:** a versioned, tenant-scoped representation of a seller's products, catalogue quality, traffic, customer interactions, orders, fulfilment and permitted financial indicators. It is a derived view, not a second source of truth.
+3. **Analytics Foundation:** deterministic metrics, cohort and funnel analysis, trend/change detection, data-quality checks and explicit freshness/coverage indicators.
+4. **Opportunity Detection:** evidence-backed identification of potential conversion, catalogue, retention and marketing opportunities, including uncertainty and alternative explanations.
+5. **Decision Engine:** ranked recommendations with supporting evidence, expected impact ranges, cost, risk, prerequisites and measurable success criteria. Predictions must be calibrated against observed outcomes.
+6. **Action Orchestration:** typed, permission-checked workflows that can prepare or execute supported actions only within explicit user authorization, policy limits and reversible/compensating-operation rules.
+7. **Agent Orchestration:** specialist assistants consume shared contracts and scoped tools; agents do not own duplicate business truth or bypass domain authorization.
+8. **Market Intelligence:** separately governed, appropriately aggregated marketplace signals. Seller-private data must not become visible to other sellers or marketplace assistants without a lawful, explicit and approved basis.
+9. **Governance and Audit:** least privilege, consent, tenant isolation, purpose limitation, data lineage, action logs, idempotency, human approval gates, monitoring and safe disable/rollback.
+
+### 13.3 Architectural rules
+
+- Domain services remain authoritative for their own records; intelligence components consume versioned APIs/events or governed read models.
+- Use event-driven integration where it improves traceability and decoupling; do not introduce distributed infrastructure without a demonstrated need.
+- Derived analytics and AI outputs must retain provenance, timestamps, model/rule versions and confidence/limitations where relevant.
+- Financial, identity, authorization and order-state decisions remain deterministic and enforceable in domain services. A language model must never be the authority for balances, commissions, identity merges, refunds or permission decisions.
+- Agents propose or invoke only allow-listed typed actions. Sensitive, public, financial or irreversible actions require the appropriate explicit approval.
+- Private seller context, global buyer identity, marketplace aggregates and public information have distinct access policies.
+- Prefer modular monolith/domain boundaries and low-cost infrastructure until scale evidence justifies more distributed components.
+- Every capability must demonstrate standalone user value and ecosystem value under the Strategic Operating Principle; integration must not mean unrestricted coupling or data sharing.
+
+### 13.4 Delivery sequence and relationship to the pilot
+
+**Track A — V1 pilot and seller acquisition (continues now):**
+- Complete and verify the seller panel, storefront, catalogue, marketplace discovery, identity, order journey and essential operational/financial correctness.
+- Onboard and learn from the ten-store pilot cohort.
+- Capture reliable events and baseline metrics as part of normal product operation.
+- Do not delay the pilot for advanced analytics, multi-agent systems, predictive models or autonomous execution.
+
+**Track B — Intelligence foundations (architecture and incremental implementation):**
+1. Establish canonical domain events, identifiers, data contracts, provenance and tenant-safe read access.
+2. Define and validate a minimal seller business-context model and metric catalogue.
+3. Build deterministic analytics and data-quality/freshness reporting.
+4. Add evidence-backed opportunity detection and explainable recommendations.
+5. Add approval-based action orchestration for a small set of proven, reversible workflows.
+6. Introduce specialist agent orchestration and governed marketplace intelligence when their data, security and product prerequisites are verified.
+7. Improve recommendations through measured outcomes, controlled experiments and model evaluation.
+
+Track B must reuse and strengthen Track A foundations. Its early contracts should avoid blocking V1 delivery, and no speculative infrastructure should be procured solely for the long-term vision.
+
+### 13.5 Acceptance and evidence gates
+
+A capability may advance only when its status is accurately recorded as PROPOSED, DESIGNED, IMPLEMENTED, TESTED, VERIFIED, APPROVED FOR RELEASE or ACTIVE IN PRODUCTION.
+
+Required evidence should include, as applicable:
+- Contract and schema tests; event ordering, duplication and replay behavior.
+- Tenant isolation, authorization, consent and privacy tests.
+- Data freshness, completeness, provenance and metric reconciliation.
+- Decision quality against labelled or independently reviewed cases.
+- Prediction calibration and comparison with observed outcomes.
+- Action authorization, idempotency, auditability, failure recovery and rollback.
+- Pilot evidence of seller usefulness and measurable outcomes.
+- Operating cost, latency, provider limits and support burden.
+
+No accuracy, growth, autonomy or competitive-superiority claim is permitted without relevant measured evidence.
+
+### 13.6 Explicit non-goals for V1
+
+This architecture direction does not authorize delaying the pilot, expanding V1 into a multi-agent suite, automatic financial or inventory changes, unapproved social publishing, unrestricted cross-seller data access, expensive model/GPU commitments, or replacement of working domain services with speculative AI infrastructure.
+
+### 13.7 Decision
+
+RINOVYX Intelligence Core is the long-term technology direction and a roadmap architecture track. V1 seller panel, storefront and marketplace delivery remain the immediate execution priority. Architecture work should be documented and foundations introduced incrementally where they directly improve correctness, observability, integration readiness or future migration cost.
