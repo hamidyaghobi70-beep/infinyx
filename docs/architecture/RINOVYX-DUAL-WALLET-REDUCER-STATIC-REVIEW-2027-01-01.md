@@ -196,3 +196,14 @@ Exact-head CI run `53158014402` is in progress at the time of this update. The e
 A newer PR #428 head added defensive runtime validation for malformed event payloads and unknown event types, with an adversarial test for null, unknown-type and non-string timestamp inputs. Static review caught a literal escaped newline in the commission-reversal validation expression that would have made the TypeScript source syntactically invalid.
 
 The malformed source line was corrected on the branch in commit `b4bd49eb415dd941de6f3591614b1e4fe6c75e2b`. The exact source line was re-fetched after the correction and now contains a normal line break. This correction must still be validated by CI on the new exact head; no runtime success is claimed from static inspection alone.
+
+
+## 14. Runtime input validation follow-up
+
+**Reviewed reducer head:** `ede9a5a73642a4bd59d6363400197dd115b8e5e9`.
+
+The reducer now rejects non-object/null event payloads, unknown event types, non-string common identifiers/currency/timestamps, and malformed typed identifiers before applying event logic. An adversarial test covers null payload, unknown type and non-string timestamp.
+
+This closes a runtime-shape validation gap for the pure reducer. It does not make the reducer a trusted service boundary: callers must still validate authentication, authorization, tenant/order relationships, persisted evidence, database idempotency and transactional journal invariants. The reducer must not be exposed directly as a financial API.
+
+**CI note:** the GitHub Actions run associated with this head (`53158067596`) was cancelled across all jobs. It is not a pass or a test failure; the latest code still requires a fresh successful exact-head CI run before acceptance.
