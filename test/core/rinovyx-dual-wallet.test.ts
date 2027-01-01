@@ -241,10 +241,28 @@ describe("RINOVYX dual-wallet projection core", () => {
         amountMinorUnits: "70", occurredAt: at }),
       event({ type: "seller_commission_reversed", eventId: "reverse-c", idempotencyKey: "reverse-c",
         sellerTenantId: seller, orderId: "order-other", currencyCode: currency,
-        amountMinorUnits: "10", originalAssessmentEventId: "commission-c", occurredAt: at })
+        amountMinorUnits: "10", originalAssessmentEventId: "commission-c", reversalReference: "return-case-15", occurredAt: at })
     ];
     expect(() => rebuildRinovyxDualWalletSnapshot(mismatchedReversal, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("seller_commission_reversal_identity_mismatch"));
+  });
+
+  it("rejects duplicate commission reversal references", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "seller_commission_assessed", eventId: "commission-reversal-base", idempotencyKey: "commission-reversal-base",
+        sellerTenantId: seller, orderId: "order-reversal", currencyCode: currency,
+        amountMinorUnits: "100", occurredAt: at }),
+      event({ type: "seller_commission_reversed", eventId: "commission-reversal-a", idempotencyKey: "commission-reversal-a",
+        sellerTenantId: seller, orderId: "order-reversal", currencyCode: currency,
+        amountMinorUnits: "20", originalAssessmentEventId: "commission-reversal-base",
+        reversalReference: "return-case-reversal", occurredAt: at }),
+      event({ type: "seller_commission_reversed", eventId: "commission-reversal-b", idempotencyKey: "commission-reversal-b",
+        sellerTenantId: seller, orderId: "order-reversal", currencyCode: currency,
+        amountMinorUnits: "20", originalAssessmentEventId: "commission-reversal-base",
+        reversalReference: "return-case-reversal", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("duplicate_commission_reversal"));
   });
 
   it("rejects a decreasing event timestamp", () => {
