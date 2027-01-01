@@ -279,7 +279,7 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 **Related integration/review records:** Draft PR #381 is the code-bearing integration stack for migrations 202–204 on this candidate lineage; Draft PR #388 is the separate staging/audit documentation PR. Both remain open and unmerged. PR #381's candidate SHA `91eb24cd6ccd1f1e709e3a20aa5ec7b1ad0d2721` has earlier successful isolated checks but later same-SHA workflow runs were cancelled. Neither PR provides current-main or deployed-database compatibility evidence. Preserve both as historical review artifacts; do not merge or cherry-pick either branch as a shortcut.
 
 
-## 20. Neon staging migration lineage and legacy financial workflows — verified disposition
+## 30. Neon staging migration lineage and legacy financial workflows — verified disposition
 
 **Staging migration lineage:** BLOCKED / RECONCILIATION REQUIRED. The inspected Neon staging database has 195 applied migration rows through `199_rinovyx_bind_seller_referral_to_authenticated_context`, matching the historical staging-audit branch through 199. Current main uses a different migration file at prefix 132 (`132_rinovyx_retire_delivery_deadline_workflow`) from the staging database's applied `132_rinovyx_unknown_attribution_order_intents`. Main's delivery retirement must not be reported as applied in staging. Do not renumber or rewrite applied migrations; rehearse a lineage-compatible candidate against a disposable clone before any persistent migration.
 
