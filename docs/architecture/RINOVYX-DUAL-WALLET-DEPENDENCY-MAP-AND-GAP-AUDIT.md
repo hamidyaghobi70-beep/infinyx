@@ -987,7 +987,7 @@ A targeted search of current-main API and domain source distinguishes the existi
 **Finding:** Do not reuse seller commission dispute, daily settlement, arrears or merchant suspension objects for buyer debt. The approved buyer-debt process needs its own platform-global buyer identity, independently reviewed case/evidence, immutable debt event, appeal/settlement history and order-creation gate. When a confirmed buyer debt exceeds usable credit, only new order creation should be blocked; account login, wallet, order history and existing case/appeal access remain available. No buyer-debt enforcement is implemented in current main.
 
 
-## 44. Buyer-debt enforcement has no safe current order-entry hook
+## 42. Buyer-debt enforcement has no safe current order-entry hook
 
 Current order-entry routes have different actors and identities:
 
@@ -998,7 +998,7 @@ Current order-entry routes have different actors and identities:
 **Finding:** There is no current-main route where a verified global buyer identity is established and then atomically checked against an independently reviewed buyer-debt position before a new order is created. Do not insert buyer-debt checks into seller-authorized `/store/orders` using `customerId`, phone text or seller-provided identity. The future buyer order path must first bind the buyer to a canonical global user through verified mobile and order-specific proof, then check available credit/debt in the same transaction as the new buyer-owned order intent. If identity is ambiguous or not verified, fail closed for debt enforcement without auto-merging accounts; keep login and existing order/case access available.
 
 
-## 42. Buyer-debt reducer field does not approve automatic credit application
+## 43. Buyer-debt reducer field does not approve automatic credit application
 
 PR #428's pure reducer accepts `buyer_debt_assessed.creditAppliedMinorUnits`. When nonzero, the projection subtracts that amount from the buyer's available credit and records only the remaining assessed debt. The reducer validates that the amount does not exceed the debt or available credit, but it cannot establish that a separately reviewed debt decision authorized the credit application.
 
@@ -1007,7 +1007,7 @@ The current approved buyer-debt rule says RINOVYX independently verifies respons
 **Disposition:** keep this reducer field as an explicit projection input only; do not emit nonzero values or wire automatic application until the Founder separately approves the legal/product rule, buyer notice/consent, evidence and accounting treatment. Default debt assessment must preserve buyer credit and record the full independently established debt separately. The order gate may compare the resulting debt with usable credit without mutating either balance. Any later approved credit application must be a distinct, authorized, immutable event with its own idempotency and accounting posting.
 
 
-## 43. Existing commission primitive uses half-up rounding; current target still needs explicit policy confirmation
+## 44. Existing commission primitive uses half-up rounding; current target still needs explicit policy confirmation
 
 Current-main `src/core/rinovyx-commission-policy.ts` calculates integer minor-unit commission using `(basis × rateBps + 5,000) / 10,000`, i.e. half-up rounding, once per order. Its mixed-category allocator then distributes the rounded total across item IDs by largest remainder. This is a generic existing primitive and historical commission path, not proof that the January 1 seller-paid target has formally adopted that rounding contract.
 
