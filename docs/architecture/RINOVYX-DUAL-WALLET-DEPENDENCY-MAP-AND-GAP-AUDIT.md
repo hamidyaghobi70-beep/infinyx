@@ -672,6 +672,8 @@ The approved buyer journey requires limited initial information (city only) and 
 
 The active public storefront HTML and order-intent API still request `storefront-deposit-v1`, calculate a buyer-paid 7% deposit and describe the remaining 93% as paid directly to the seller. This is incompatible with the approved seller-paid flat 7% commission assessed once at seller acceptance, on discounted merchandise net excluding tax/shipping. The checkout path also requires legacy seller deposit/commission acceptance records. The public copy says real payment is disabled; the route creates an intent and immutable deposit snapshot, not proof of a completed money transfer.
 
+The public deposit declaration endpoint accepts a transfer reference and returns `bankVerificationStatus: pending`. Migration 128 explicitly defines this as a buyer declaration, not bank proof and not authorization for `deposit_verified`. Migration 131 retains a separately authorized manual finance-admin review path; its audit evidence distinguishes admin approval (without invented bank transaction fields) from bank/system verification. Therefore a submitted declaration must never be treated as verified payment, and the legacy manual approval workflow is not a live bank integration.
+
 ### 26.5 Required cutover gates
 
 Before the public order path is considered V1-ready:
