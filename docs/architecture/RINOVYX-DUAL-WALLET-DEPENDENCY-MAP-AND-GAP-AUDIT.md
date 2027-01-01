@@ -1276,7 +1276,7 @@ For OFG-02 it additionally requires `completeness = COMPLETE` and reconciles `el
 **Required cutover:** design a versioned seller-acceptance assessment contract/validator that requires the immutable complete discounted-merchandise snapshot, item-level net reconciliation, seller tenant/order identity, approved policy version, unique once-only assessment and atomic balanced journal—but does not require a buyer-to-seller payment receipt. Keep buyer payment evidence, if retained for another operational purpose, separate and never use it as the seller commission trigger. Preserve historical receipt and assessment records unchanged.
 
 
-## 54. Legacy deposit refund/reversal is not the new dual-wallet refund contract
+## 56. Legacy deposit refund/reversal is not the new dual-wallet refund contract
 
 Current-main refund-related source is confined to the historical buyer-paid deposit model:
 
