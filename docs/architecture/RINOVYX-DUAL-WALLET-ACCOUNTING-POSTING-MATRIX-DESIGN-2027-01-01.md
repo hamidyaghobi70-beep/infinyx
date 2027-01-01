@@ -8,7 +8,7 @@
 
 This document identifies the economic effects that a future double-entry implementation must represent. It is not a posting authorization, chart-of-accounts approval, tax/accounting opinion, payment instruction, or production migration.
 
-All examples use one currency and integer minor units. No foreign exchange, cash custody, bank transfer automation, payout automation or commission netting is introduced.
+Journal posting examples use one currency and integer minor units. The worked commercial example in section 5 is expressed in toman display units for readability; those figures are not ledger payloads. The persisted currency code/exponent and any toman-to-IRR conversion must follow an explicitly approved currency contract. Do not copy display figures into an IRR ledger or apply an implicit 10x conversion. No foreign exchange, cash custody, bank transfer automation, payout automation or commission netting is introduced.
 
 Account labels below are **logical placeholders**, not final SQL account codes or approved general-ledger classifications. The exact platform debit/credit counterpart for credit issuance and the revenue-recognition treatment of seller commission require finance/accounting approval.
 
