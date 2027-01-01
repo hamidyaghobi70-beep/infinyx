@@ -976,7 +976,7 @@ Current-main exact-source inspection confirms:
 **Required closure before the approved discounted-net commission basis can be activated:** implement authoritative seller discount and promotion evidence, supported discount types and stacking/eligibility/rounding policies, immutable item-level allocation provenance, explicit tax/shipping/other evidence, same-transaction repository/provider adapters, snapshot persistence and active seller-acceptance integration. Reconcile downstream order display, seller/buyer terms, payment/receipt compatibility, commission, refund, reporting and historical snapshots. Keep the legacy zero-discount calculation version explicitly historical; do not silently rewrite prior orders.
 
 
-## 39. Existing commission arrears, disputes and merchant suspension are seller-only legacy domains
+## 41. Existing commission arrears, disputes and merchant suspension are seller-only legacy domains
 
 A targeted search of current-main API and domain source distinguishes the existing seller commission arrears workflow from the newly approved buyer-debt policy:
 
