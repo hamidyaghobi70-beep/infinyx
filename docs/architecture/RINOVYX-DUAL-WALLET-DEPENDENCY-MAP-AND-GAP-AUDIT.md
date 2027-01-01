@@ -532,3 +532,18 @@ Before implementing the new commission acceptance path:
 - keep the 410 guards until the replacement policy presentation/acceptance and assessment path has security, tenant, audit, migration-upgrade and integration tests.
 
 No policy API, commission assessment, deposit checkout, wallet posting, refund, payout or netting has been activated by this audit.
+
+
+### 22.5 Additional immutable legacy policy and delivery-workflow migrations
+
+A complete migration-tree check confirms the actual prefix-113 file is `migrations/113_rinovyx_buyer_paid_service_fee_policy.cjs` (the earlier filename guess was simply incorrect). It seeds `rinovyx-service-fee-7-percent-v1`, whose V5 terms describe a **buyer-paid** 7% service fee. It is distinct from V6's buyer-paid deposit framing, but it is also incompatible with the current seller-paid commission decision. Preserve it as historical policy data.
+
+Migration `124_rinovyx_two_hour_no_objection_commission_settlement.cjs` implements the two-hour no-objection workflow in database logic. Its validation permits platform-share recognition after explicit buyer receipt confirmation **or** an elapsed `auto_confirmed` workflow deadline, while still checking delivery, refund/case/hold conditions. This is not merely dormant explanatory text: it is executable historical database behavior in the migration chain. It must not be carried into the new V1 order/commission contract or recreated in a new migration. Preserve existing event/workflow history and replace behavior only through a reviewed forward migration after inventorying deployed database state.
+
+The current migration chain therefore contains several distinct historical models that must not be conflated:
+- V3: seller-paid variable/category commission, pre-discount basis;
+- V4/V6: buyer-paid deposit credited against platform commission after successful delivery, with V6 adding the two-hour no-objection rule;
+- V5 / migration 113: buyer-paid service fee;
+- current approved target: seller-paid flat 7% on discounted merchandise net, assessed once at seller acceptance, with separate RINOVYX-funded buyer-credit accounting.
+
+The presence of migration 113 or 124 in source history is not evidence that their routes are currently available or that their old terms are approved. Confirm deployed migration history before any forward migration or cutover.
