@@ -644,52 +644,9 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 **Disposition:** classify the worker source as REVIEW-REQUIRED / RETIRED-BEHAVIOR RESIDUAL, not as an active commission worker. Keep it and its tests until deployment manifests, environment process definitions and operational logs are checked. Then remove or explicitly mark the module deprecated in a separately reviewed code change, preserving historical migration and settlement evidence. Do not reconnect it to the new seller-acceptance commission flow.
 
 
-## 26. Buyer identity, guest checkout and contact-timing audit — current main (2027-01-01)
+## 25. Buyer identity, guest order-intent and legacy deposit route — verified source trace (2027-01-01)
 
-### 26.1 Current order customer identity is tenant-local, not a verified global buyer identity
-
-- Migration 004 creates global `users` and immutable `user_external_identities` keyed by OIDC `issuer + subject`.
-- Migration 005 maps `tenant_memberships.internal_user_id` to global users for tenant membership; this is seller/team authorization, not buyer identity.
-- The legacy public storefront order function (migration 052) creates a fresh `customers.customer_id` for the storefront tenant and inserts the buyer's submitted contact fields. The current encrypted deposit order-intent function (migration 109) also creates a new tenant-scoped customer row for each new order intent, using a private placeholder identity. Neither path links the customer to `users.id` or records a verified global buyer ID.
-- The OIDC BFF callback resolves an already-existing active `user_external_identities` record by issuer and subject. No buyer provisioning, guest-to-account linking, phone-based account resolution or automatic identity merge was found in this callback.
-- No dedicated buyer verified-mobile registry or guest checkout link flow was found in the audited main source. A phone string stored on a tenant customer is contact data, not proof of phone ownership or a canonical account key.
-
-### 26.2 Existing phone-verification evidence is seller-side, not buyer-side
-
-Migration 108's `verified_phone_sha256`, `otp_event_id`, `identity_verification_ref`, `identity_verified_at` and `phone_verified_at` belong to `rinovyx_store_deposit_terms_acceptances`. The row is accepted by `accepted_by_user_id`, and its validation requires that identity to be an active tenant owner/admin. It proves the seller's contract-acceptance verification evidence; it is not a buyer OTP or buyer identity-link mechanism.
-
-**Enforcement boundary:** buyer debt/credit enforcement must not use `customer_id`, raw phone, encrypted phone ciphertext or seller-side OTP evidence. It must require a verified mobile-to-global-user binding, an immutable order-to-global-buyer binding and a separately audited identity-resolution event. Ambiguous or unverified matches must fail closed; no automatic merge.
-
-### 26.3 Contact capture timing differs from the approved buyer journey
-
-The current storefront form requires a buyer phone and full delivery address at order-intent submission, before any payment. The public route encrypts buyer contact/address fields and migration 109 stores them through transaction-local ciphertext settings/private-contact and shipping-evidence mechanisms. Encryption at rest is a security control; it does not mean the data is hidden from the application or that collection timing matches the approved staged buyer journey.
-
-The seller-read path is more nuanced than the form: migration 107 gates both contact and shipping-detail reads to confirmed/fulfilled, non-cancelled storefront orders. Shipping details additionally require the immutable `buyer_shipping_details_shared_at` consent marker. Migration 109 sets the address ciphertext before inserting the order, so migration 100's trigger records that marker at order-intent creation. The current order confirmation route indirectly requires a latest `deposit_verified` event when a legacy deposit snapshot exists, before it can confirm that order. However, the read function itself checks order status and consent, not a payment event; it relies on the order transition path to enforce the legacy deposit gate. The shipping-details function returns name, phone, address and postal code together once its conditions pass.
-
-The approved buyer journey requires limited initial information (city only) and defers phone/address disclosure until the approved order-payment condition. Current UI collection of full phone/address before payment is a data-minimization mismatch; current disclosure is status/consent-gated and indirectly tied to the old deposit verification path, not an independent check of the approved payment event. Both collection timing and the future disclosure gate must be reconciled before checkout release.
-
-### 26.4 Checkout contract is still the old buyer-paid deposit model
-
-The active public storefront HTML and order-intent API still request `storefront-deposit-v1`, calculate a buyer-paid 7% deposit and describe the remaining 93% as paid directly to the seller. This is incompatible with the approved seller-paid flat 7% commission assessed once at seller acceptance, on discounted merchandise net excluding tax/shipping. The checkout path also requires legacy seller deposit/commission acceptance records. The public copy says real payment is disabled; the route creates an intent and immutable deposit snapshot, not proof of a completed money transfer.
-
-The public deposit declaration endpoint accepts a transfer reference and returns `bankVerificationStatus: pending`. Migration 128 explicitly defines this as a buyer declaration, not bank proof and not authorization for `deposit_verified`. Migration 131 retains a separately authorized manual finance-admin review path; its audit evidence distinguishes admin approval (without invented bank transaction fields) from bank/system verification. Therefore a submitted declaration must never be treated as verified payment, and the legacy manual approval workflow is not a live bank integration.
-
-### 26.5 Required cutover gates
-
-Before the public order path is considered V1-ready:
-1. Replace the buyer-paid deposit quote/order-intent contract with the approved seller-paid commission contract; remove old deposit wording and ensure the old public endpoints/functions are no longer reachable after a forward-only cutover.
-2. Define a verified buyer mobile flow and a global buyer-user binding before any debt/credit enforcement. Preserve tenant-local customer records as seller CRM/contact records, not canonical buyer identity.
-3. Rework initial checkout to collect only the approved minimal information; defer full phone/address collection or disclosure until the approved payment condition. Keep encrypted storage, consent provenance and strict seller-read authorization.
-4. Bind each order to the verified global buyer identity immutably, with authenticated/verified source, timestamp, method and evidence reference; prohibit ambiguous phone matches and auto-merge.
-5. Reconcile the new order identity and staged-contact model with customer privacy, seller contact reads, buyer case/dispute flows, RLS, order history, returns/refunds and wallet enforcement.
-6. Add adversarial tests for duplicate phones, changed phone numbers, shared household phones, guest retries, account recovery, cross-tenant same-buyer orders, unverified checkout, and buyer identity collision.
-
-Until these gates are implemented and tested, keep buyer debt enforcement, wallet redemption tied to global buyer identity, and public checkout cutover disabled.
-
-
-## 26. Buyer identity, guest order-intent and legacy deposit route — verified source trace (2027-01-01)
-
-### 26.1 Canonical identity exists, but public guest buyers are tenant-local customers
+### 25.1 Canonical identity exists, but public guest buyers are tenant-local customers
 
 - Migration 004 creates global `users(id)` and immutable `user_external_identities(user_id, issuer, subject)`, unique by OIDC issuer + subject.
 - The OIDC BFF callback resolves an already-existing active external identity and active account. It does not create a buyer user or link a storefront phone number to an account.
@@ -702,7 +659,7 @@ Until these gates are implemented and tested, keep buyer debt enforcement, walle
 
 **Finding:** Guest storefront orders currently have a tenant-local customer identity and encrypted contact data, not a verified global buyer identity. The current OIDC login path requires an existing identity record; no production buyer-phone-to-global-account linking workflow was found. Do not auto-merge customer records or enforce global buyer debt against an unverified phone.
 
-### 26.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
+### 25.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
 
 - The public storefront page still renders legacy buyer-facing copy that says the buyer pays a 7% RINOVYX deposit/fee and pays the remaining 93% directly to the seller.
 - The public order-intent API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`.
@@ -713,7 +670,7 @@ Until these gates are implemented and tested, keep buyer debt enforcement, walle
 
 **Finding:** The buyer-paid 7% deposit model is not merely historical text. A legacy public order-intent/deposit declaration workflow and platform-admin manual verification path remain wired and reachable. The storefront order-intent response labels payment `payment_not_enabled`, and there is no automated bank integration; nevertheless, a submitted declaration can be manually marked verified by authorized finance staff under fresh MFA. The new seller-paid commission model is not wired. This is a migration blocker: do not activate public checkout or commission assessment until a coordinated, versioned cutover replaces the legacy UI, order-intent contract, database function/ledger gates, seller confirmation guard and related acceptance records. Preserve existing orders, deposit declarations, ledger events and policy acceptances.
 
-### 26.3 Required global-buyer identity contract before wallet/debt activation
+### 25.3 Required global-buyer identity contract before wallet/debt activation
 
 1. Define a verified buyer phone credential with normalized E.164 value, verification event/provider reference, verified-at timestamp, revocation/change lifecycle and uniqueness policy.
 2. Require guest buyer phone verification before linking the guest order to a global `users.id`; do not trust the raw phone supplied in the order form.
@@ -725,9 +682,9 @@ Until these gates are implemented and tested, keep buyer debt enforcement, walle
 Until this contract exists, buyer credit, global wallet balance and buyer debt enforcement remain blocked for guest orders.
 
 
-## 27. Commission assessment and receipt call-graph audit — current main (2027-01-01)
+## 26. Commission assessment and receipt call-graph audit — current main (2027-01-01)
 
-### 27.1 Current commission assessment path is legacy and fail-closed
+### 26.1 Current commission assessment path is legacy and fail-closed
 
 - `src/core/rinovyx-commission-eligibility.ts` only marks an order eligible when status is `fulfilled`, `fulfilled_at` exists, and financial snapshot/calculation provenance exists. This is not the approved seller-acceptance trigger.
 - The commission router's middleware returns HTTP 410 for `POST /commission/orders/:orderId/assess` and the related legacy policy/remittance paths. The handler implementation remains below the guard but is unreachable through the guarded API path.
@@ -735,21 +692,21 @@ Until this contract exists, buyer credit, global wallet balance and buyer debt e
 - The seller `/store/orders/:orderId/payment-receipt` route returns HTTP 410. `src/core/rinovyx-order-payment-receipt-capability.ts` remains as a factory plus unit test, but repository-wide code search found no production import/registration; the order router does not accept or wire that capability port.
 - Migration 049's commission-assessment trigger requires immutable financial snapshot provenance and, for the legacy snapshot path, a matching full-payment receipt. For OFG-02 it also requires a receipt for the same snapshot and complete item-level net allocations. This database contract is still tied to the legacy receipt/fulfilled model and does not implement seller acceptance.
 
-### 27.2 Existing ledger is seller-tenant commission accounting, not the new wallet
+### 26.2 Existing ledger is seller-tenant commission accounting, not the new wallet
 
 - Migration 030 creates tenant-scoped commission assessments (unique per tenant/order), daily settlement statements/items, manual settlement payment submissions, suspensions and an append-only commission financial ledger.
 - Migration 033 creates tenant-scoped commission adjustments linked to a dispute and assessment, with approval/posting states and statement allocations. These are commission dispute adjustments, not buyer credit or seller redemption receivables.
 - Migration 121's journal batches are tenant/order scoped and retain the historical deposit/commission/refund operation vocabulary. It explicitly does not enable live payment or bank-transfer execution.
 - No current-main path was found that creates the approved global buyer-credit liability, seller redemption receivable, or the distinct seller commission debt as one integrated financial posting.
 
-### 27.3 Required replacement contract
+### 26.3 Required replacement contract
 
 The replacement must assess the seller-paid flat 7% exactly once in the seller's authenticated order-acceptance transaction, using the approved discounted merchandise net and excluding tax/shipping. It must be idempotent under concurrency and bind the immutable order snapshot, seller tenant, actor, acceptance event and policy version. It must not require a seller-submitted payment receipt, fulfilment, delivery confirmation or buyer receipt. The new dual-wallet ledger and existing tenant commission ledger must remain separate, with no automatic netting.
 
 Until the new assessment service, policy versioning, posting contract, tenant/global identity boundary, persistence and adversarial tests are implemented, do not activate commission collection or wallet posting.
 
 
-## 28. Manual deposit-review path and payment-state precision correction
+## 27. Manual deposit-review path and payment-state precision correction
 
 Migration 128's buyer declaration function explicitly says a declaration is not bank proof. It derives the expected amount and tenant from the immutable deposit snapshot, records `payment_reported`, and does not itself authorize `deposit_verified`.
 
@@ -763,3 +720,14 @@ The verification database function checks active staff/account/role permission, 
 **Correct payment-state wording:** the public order-intent response currently says `payment_not_enabled`, and the storefront copy tells buyers not to transfer funds. Do not interpret that response as proof that the backend has no manual verification route. Conversely, do not interpret a manually verified declaration as an automated bank confirmation.
 
 **Cutover consequence:** when replacing the buyer-paid deposit model, explicitly retire or migrate the public declaration endpoint, platform-finance queue/verify/reject routes, permission keys, migration 131 functions, seller-confirmation `deposit_verified` guard and all historical declaration/ledger data. Preserve historical evidence and staff audit events. Do not reuse this deposit verifier as a mechanism to settle seller redemption receivables or buyer wallet liabilities.
+
+
+## 28. Persistent dual-wallet presence check — current main (2027-01-01)
+
+A targeted current-main source and migration search for buyer-wallet, buyer-credit-ledger/balance/grant and seller-redemption-receivable/settlement structures found no matching persistent schema or production posting path. The current main contains the historical tenant-scoped commission ledger (migrations 030/033) and deposit-era double-entry journal (migration 121), neither of which is the approved dual-wallet model.
+
+PR #428 contains a pure in-memory event reducer/projection only. It is not merged, has no database persistence, no migration, no balanced double-entry posting, no transaction-bound order acceptance integration, no verified buyer identity binding, no RLS/API/UI and no seller redemption settlement. Its successful CI proves the reducer's checked tests/build matrix, not durable accounting readiness.
+
+No migration prefix is reserved for the new wallet. The current migration chain has existing later prefixes and unmerged branches reuse/conflict over 202–205; the next wallet migration prefix must be selected only after a fresh full migration inventory and deployed-schema version check. Never renumber or rewrite applied migrations.
+
+**Disposition:** there is no persistent dual-wallet implementation on current main. Do not describe the reducer as a wallet, enable credits/debt enforcement, or start a migration until identity, order financial evidence, accounting postings, settlement mechanics and migration lineage are resolved.
