@@ -1217,7 +1217,7 @@ However, these are not yet a production calculation-and-persistence path:
 **Disposition:** retain OFG-02 as a valid deterministic contract and persistence schema foundation, but do not mark it operational. The remaining blockers are trusted discount/component source adapters, version provider, same-transaction evidence persistence, a deliberate compatibility/cutover plan for existing order snapshots, and downstream receipt/commission/refund/report consumers. No client-provided total or missing evidence may be silently converted to an approved zero-discount result.
 
 
-### 47.7 Legacy finance account and transaction inventory
+## 51. Legacy finance account and transaction inventory
 
 A further read-only catalog/data count confirmed the old platform-wallet account chart contains exactly four accounts:
 - `BUYER_WALLET_CREDIT_LIABILITY` — buyer fee-credit liability;
@@ -1228,14 +1228,14 @@ A further read-only catalog/data count confirmed the old platform-wallet account
 This is a fee-only chart, not the approved dual-wallet chart. It contains no dedicated seller redemption payable or seller commission receivable account. The inspected staging database also has zero rows in commission assessments/items, commission adjustments/disputes, seller policy acceptances, deposit snapshots/events, OFG-01 financial snapshots and OFG-02 item allocations. Thus the legacy financial schema is present, but no pilot financial activity was found in these inspected tables. This does not prove absence of records in every unrelated table or external system.
 
 
-### 48.1 Commission rounding primitive is technical precedent, not a newly approved policy
+## 52. Commission rounding primitive is technical precedent, not a newly approved policy
 
 Current `src/core/rinovyx-commission-policy.ts` rounds the supplied commission basis once per order using half-up to the nearest currency minor unit. Its mixed-category helper uses order-level half-up followed by deterministic largest-remainder item allocation with immutable item-ID tie-breaks. Tests cover half-up boundary behavior and deterministic allocation.
 
 This establishes the existing code's technical behavior, but it does not by itself establish Founder/accounting approval that the new flat 7% seller commission must use this exact rounding/allocation contract. Preserve the distinction. Before activating the new seller-acceptance assessment, explicitly bind the chosen rounding version to the seller policy and immutable assessment snapshot; do not silently inherit historical category-rate or commission-ledger semantics.
 
 
-## 49. PR #428 projection event provenance and seller-commission balance boundary
+## 53. PR #428 projection event provenance and seller-commission balance boundary
 
 A direct review of the current PR #428 reducer event union confirms the following additional boundaries:
 
