@@ -114,9 +114,17 @@ The current storefront form requires phone and full delivery address at order-in
 **Disposition:** global buyer identity and verified mobile linking remain implementation blockers for buyer debt/credit enforcement. Never enforce debt using tenant-local customer IDs or raw phone; no auto-merge. The public checkout remains on buyer-paid deposit-v1 and must be replaced before the seller-paid 7% commission model is activated.
 
 
-## 13. Active legacy checkout path — explicit cutover register
+## 15. Active legacy checkout path — explicit cutover register
 
-| Public storefront `storefront-deposit-v1` order-intent + deposit declaration (router + migrations 108/109) | ACTIVE LEGACY COMPATIBILITY PATH / CUTOVER BLOCKER; payment itself disabled | New approved model: seller-paid flat 7% on discounted merchandise net at seller acceptance; buyer pays seller directly under separately approved order terms | Public storefront still accepts legacy deposit terms and returns a 7% deposit quote/order intent; declaration endpoint records pending bank-verification state. Seller confirm still gates on `deposit_verified` when legacy snapshot exists. | Preserve existing order intents, deposit snapshots, declarations, ledger events and seller acceptances. This path is reachable even though real payment is disabled. | Do not re-enable real buyer deposits. Retire/replace only through coordinated versioned UI/API/DB/order-confirmation cutover with migration and historical-data reconciliation. |
+**Component:** Public storefront `storefront-deposit-v1` order-intent and deposit-declaration routes, backed by migrations 108/109.
+
+**Status:** ACTIVE LEGACY COMPATIBILITY PATH / CUTOVER BLOCKER. Real payment is disabled, but order-intent and declaration endpoints remain reachable.
+
+**Approved replacement:** Seller-paid flat 7% on discounted merchandise net at seller acceptance; buyer pays seller directly under separately approved order terms.
+
+**Current behavior:** The storefront still accepts legacy deposit terms and returns a 7% deposit quote/order intent. The declaration endpoint records a pending bank-verification state. Seller confirmation still gates on `deposit_verified` when a legacy deposit snapshot exists.
+
+**Data preservation:** Preserve existing order intents, deposit snapshots, declarations, ledger events and seller acceptances. Do not re-enable real buyer deposits. Retire/replace only through coordinated versioned UI/API/DB/order-confirmation cutover with migration and historical-data reconciliation.
 
 Guest storefront customer records are tenant-local `customer_id` records, not verified global buyer identities. OIDC login resolves pre-existing external identities; production security BFF does not expose identity-link routes. Seller phone verification stored by migration 108 proves seller acceptance context only, not buyer phone ownership. Preserve these distinctions until the global buyer identity workflow is implemented and reviewed.
 
