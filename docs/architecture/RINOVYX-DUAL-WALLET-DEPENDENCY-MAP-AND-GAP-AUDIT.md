@@ -707,11 +707,11 @@ Until these gates are implemented and tested, keep buyer debt enforcement, walle
 - The public storefront page still renders legacy buyer-facing copy that says the buyer pays a 7% RINOVYX deposit/fee and pays the remaining 93% directly to the seller.
 - The public order-intent API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`.
 - That function creates a draft storefront order and immutable deposit snapshots. The API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, the 7% deposit amount and the seller remainder. Therefore it records an order intent; it does not itself receive or verify payment.
-- The separate deposit-payment-declaration route accepts a transfer reference and records a declaration with `bankVerificationStatus: pending`. This is not a live bank integration or proof of receipt.
+- The separate deposit-payment-declaration route accepts a transfer reference and records a buyer `payment_reported` event; the API initially returns `bankVerificationStatus: pending`. Migration 131 and the mounted platform-finance router also implement a manual admin review path: staff with `platform.finance.payment.verify` and fresh finance MFA can verify the declaration, which appends `deposit_verified` with actor type `admin` but intentionally no fabricated bank transaction ID or bank settlement timestamp. Rejection is separately permissioned and audited. This is manual human verification, not automated bank integration or bank-provider evidence.
 - Seller order confirmation checks a deposit snapshot and requires the latest relevant deposit ledger event to be `deposit_verified`; it also requires seller receiving details and an explicit `confirmSubtotalOnly: true` acknowledgement.
 - The order confirmation path then writes a `legacy-subtotal-only-v1` snapshot with discount, tax, shipping and other charges set to zero. It does not assess the approved seller-paid commission at acceptance.
 
-**Finding:** The buyer-paid 7% deposit model is not merely historical text. A legacy public order-intent/deposit declaration workflow remains wired and reachable, while real payment is disabled and the new seller-paid commission model is not wired. This is a migration blocker: do not activate public checkout or commission assessment until a coordinated, versioned cutover replaces the legacy UI, order-intent contract, database function/ledger gates, seller confirmation guard and related acceptance records. Preserve existing orders, deposit declarations, ledger events and policy acceptances.
+**Finding:** The buyer-paid 7% deposit model is not merely historical text. A legacy public order-intent/deposit declaration workflow and platform-admin manual verification path remain wired and reachable. The storefront order-intent response labels payment `payment_not_enabled`, and there is no automated bank integration; nevertheless, a submitted declaration can be manually marked verified by authorized finance staff under fresh MFA. The new seller-paid commission model is not wired. This is a migration blocker: do not activate public checkout or commission assessment until a coordinated, versioned cutover replaces the legacy UI, order-intent contract, database function/ledger gates, seller confirmation guard and related acceptance records. Preserve existing orders, deposit declarations, ledger events and policy acceptances.
 
 ### 26.3 Required global-buyer identity contract before wallet/debt activation
 
@@ -747,3 +747,19 @@ Until this contract exists, buyer credit, global wallet balance and buyer debt e
 The replacement must assess the seller-paid flat 7% exactly once in the seller's authenticated order-acceptance transaction, using the approved discounted merchandise net and excluding tax/shipping. It must be idempotent under concurrency and bind the immutable order snapshot, seller tenant, actor, acceptance event and policy version. It must not require a seller-submitted payment receipt, fulfilment, delivery confirmation or buyer receipt. The new dual-wallet ledger and existing tenant commission ledger must remain separate, with no automatic netting.
 
 Until the new assessment service, policy versioning, posting contract, tenant/global identity boundary, persistence and adversarial tests are implemented, do not activate commission collection or wallet posting.
+
+
+## 28. Manual deposit-review path and payment-state precision correction
+
+Migration 128's buyer declaration function explicitly says a declaration is not bank proof. It derives the expected amount and tenant from the immutable deposit snapshot, records `payment_reported`, and does not itself authorize `deposit_verified`.
+
+Migration 131 adds the separate manual review capability. The production authenticated router mounts `createPlatformFinanceRouter(pool, mfaPolicy)` under `/platform`; `src/server.ts` supplies the configured finance MFA policy. The platform finance API exposes:
+- read queue/detail under `platform.finance.payment.read`;
+- verify under `platform.finance.payment.verify` plus fresh finance MFA;
+- reject under `platform.finance.payment.reject` plus fresh finance MFA.
+
+The verification database function checks active staff/account/role permission, locks the order, checks the exact declared amount against the immutable deposit snapshot, requires a buyer `payment_reported` event and no rejection, then appends `deposit_verified` with actor type `admin`. The migration deliberately permits the admin event to have no bank transaction ID or bank-settled timestamp. All decisions are recorded in security audit events. Thus this is a manual human review/attestation path, not automated bank reconciliation or evidence from a bank provider.
+
+**Correct payment-state wording:** the public order-intent response currently says `payment_not_enabled`, and the storefront copy tells buyers not to transfer funds. Do not interpret that response as proof that the backend has no manual verification route. Conversely, do not interpret a manually verified declaration as an automated bank confirmation.
+
+**Cutover consequence:** when replacing the buyer-paid deposit model, explicitly retire or migrate the public declaration endpoint, platform-finance queue/verify/reject routes, permission keys, migration 131 functions, seller-confirmation `deposit_verified` guard and all historical declaration/ledger data. Preserve historical evidence and staff audit events. Do not reuse this deposit verifier as a mechanism to settle seller redemption receivables or buyer wallet liabilities.
