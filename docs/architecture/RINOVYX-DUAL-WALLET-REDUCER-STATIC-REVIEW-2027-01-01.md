@@ -227,3 +227,12 @@ The latest head adds an adversarial case proving that a malformed grant source i
 This remains a pure reducer check. Seller-funded grants are not implemented and must not be accepted as a silent no-op. The source domain remains deliberately restricted to RINOVYX-funded credit until seller-funded benefits receive a separately approved accounting model.
 
 **CI:** no workflow run was returned for this exact head at the time of this update. Earlier cancelled runs are not evidence of success or failure for this head. Exact-head CI remains required.
+
+
+## 16. Additional malformed amount and currency cases
+
+**Latest observed PR #428 head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`.
+
+The test suite was extended with invalid grant-source, zero-amount, malformed currency and blank-reservation-identifier payload cases. The latest test file blob was re-fetched from the branch and contains these cases. These remain source-level test additions until the current exact-head workflow completes.
+
+The latest workflow run is `53158239112`, attempt 2. At the last check, the security audit had succeeded, seven jobs were running and macOS verification was queued. No final CI conclusion is available yet.
