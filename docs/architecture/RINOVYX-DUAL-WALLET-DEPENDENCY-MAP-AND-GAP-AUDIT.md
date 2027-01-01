@@ -721,3 +721,27 @@ Until these gates are implemented and tested, keep buyer debt enforcement, walle
 6. Add tests for phone recycling/change, shared household numbers, duplicate guest records across tenants, account takeover, identity collisions, revocation and cross-tenant isolation.
 
 Until this contract exists, buyer credit, global wallet balance and buyer debt enforcement remain blocked for guest orders.
+
+
+## 27. Commission assessment and receipt call-graph audit — current main (2027-01-01)
+
+### 27.1 Current commission assessment path is legacy and fail-closed
+
+- `src/core/rinovyx-commission-eligibility.ts` only marks an order eligible when status is `fulfilled`, `fulfilled_at` exists, and financial snapshot/calculation provenance exists. This is not the approved seller-acceptance trigger.
+- The commission router's middleware returns HTTP 410 for `POST /commission/orders/:orderId/assess` and the related legacy policy/remittance paths. The handler implementation remains below the guard but is unreachable through the guarded API path.
+- The active order confirmation transaction creates a `legacy-subtotal-only-v1` snapshot and transitions the order; it does not assess commission or post a commission journal entry.
+- The seller `/store/orders/:orderId/payment-receipt` route returns HTTP 410. `src/core/rinovyx-order-payment-receipt-capability.ts` remains as a factory plus unit test, but repository-wide code search found no production import/registration; the order router does not accept or wire that capability port.
+- Migration 049's commission-assessment trigger requires immutable financial snapshot provenance and, for the legacy snapshot path, a matching full-payment receipt. For OFG-02 it also requires a receipt for the same snapshot and complete item-level net allocations. This database contract is still tied to the legacy receipt/fulfilled model and does not implement seller acceptance.
+
+### 27.2 Existing ledger is seller-tenant commission accounting, not the new wallet
+
+- Migration 030 creates tenant-scoped commission assessments (unique per tenant/order), daily settlement statements/items, manual settlement payment submissions, suspensions and an append-only commission financial ledger.
+- Migration 033 creates tenant-scoped commission adjustments linked to a dispute and assessment, with approval/posting states and statement allocations. These are commission dispute adjustments, not buyer credit or seller redemption receivables.
+- Migration 121's journal batches are tenant/order scoped and retain the historical deposit/commission/refund operation vocabulary. It explicitly does not enable live payment or bank-transfer execution.
+- No current-main path was found that creates the approved global buyer-credit liability, seller redemption receivable, or the distinct seller commission debt as one integrated financial posting.
+
+### 27.3 Required replacement contract
+
+The replacement must assess the seller-paid flat 7% exactly once in the seller's authenticated order-acceptance transaction, using the approved discounted merchandise net and excluding tax/shipping. It must be idempotent under concurrency and bind the immutable order snapshot, seller tenant, actor, acceptance event and policy version. It must not require a seller-submitted payment receipt, fulfilment, delivery confirmation or buyer receipt. The new dual-wallet ledger and existing tenant commission ledger must remain separate, with no automatic netting.
+
+Until the new assessment service, policy versioning, posting contract, tenant/global identity boundary, persistence and adversarial tests are implemented, do not activate commission collection or wallet posting.
