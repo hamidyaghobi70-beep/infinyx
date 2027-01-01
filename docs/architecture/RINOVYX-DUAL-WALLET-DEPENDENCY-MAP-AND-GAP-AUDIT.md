@@ -385,3 +385,51 @@ The route's disabled `/payment-receipt` endpoint returns HTTP 410 with `seller_p
 7. Preserve legacy snapshots and assessments as historical evidence; do not rewrite them or silently reinterpret zero components as known-zero evidence.
 
 **Release gate:** no buyer wallet credit, seller redemption receivable or seller-paid commission assessment may be activated by simply switching the legacy route to a new version string. The evidence source, transaction ordering, identity, RLS, idempotency, accounting postings and end-to-end tests must all be present.
+
+
+## 19. Exact-head status and active-path evidence refresh — 2027-01-01
+
+**Repository baseline rechecked:** `main` remains at `8daf345e48ca09194e50719efedc57856a30e4d0` at this refresh. The source statements in Sections 15.1–15.4 were rechecked against this main revision.
+
+**PR #428 reducer branch:** current observed head is `7aaaf7db3313e33b166d0ab60c184fa7ab459578` (branch `feat/rinovyx-dual-wallet-ledger-core-20270101`). The latest workflow run returned for this exact head is `53158458763`. At this refresh, its jobs are:
+
+- Keycloak OIDC and PostgreSQL BFF Interoperability: completed (success)
+- Dependency Security Audit: completed (success)
+- PostgreSQL RLS Integration: completed (success)
+- verify (ubuntu-latest, 24): completed (success)
+- verify (macos-latest, 24): queued
+- PostgreSQL Historical Migration Upgrade: completed (success)
+- verify (windows-latest, 22): completed (success)
+- verify (windows-latest, 24): completed (success)
+- verify (ubuntu-latest, 22): completed (success)
+
+This is not a green CI result while any required job is queued or in progress. The reducer remains a pure in-memory projection, not a persistent ledger or production wallet.
+
+**PR #429 documentation branch:** current observed head is `390b156edb9b14340200462e7a36c421dc83b8b8` (branch `docs/rinovyx-financial-deprecated-register-20270101`); it remains draft/open and is documentation-only. No runtime code, schema or historical data is changed by this PR.
+
+### 19.1 Confirmed order-route boundary
+
+The current main confirmation handler still:
+- locks the tenant/order draft row;
+- applies the storefront-only legacy deposit verification check when a deposit snapshot exists;
+- requires seller receiving details and the explicit `confirmSubtotalOnly: true` acknowledgement for storefront orders;
+- writes item allocations and a header snapshot labelled `legacy-subtotal-only-v1`, with discount, tax, shipping and other-charge amounts set to zero;
+- transitions the order to confirmed only after those operations in the transaction.
+
+The public dashboard sends that exact acknowledgement after showing the seller a subtotal-only warning. This is a real active user flow, not just an unused compatibility function. Therefore the legacy snapshot is a deliberate restricted path and must not be silently reinterpreted as a complete discount-aware snapshot.
+
+### 19.2 OFG-02 is a calculation foundation, not yet an active order-confirmation integration
+
+The trusted adapter accepts persisted order/item evidence and separately loaded trusted discount and payable-component evidence. The orchestration service requires an authenticated principal and genuine tenant transaction, locks the draft order, loads evidence and policy versions on the same transaction, then calculates. Its contract explicitly does not persist a snapshot, confirm an order, mutate state or create a ledger entry.
+
+No active call from the current order confirmation route to this orchestrator was established in the inspected source. The missing work is therefore not just a function call: production repository implementations for the evidence ports, policy-version provider, persistence mapping and transactional integration must be identified and tested. Client-supplied discount/tax/shipping values must never become trusted evidence.
+
+### 19.3 Commission cutover is a separate integration
+
+The current commission eligibility helper still requires `fulfilled`, `fulfilledAt`, a financial snapshot and a calculation version. The current commission terms source retains historical policy versions with pre-discount/category-specific bases. Those legacy policy records are historical evidence and must not be rewritten. A new approved seller-paid 7% policy version and acceptance/cutover path are required; the 7% rate must apply to final discounted merchandise net, excluding tax and shipping, and assessment must be idempotent at seller acceptance.
+
+The adjacent comment on the disabled seller payment-receipt endpoint is stale: the endpoint returns HTTP 410, but its comment still describes the former buyer-paid 7% service fee. Correct that comment in a dedicated source-only cleanup after checking all adjacent tests and docs; do not change the disabled endpoint's behavior as part of wording cleanup.
+
+### 19.4 Release and implementation boundary
+
+Do not bypass the deposit guard, seller receiving-details check or subtotal acknowledgement as an isolated patch. The safe cutover must replace the entire old storefront order contract with an approved checkout/order evidence contract, preserve historical deposit evidence, and add exact-head E2E and migration coverage. Until then, keep wallet redemption, seller receivable posting and new commission assessment behind a release hold.
