@@ -350,3 +350,14 @@ Do not bulk-rewrite these documents as though all their non-financial content is
 **Preservation:** retain historical receipts and assessment evidence unchanged. Buyer-to-seller payment evidence, if retained, remains a separate operational record and must not be reused as the commission trigger.
 
 - `docs/architecture/RINOVYX-ORDER-FIN-OFG-02-DETERMINISTIC-CALCULATION-DESIGN-001.md`, `RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001.md`, `RINOVYX-ORDER-FIN-OFG-02-COMPATIBILITY-PLAN-001.md` and `RINOVYX-ORDER-FIN-OFG-02-PERSISTENCE-CONTRACT-001.md` — draft OFG-02 calculation/snapshot designs contain useful technical concepts, but their old “do not change commission/receipt consumers” and fulfillment/receipt-gated commission assumptions are not the January seller-acceptance contract. Draft PR #433 adds scoped notices; do not discard the technical snapshot evidence design or reuse its old downstream commission boundary without review.
+
+
+## 35. Legacy buyer-deposit refund ledger — HISTORICAL / NOT THE DUAL-WALLET REFUND CONTRACT
+
+**Status:** LEGACY BUYER-DEPOSIT REFUND/REVERSAL ONLY. The current-main rinovyx-deposit-ledger core and migrations 108/121/122 model refunds of the old verified buyer-paid 7% deposit. Migration 122 permits post-settlement reversal only as a full-deposit refund; partial post-settlement refunds remain blocked. The linked journal reversal is for the old platform-share/commission-settlement accounting.
+
+**Why it is not the replacement:** the approved January dual-wallet model separates buyer-to-seller merchandise payment, RINOVYX-funded buyer-credit liability, seller redemption receivable and seller-paid commission receivable. The legacy deposit refund stream does not define mixed-tender credit restoration, seller redemption receivable reversal, or the approved narrow seller commission reversal exception. The current seller order-case router does not perform refunds/order cancellation, and the PR #428 reducer has no buyer-credit refund or verified seller-redemption reversal event.
+
+**Replacement:** separately versioned refund contracts and evidence for buyer-to-seller merchandise refunds, RINOVYX-funded credit restoration, seller redemption receivable reversal and seller commission reversal. Use linked immutable/idempotent reversal events and balanced postings. Do not repurpose migration 122 or infer that one refund event settles all four scopes.
+
+**Preservation:** retain deposit snapshots, refund events and historical reversal journals unchanged. No refund execution, payout, credit restoration or netting is authorized by this register entry.
