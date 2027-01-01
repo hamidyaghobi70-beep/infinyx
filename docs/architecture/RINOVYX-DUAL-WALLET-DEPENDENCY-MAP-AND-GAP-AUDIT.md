@@ -343,3 +343,46 @@ PR #365 and #381 both propose a different migration numbered 202. PR #365 and #4
 ### 16.3 Additional architecture document
 
 PR #430 (`docs/rinovyx-dual-wallet-target-architecture-20270101`, head `6db5bc800c79bf5bb60a8290fbdedb6bc64819f2`) adds a concise target architecture ADR and implementation plan. It is draft and based on current main. It is complementary to this source-level dependency map, not evidence of implementation. Its unresolved buyer-credit capture trigger is retained as an explicit product decision; seller acceptance is already the commission assessment trigger, but must not be assumed to settle the separate credit-capture question.
+
+
+## 15. Order confirmation and OFG-02 active-path recheck
+
+The current `main` source was re-opened after the initial wallet gap audit. The distinction is important: OFG-02 is not wholly absent; its calculation and immutable evidence foundations exist, but the active order-confirmation API does not use the complete calculation path.
+
+### 15.1 Existing OFG-02 foundations
+
+- `src/domain/rinovyx-order-financial-calculation.ts` contains a pure deterministic calculation kernel using integer `bigint` arithmetic, explicit calculation/discount policy versions, largest-remainder discount allocation, and explicit tax/shipping/other component evidence states. Unknown or conflicted components fail closed.
+- Migration 047 adds immutable order financial snapshot headers and a pre-confirmation requirement.
+- Migration 048 adds item-level net-merchandise allocations, discount evaluations and allocations, charge components, calculation audit evidence and append-only validation.
+- Migration 049 binds newly recorded receipts and commission assessments to snapshot/calculation provenance and validates OFG-02 commission basis against item-level net-merchandise allocations.
+- The historical OFG-02 implementation progress record reports successful typecheck/build and disposable PostgreSQL migration/integration runs for its bounded persistence work. It explicitly does not establish authenticated order-confirmation E2E integration, trusted production evidence sources, or live commission activation.
+
+### 15.2 Active confirmation route still writes legacy snapshots
+
+The current `src/api/rinovyx-order-router.ts` confirmation transaction:
+- locks a draft order and checks the existing state-transition and inventory capabilities;
+- retains a storefront-only legacy deposit verification dependency and requires seller receiving details;
+- requires the storefront caller to acknowledge `confirmSubtotalOnly: true`;
+- inserts `legacy-subtotal-only-v1` snapshot data, with discount/tax/shipping/other charges set to zero;
+- for storefront orders, inserts per-item allocations with zero discount but still labels them `legacy-subtotal-only-v1`;
+- transitions the order to confirmed in the same transaction.
+
+It does **not** call the OFG-02 deterministic calculation kernel or trusted evidence adapter, does not establish authoritative discount/tax/shipping/other-charge evidence, and does not assess the approved seller-paid 7% commission at seller acceptance.
+
+Therefore, the active API's legacy snapshot must not be described as a complete OFG-02 snapshot. The kernel and migrations are foundations, not evidence that the live order flow uses them.
+
+### 15.3 Commercial comment drift
+
+The route's disabled `/payment-receipt` endpoint returns HTTP 410 with `seller_payment_receipt_not_in_v1`, which is fail-closed. Its adjacent source comment nevertheless says the V1 7% RINOVYX service fee is buyer-paid. That wording conflicts with the current approved seller-paid 7% commission contract and should be corrected in a dedicated source-cleanup change. This is a stale comment, not evidence that the disabled endpoint is active.
+
+### 15.4 Required cutover sequence
+
+1. Remove the storefront deposit verification dependency only as part of an authorized, tested checkout cutover; do not simply bypass the guard.
+2. Establish trusted, versioned discount and charge evidence sources and wire the pure calculation kernel through the trusted input adapter.
+3. Persist OFG-02 child evidence before the immutable header, preserving tenant/order locks and append-only constraints.
+4. Add the immutable canonical buyer identity binding to the order transaction before wallet reservation/redemption is permitted.
+5. Assess the seller-paid 7% commission exactly once at seller acceptance from the persisted net-merchandise snapshot, excluding tax and shipping; use a database-enforced idempotency key and a separately approved policy version.
+6. Integrate wallet redemption as a separate atomic financial event; never treat RINOVYX-funded credit as seller discount and never net seller redemption payable against commission debt automatically.
+7. Preserve legacy snapshots and assessments as historical evidence; do not rewrite them or silently reinterpret zero components as known-zero evidence.
+
+**Release gate:** no buyer wallet credit, seller redemption receivable or seller-paid commission assessment may be activated by simply switching the legacy route to a new version string. The evidence source, transaction ordering, identity, RLS, idempotency, accounting postings and end-to-end tests must all be present.
