@@ -769,7 +769,7 @@ The storefront UI has a quote request and an order-intent request. It does not c
 - Seller order confirmation locks the draft order and, when a legacy deposit snapshot exists, refuses confirmation unless the latest deposit ledger event is `deposit_verified`.
 - Only after seller confirmation does migration 130's `rinovyx_get_buyer_seller_receiving_instructions` return the immutable seller card/IBAN/cash-on-handoff snapshot to the buyer's order-bound token. The storefront's "show seller payment method / remaining 93%" control is therefore downstream of seller acceptance.
 - With the public UI explicitly saying not to pay and no declaration UI, the normal user path cannot satisfy the deposit gate. A direct API declaration plus manual finance review can theoretically move the legacy order forward, but that is not exposed as the ordinary storefront flow.
-- Seller payment instructions are not payment evidence. The seller receipt POST is 410; the buyer receipt-evidence upload can only happen after order confirmation/fulfilment and is marked `submitted_unverified`. Neither is the new seller-paid commission assessment path.
+- Seller payment instructions are not payment evidence. The seller payment-receipt POST is 410. The buyer receipt-evidence and confirm-receipt route family is intercepted by an earlier `router.use` fail-closed middleware and returns HTTP 404; the later upload/read handlers are unreachable. There is no active buyer receipt-evidence or buyer receipt-confirmation path in current V1. Neither legacy receipt path is the new seller-paid commission assessment.
 
 **Finding:** The public legacy checkout is not an end-to-end live payment journey. It can create draft orders and deposit snapshots, but the user-facing flow says payment is disabled, while backend-only manual deposit review and seller payment-instruction routes remain. Keep it blocked and do not present it as the approved checkout.
 
@@ -782,6 +782,14 @@ The storefront UI has a quote request and an order-intent request. It does not c
 - The seller receiving-instructions endpoint only checks that the order is confirmed/fulfilled and that an order-bound token is valid; it does not prove that the buyer has paid.
 
 **Required policy decision before replacement:** explicitly decide whether seller acceptance happens before or after buyer payment, and what verifiable event authorizes release of buyer phone/address. If payment remains direct/manual, define the evidence/attestation and dispute boundary; do not silently treat seller acceptance, seller bank details viewed, buyer receipt upload, or an unverified seller assertion as proof of payment.
+
+
+
+### 30.5 Seller panel policy copy and acceptance controls are stale
+
+`public/index.html` still displays the buyer-paid 7% / seller-direct 93% model and states that payment is disabled and no money should be transferred. It also contains a commission-policy acceptance panel. Its script requests `GET /commission/policy` and attempts `POST /commission/policy/accept`; current commission-router middleware returns HTTP 410 for both routes. The failed policy load leaves `commissionPolicy=null`, and the UI deliberately disables acceptance with a message that no matching policy version is published. The same panel still contains old seller receivable/statement/payment-submission UI and old buyer-paid explanations.
+
+**Finding:** this is not merely stale documentation. The seller-facing application still communicates the superseded buyer-paid model, while the corresponding policy read/accept APIs are fail-closed. Do not re-enable those APIs to make the old UI work. Replace the visible policy copy and controls as part of the coordinated seller-paid 7% acceptance-at-order-acceptance cutover, and ensure the UI binds only to the new versioned policy.
 
 ### 30.4 Dormant direct-settlement database path is not a ready replacement
 
