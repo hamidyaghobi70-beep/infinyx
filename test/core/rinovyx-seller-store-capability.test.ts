@@ -305,19 +305,21 @@ describe("RINOVYX Core seller-store capability", () => {
       db.pool,
       principal,
       "tenant-a",
-      transaction => capability.port.readProducts(transaction, principal, false)
+      transaction => capability.port.readProducts(transaction, principal, false, { limit: 50, cursor: null })
     );
 
-    expect(products).toHaveLength(1);
-    expect(products[0]).toMatchObject({
+    expect(products.products).toHaveLength(1);
+    expect(products.nextCursor).toBeNull();
+    expect(products.products[0]).toMatchObject({
       product_id: "00000000-0000-4000-8000-000000000101",
       name: "Handmade item",
       price_minor_units: "125000",
       currency_code: "IRR"
     });
     const query = db.calls.find(call => call.sql.includes("FROM products p"));
-    expect(query?.values).toEqual(["tenant-a", false]);
-    expect(query?.sql).not.toContain("LIMIT");
+    expect(query?.values).toEqual(["tenant-a", false, null, null, 51]);
+    expect(query?.sql).toContain("LIMIT $5");
+    expect(query?.sql).toContain("p.created_at, p.product_id) <");
     expect(query?.sql).toContain("ORDER BY p.created_at DESC, p.product_id DESC");
     expect(db.releaseCount).toBe(1);
 
