@@ -919,3 +919,19 @@ The Render backend preview service is deployed from `preview/rinovyx-full-platfo
 The current-main public storefront router mounts `rejectLegacyBuyerReceiptFlow` before the legacy receipt evidence and confirmation handlers, and `rejectLegacyBuyerTokenFlow` before the legacy buyer order-status handler. These middleware return HTTP 404 before storage or database access. Migration 080 separately revokes runtime/public EXECUTE on the legacy buyer receipt evidence/confirmation functions; the security integration test verifies the intended runtime roles cannot execute them.
 
 The handlers remain in source below the middleware for compatibility/history, but they are not active V1 endpoints. This is consistent with the current product boundary: buyer-to-seller payment is direct, and RINOVYX does not custody or verify buyer payment receipts. Preserve historical evidence rows, immutable events and private-object retention provenance. Do not re-enable these routes or grant their database functions to runtime roles; any eventual removal must follow retention and migration-lineage review.
+
+
+## 38. Live staging function ACLs confirm buyer-deposit model is the callable path
+
+A read-only privilege query against the populated Neon staging database found that both `infinyx_app` and `rinovyx_runtime` can EXECUTE:
+- `rinovyx_submit_encrypted_deposit_order_intent(...)`
+- `rinovyx_submit_buyer_deposit_payment_declaration(...)`
+- `rinovyx_get_buyer_seller_receiving_instructions(bytea)`
+- `rinovyx_get_storefront_buyer_contact_ciphertext(text,uuid)`
+- `rinovyx_get_storefront_buyer_shipping_details_ciphertext(text,uuid)`
+
+Both roles lack EXECUTE on every inspected overload of `rinovyx_submit_encrypted_direct_settlement_order_intent(...)`.
+
+**Finding:** The staging database's callable order-intent path is the old buyer-deposit model; the direct-settlement database functions are privilege-retired. This is stronger evidence than schema presence alone. It does not prove a live buyer payment journey: the public UI says payment is disabled and tells buyers not to transfer funds, the declaration endpoint has no in-repo browser caller, and manual finance review is required. It does prove that the old deposit writer/declaration/contact-read functions remain executable by the intended runtime roles.
+
+Do not wire the dormant direct-settlement functions back into runtime by copying grants. Do not treat the current deposit functions as implementation of the approved seller-paid 7% commission model. A coordinated forward-only migration and API cutover must replace these ACLs and routes only after migration lineage and contact-release policy are resolved.
