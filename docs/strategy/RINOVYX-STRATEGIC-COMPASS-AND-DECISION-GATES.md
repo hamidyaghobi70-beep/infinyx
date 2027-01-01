@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — FINANCIAL DIRECTION.** The buyer-paid 7% order-service fee / 93% seller remainder described below is superseded. Current target: seller-paid flat 7% commission on final discounted merchandise value, excluding tax/shipping, assessed once at seller acceptance; buyer pays seller directly; RINOVYX-funded buyer credit is a separate platform liability with a distinct seller receivable. Preserve strategic and historical context, but do not use this document's old financial flow as implementation authority. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx).
+
 # RINOVYX Strategic Compass — North Star, Priorities & Decision Gates
 
 **Status:** ACTIVE — GOVERNING PRODUCT AND ENGINEERING DIRECTION  
