@@ -834,3 +834,16 @@ The staging lineage's migrations 159 and 198 do not equal current main migration
 - The stronger current-main migration 132 (revoke delivery endpoints, remove the trigger and replace auto-confirm/settlement routines with fail-closed no-ops) is absent from the staging lineage and has not been applied.
 
 **Finding:** The staging lineage has partially disabled automatic deadline processing but retains the buyer two-hour response policy and related DB/API/UI objects. This conflicts with the current approved direction that RINOVYX does not manage delivery deadlines or delivery disputes. The worker restriction is not equivalent to retiring the workflow. Preserve historical rows/events, but do not expose or re-enable the old buyer response path. Resolve the migration-prefix collision through a reviewed new migration on the reconciled lineage; never apply current-main migration 132 blindly.
+
+
+## 34. Neon migration/runtime identity split — verified privilege gap
+
+Read-only inspection of the populated staging database confirms:
+- `rinovyx_app` is a LOGIN role with `CREATEDB`, `CREATEROLE`, `REPLICATION` and `BYPASSRLS` attributes, and is a member of `neon_superuser` plus multiple narrowly scoped executor roles. It is a privileged migration identity, not a safe application runtime identity.
+- `infinyx_app` is a NOLOGIN group. `rinovyx_runtime` is a restricted LOGIN role, inherits `infinyx_app`, and has no superuser/createdb/createrole/replication/bypassrls attributes.
+- No dedicated `rinovyx_migrator` role exists.
+- The staging migration operations document identifies the configured `RINOVYX_STAGING_DATABASE_URL` GitHub secret as using `rinovyx_app`; the secret value was not read. The migration workflow documentation itself says a dedicated least-privilege migration identity has not been provisioned and migration execution is blocked.
+- `rinovyx_runtime` currently lacks SELECT on `user_account_security`, `user_external_identities`, `user_external_identity_lifecycle`, `user_account_session_revocation_outbox` and `identity_session_revocation_outbox`; it also lacks SELECT/INSERT/UPDATE on `web_sessions` and SELECT/INSERT/UPDATE/DELETE on `web_login_transactions`.
+- The session-store source directly inserts, selects and updates `web_sessions` and reads the identity/security/outbox tables. The helper functions `user_session_security_generation_matches` and `lock_active_external_identity_lifecycle` are executable by `rinovyx_runtime`, but that alone does not replace the missing table privileges.
+
+**Finding:** The restricted runtime identity is not yet provisioned with the OIDC/session ACL contract in the integration branch's pending migration 201. The current main migration 201 is a different migration and cannot be substituted. Conversely, using `rinovyx_app` for application traffic would expose a highly privileged migration identity. Do not run the staging migration workflow or point Render at the privileged identity. Provision and independently verify a dedicated migration login and the exact runtime grants on the reconciled migration lineage first.
