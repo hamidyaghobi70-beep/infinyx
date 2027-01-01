@@ -268,3 +268,6 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 **Replacement:** Current-main target is the seller-acceptance commission assessment plus the separate buyer RINOVYX-funded credit and seller redemption receivable model. Current implementation remains staged: PR #428 is a pure in-memory reducer; no persistent wallet schema or production assessment integration is approved.
 
 **Data/dependency preservation:** Keep all historical migrations, immutable wallet/fee-checkout events, journal evidence, policy acceptance records, order snapshots and buyer contact consent records intact. Do not renumber, delete, replay into main, or cherry-pick the candidate migration chain. Reconcile actual deployed DB history before any new forward-only migration.
+
+
+**Migration-number collision:** Current main already uses `201_session_revocation_executor_least_privilege.cjs`, while this candidate uses `201_rinovyx_runtime_oidc_session_acl.cjs`. Candidate migrations 201–204 must not be cherry-picked, copied, renamed or renumbered into main. Reconcile deployed migration history and re-author any still-required behavior under a newly inventoried forward-only mainline migration prefix.
