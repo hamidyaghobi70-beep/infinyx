@@ -125,7 +125,7 @@ Required order flow:
 3. Seller acceptance transaction atomically changes the order state, records acceptance evidence, assesses commission exactly once from trusted net-merchandise allocations, and emits a durable outbox event.
 4. Commission assessment must use the same currency/exponent as the order snapshot and retain the exact policy/calculation version.
 5. Existing fulfilled + seller-receipt commission assessment must be retired from the active path only after a compatibility plan and historical-data preservation review. Historical assessments must not be recalculated or rewritten.
-6. Existing buyer-paid 7% service-fee/deposit paths must remain blocked and be marked superseded; they must not be silently re-enabled.
+6. Current main still exposes buyer-paid V6 policy acceptance and a reachable buyer-paid deposit order-intent route. Payment is disabled, but draft order intents and deposit snapshots can be created. These paths are not yet blocked or retired; they must be replaced by a versioned seller-paid checkout cutover and proven unreachable for new orders before wallet integration or any payment activation.
 
 ## 7. Required persistence components (conceptual, names provisional)
 
