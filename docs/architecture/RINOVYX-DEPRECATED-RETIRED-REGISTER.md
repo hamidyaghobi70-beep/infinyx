@@ -196,3 +196,20 @@ The buyer receipt-evidence/confirm-receipt route family is blocked by an earlier
 On the populated staging database, `rinovyx_app` is a LOGIN role with CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS attributes and membership in `neon_superuser` plus scoped executor roles. It is privileged migration-only. `infinyx_app` is NOLOGIN; `rinovyx_runtime` is restricted LOGIN and inherits the app group. No dedicated `rinovyx_migrator` role exists. The staging operations document identifies the configured `RINOVYX_STAGING_DATABASE_URL` secret as using `rinovyx_app`; the secret value was not accessed.
 
 The restricted runtime role currently lacks the table privileges required by `src/web/session-store.ts` for web session and OIDC identity/security reads/writes. Integration-lineage migration 201 is intended to grant these exact ACLs but is pending; current-main migration 201 is a different migration. Do not run migrations or use `rinovyx_app` as runtime until migration lineage, a dedicated migration login, secret configuration and runtime ACLs are reconciled and independently verified.
+
+
+## 25. Legacy buyer receipt evidence/token HTTP and database functions — fail-closed V1 retirement
+
+**Status:** RETIRED FROM V1 PUBLIC FLOW / SOURCE AND HISTORICAL DATA PRESERVED.
+
+Current main keeps the legacy routes in `src/api/rinovyx-public-storefront-router.ts` for source compatibility, but middleware `rejectLegacyBuyerReceiptFlow` and `rejectLegacyBuyerTokenFlow` returns HTTP 404 before storage or database access for:
+- `POST /api/public/storefront/orders/receipt-evidence`
+- `GET /api/public/storefront/orders/receipt-evidence/:evidenceId`
+- `POST /api/public/storefront/orders/confirm-receipt`
+- `GET /api/public/storefront/orders/status`
+
+Migration 080 revokes application/public EXECUTE access to the legacy buyer receipt evidence/confirmation database functions; the integration security test verifies the runtime roles cannot execute the retired evidence functions. The current code comments explicitly state that buyer-to-seller payment receipts are not submitted to or verified by RINOVYX in V1.
+
+**Replacement:** buyer pays the seller directly; RINOVYX does not custody, verify or adjudicate buyer-to-seller payment receipts in this V1 model. This does not authorize a new payment gateway, bank integration or automated settlement.
+
+**Preserve:** historical receipt evidence rows, immutable event history, private object retention/cleanup evidence, migration 049 provenance and the database functions/tables until a separate retention/deletion and migration-lineage review proves safe removal. Do not re-enable the routes or grant the legacy functions to runtime roles.
