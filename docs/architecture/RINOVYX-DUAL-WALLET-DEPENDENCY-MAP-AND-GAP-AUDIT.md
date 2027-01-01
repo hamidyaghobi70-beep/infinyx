@@ -1000,7 +1000,7 @@ Current order-entry routes have different actors and identities:
 
 ## 43. Buyer-debt reducer no longer applies purchase credit during assessment
 
-An earlier PR #428 reducer revision accepted `buyer_debt_assessed.creditAppliedMinorUnits` and could reduce buyer available credit during debt assessment without authorization evidence. The latest PR #428 head `ca34d032aee400f54884f5ce4aaa2ba17e788d15` removes that field entirely.
+An earlier PR #428 reducer revision accepted `buyer_debt_assessed.creditAppliedMinorUnits` and could reduce buyer available credit during debt assessment without authorization evidence. The latest PR #428 head `281284806cc0ad2ef2028c0d15c1a4f5be5909df` removes that field entirely and also removes the now-unused credit-application error code.
 
 The latest source/test pair now records the full assessed debt amount, leaves buyer available credit unchanged, derives the new-order block separately from assessed debt versus usable credit, and tests that a buyer with 100,000 units of credit retains that credit after a 250,000-unit debt assessment while new orders are blocked.
 
