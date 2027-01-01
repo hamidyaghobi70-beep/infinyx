@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — DECEMBER 20 AMENDMENT.** The founder-approved December 20 financial amendment below (buyer-paid 7% refundable deposit, 93% seller remainder, two-hour delivery objection window and related deposit settlement) has been superseded by the January 2027 financial decisions. Current target: seller-paid flat 7% commission on final discounted merchandise value, excluding tax/shipping, assessed once at seller acceptance; buyer pays seller directly; RINOVYX-funded buyer credit is a separate non-cash liability and creates a distinct seller receivable when redeemed. No RINOVYX-managed two-hour delivery deadline applies. Preserve the December decision chronology; do not silently rewrite it or use it as current implementation authority. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX Founder Financial Decision Brief
 **ID:** RINOVYX-FOUNDER-FIN-DECISIONS-001 | **Revision:** R0.1.0
 **Status:** AMENDED — FOUNDER-APPROVED V1 FINANCIAL MODEL RECORDED 2026-12-20
