@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL FINANCIAL CONTRACT.** This contract describes the December 2026 buyer-paid refundable 7% deposit and delivery-confirmation settlement model. It is not the operative January 2027 model. The current approved target is a seller-paid flat 7% commission on final discounted merchandise value (tax/shipping excluded), assessed once at seller acceptance; buyer merchandise payment is direct to the seller, and RINOVYX-funded buyer credit is accounted separately with a seller receivable. No two-hour RINOVYX-managed delivery deadline applies. Preserve this contract and its implementation evidence for history; do not use it to implement or activate current financial flows. Current target/gap review: [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430) (both draft/unmerged).
+
 # RINOVYX V1 — Buyer Deposit Bank Reconciliation and Commission Settlement Contract
 
 **Revision:** 0.3.0  
