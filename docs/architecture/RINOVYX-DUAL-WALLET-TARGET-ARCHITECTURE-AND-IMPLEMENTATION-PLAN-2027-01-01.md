@@ -1,4 +1,4 @@
-# RINOVYX Seller Commission Wallet — Target Architecture
+# RINOVYX Seller Commission Wallet — Target Architecture and Suspension Policy
 
 **Status:** DRAFT — target architecture; design only, not an implementation or financial activation authorization  
 **Date:** 2027-01-02  
@@ -35,6 +35,14 @@ The account exposes separate derived totals:
 
 Do not represent an outstanding commission amount as cash held by RINOVYX. Do not expose withdraw, transfer, redeem or buyer-credit functionality.
 
+### 3.1 Outstanding commission cap and suspension
+
+The maximum cumulative outstanding commission balance is **2,000,000 toman (20,000,000 IRR)** per seller tenant and currency. It is not a per-settlement limit.
+
+The order-acceptance gate must calculate projected outstanding commission before committing acceptance. If the projected balance would exceed the cap, acceptance is rejected, a cap warning is shown, and new order acceptance is suspended. If an accepted order brings the balance exactly to the cap, that order is accepted and posted, then further order acceptance is suspended. This prevents the balance from exceeding the cap.
+
+Suspension is deliberately narrow: block new order acceptance only. Keep authentication, seller panel, wallet and history, existing orders, and order follow-up accessible. After payment is received and an authorized RINOVYX operator verifies and records it, recompute outstanding commission; reinstate acceptance only if the balance is below the cap. Payment submission alone never clears the suspension. Every warning, suspension, payment verification and reinstatement must be auditable and idempotent.
+
 ## 4. Seller acceptance posting
 
 The order acceptance service must, in one database transaction:
@@ -69,8 +77,8 @@ The current legacy order confirmation/storefront flow must be reconciled before 
 - Append-only ledger, unique idempotency and balanced journal.
 - Currency precision and rounding rule.
 - Approved payment-confirmation workflow before any "paid" status or payment UI.
-- Approved scope for the 2,000,000-toman cap; do not assume it is a commission-wallet limit.
+- Enforce the approved 2,000,000-toman cumulative outstanding commission cap and narrow suspension gate.
 - Full migration lineage reconciliation and exact-head CI.
 - Adversarial tenant, replay, concurrency and rollback tests.
 
-**Decision:** Seller commission wallet only for RM10. Buyer wallet and seller credit-redemption payable are excluded. No runtime or database behavior is changed by this ADR.
+**Decision:** Seller commission wallet only for RM10. Buyer wallet and seller credit-redemption payable are excluded. The 2,000,000-toman maximum cumulative outstanding commission balance and new-order-only suspension behavior are approved. No runtime or database behavior is changed by this ADR.
