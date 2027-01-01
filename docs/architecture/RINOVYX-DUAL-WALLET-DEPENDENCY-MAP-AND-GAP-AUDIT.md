@@ -1070,3 +1070,62 @@ A direct migration-tree comparison confirms a hard integration collision:
 - PR #381 remains Draft/open/unmerged. Do not interpret a successful isolated candidate run as a passing integration against current main or the deployed staging branch.
 
 **Disposition:** retain PR #381 and PR #388 as historical review artifacts. No merge, cherry-pick or migration application from this candidate lineage.
+
+
+## 31. Persistent Neon staging lineage and legacy financial schema — read-only verification
+
+### 31.1 Exact database lineage
+
+The connected Neon staging target was re-read without writes:
+- Project `still-star-62000138`, branch `br-winter-queen-bglz74wu`, database `rinovyx_test`.
+- `public.pgmigrations` contains **195 applied migration rows**. Its latest applied migration is `199_rinovyx_bind_seller_referral_to_authenticated_context` (2026-12-25). The table's internal maximum `id` is 230; this is a row identifier, not the migration count or migration prefix.
+- The staging database's applied migration names through 199 exactly match the historical branch `docs/rinovyx-neon-staging-audit-20261226`. That branch contains migrations 200–204, none of which is applied in this database.
+- Main currently has a different file at prefix 132: `132_rinovyx_retire_delivery_deadline_workflow.cjs`. The staging database instead has the historical `132_rinovyx_unknown_attribution_order_intents`. Therefore the database and current main do not share one identical migration-file lineage at prefix 132. Do not infer that main's migration 132 retirement has run in staging.
+- The old staging branch's migration 201 is `201_rinovyx_runtime_oidc_session_acl.cjs`; the staging DB has not applied it. This remains the previously recorded runtime OIDC/session privilege blocker.
+
+This is a branch-lineage reconciliation requirement, not permission to renumber or rewrite any applied migration. Before applying main's migration 132 or any later migration to this persistent database, rehearse the exact ordered candidate set against a disposable clone of this exact schema/ledger and review the resulting diff. Do not assume a numeric prefix alone establishes equivalence.
+
+### 31.2 Delivery workflow: partially restricted, not fully retired in staging
+
+The staging DB confirms:
+- Migration 159 revoked application execution of the seller deadline-extension and overdue-delivery operations.
+- Migration 198 revoked PUBLIC, `infinyx_app`, and `rinovyx_runtime` execution of `rinovyx_auto_confirm_expired_delivery_windows(integer)`; both app and runtime checks currently return false.
+- The buyer response function `rinovyx_submit_buyer_delivery_response(bytea,text,text)` remains executable by the app/runtime group and still contains the two-hour deadline transition logic.
+- The delivery-settlement trigger `rinovyx_delivery_commission_settlement` still exists and is enabled. Its trigger function remains present. However, its called `rinovyx_try_settle_commission(text,uuid)` function currently only locks the order and checks whether a `commission_settlement` journal batch already exists; it does not create a settlement. The auto-confirm and settlement worker functions are not executable by app/runtime.
+- The staging DB currently has zero delivery-confirmation workflow rows.
+
+**Disposition:** the automatic deadline worker and delivery-settlement worker are restricted, and the trigger's current callee is a journal-existence check, but the two-hour buyer response endpoint and enabled legacy trigger remain in schema. This is not equivalent to main migration 132's full retirement (revokes buyer-response execution, drops the trigger/function, and replaces old routines with fail-closed no-ops). The main migration 132 has not been applied to this database. Preserve historical evidence; do not re-enable any legacy worker.
+
+### 31.3 Direct-settlement writers are schema-retained but runtime-revoked
+
+The staging DB has applied migration 188. Catalog ACL inspection confirms:
+- All inspected direct-settlement writer overloads have no EXECUTE permission for `infinyx_app` or `rinovyx_runtime`.
+- The deposit-based `rinovyx_submit_storefront_order_intent_with_attribution` wrapper remains executable by the application group.
+- Direct-settlement functions remain in schema for historical compatibility, but they are not an available runtime replacement path.
+
+This supersedes any interpretation that the older direct-settlement functions are merely dormant but callable. They are retained and explicitly revoked from runtime roles.
+
+### 31.4 Buyer contact disclosure migration 204 is pending
+
+The staging DB has not applied `204_rinovyx_deposit_buyer_contact_disclosure_gate`. Current deployed function definitions therefore must not be described as if migration 204's new gate is active. Migration 204, when separately rehearsed and approved, changes the contact read boundary:
+- buyer name/phone disclosure for deposit-v1 orders requires explicit deposit verification and accepted deposit terms;
+- shipping disclosure for deposit-v1 orders requires a verified deposit, accepted terms, consent timestamp and non-cancelled eligible order;
+- the legacy direct-settlement shipping branch remains in the function definition but its order-intent writers are revoked from runtime by migration 188.
+
+Until 204 is applied through a reviewed lineage-compatible sequence, the currently deployed staging disclosure behavior is the earlier function version. The source branch's intended future rule and the staging database's actual rule must remain separately labelled.
+
+### 31.5 Existing wallet and fee-checkout tables are legacy buyer-paid infrastructure
+
+The staging schema contains buyer wallet, reservation, platform-wallet journal, buyer-fee checkout, and seller commission tables. Catalog counts currently show zero rows in:
+- buyer wallets and buyer wallet ledger;
+- buyer wallet reservations;
+- buyer fee checkouts and checkout events;
+- platform wallet journal batches and lines.
+
+The historical buyer-wallet design (migration 172) is buyer-owned/global and supports buyer fee-credit entries, but it is not the newly designed dual-wallet ledger. The related buyer fee-checkout sequence (migrations 181–186) implements the former buyer-paid fee plus cash-remainder declaration/reconciliation workflow and bridges into legacy seller acceptance/delivery flow. It is not the approved seller-paid flat 7% commission-at-acceptance policy. Existing tables and historical policy records must not be silently repurposed as the new seller receivable or dual-wallet ledger.
+
+No seller-receivable-specific wallet table was found in the inspected schema. The new dual-wallet projection in PR #428 remains in-memory only; it is not backed by these legacy tables. A future persistence design must explicitly map or supersede old buyer-paid infrastructure, preserve immutable historical records, and keep buyer-credit liability, seller redemption payable, and seller commission receivable as distinct accounts.
+
+### 31.6 Staging policy records are historical and immutable
+
+The staging commission policy table contains V1 and earlier policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 (which adds the next historical wording/policy version) is pending. These records document historical buyer-paid/deposit and legacy seller terms. Their presence is not evidence that the approved seller-paid 7% net-of-seller-discount basis or seller-acceptance assessment trigger is implemented. Do not update historical policy rows or reinterpret their acceptance records in place.
