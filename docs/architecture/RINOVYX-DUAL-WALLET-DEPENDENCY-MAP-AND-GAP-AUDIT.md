@@ -27,7 +27,7 @@ The key risk is not merely missing wallet tables. Existing order/commission path
 | Double-entry journal | `migrations/121_rinovyx_automated_double_entry_accounting.cjs`, 122, 124, 127, 131 | Journal batches/lines tied to tenant/order/deposit-era flows | New global buyer-credit, seller-redemption receivable and commission domains need explicit account ownership and balancing rules | Not safe to repurpose as global cross-tenant wallet |
 | Platform finance/admin review | `migrations/039_rinovyx_platform_staff_authorization.cjs`, `migrations/119_rinovyx_platform_customer_case_read_review.cjs`, `migrations/131_rinovyx_manual_deposit_admin_review.cjs` | Privileged staff roles and audited case review | Grant/revoke credit, debt assessment, exception review and settlement evidence need dedicated permissions and immutable audit | Existing case-review patterns may be reusable after review; deposit-specific actions are not wallet operations |
 | Runtime and migration order | Migration tree through `201_session_revocation_executor_least_privilege.cjs`, migration runner and CI | Current migration sequence is non-contiguous; 201 is latest in main | New migration number and compatibility plan must be selected from current runner/tree, not guessed | Do not assume 202 until migration runner and branch inventory are checked |
-| Tests and CI | `test/security/postgres-rls.integration.test.ts`, `test/security/rinovyx-automated-accounting.integration.test.ts`, order/commission tests, CI workflows | Existing tenant isolation and legacy finance test coverage | Add concurrency, double-entry balance, identity-linking, wallet lifecycle, refund and cross-tenant tests | PR #428 CI run 53155596453 was still queued at last check; no successful exact-head CI claim |
+| Tests and CI | `test/security/postgres-rls.integration.test.ts`, `test/security/rinovyx-automated-accounting.integration.test.ts`, order/commission tests, CI workflows | Existing tenant isolation and legacy finance test coverage | Add concurrency, double-entry balance, identity-linking, wallet lifecycle, refund and cross-tenant tests | PR #428 CI run 53155596453 completed successfully across all nine jobs on the checked head; this validates the current partial reducer/test branch only, not persistent wallet readiness |
 
 ## 3. Critical source findings
 
@@ -122,3 +122,35 @@ Therefore migration 132 is evidence that delivery automation was retired, not ev
 ## 8. Evidence discipline
 
 This map records findings at the stated `main` SHA. Every implementation PR must refresh the map against its exact base/head and attach file-level test evidence. Existing docs, tests, schemas or function names alone do not prove runtime activation or production readiness.
+
+
+## 9. Identity foundation and BFF follow-up audit
+
+The identity foundation was inspected directly through migrations 004–016 and the current web authentication path.
+
+### 9.1 What exists
+
+- Migration 004 creates global internal `users` and immutable `user_external_identities`. An external identity is uniquely keyed by `(issuer, subject)`; it does not store a verified buyer phone or email ownership record.
+- Migration 005 adds nullable `tenant_memberships.internal_user_id` with a consistency check against the legacy membership user key. This maps platform users to tenant memberships; it is not a buyer wallet registry.
+- Migrations 006–007 create server-side web sessions and short-lived OIDC login transactions.
+- Migrations 008 and 012 add lifecycle states and append-only audit histories for external identities and internal accounts.
+- Migrations 009–011 add identity security transaction/step-up grant tables and append-only link/unlink audit structures.
+- Migrations 013–015 add durable session-revocation outboxes and database-owned completion functions. Migration 016 adds a durable session refresh reservation.
+- The OIDC BFF in `src/web/security-bff.ts` dispatches only `/auth/login`, `/auth/callback`, `/auth/session`, and `/auth/logout`. The callback resolves an already-registered `(issuer, subject)` to an internal `user_id`, checks account and identity lifecycle, and creates a web session.
+- `src/web/session-store.ts` rechecks account status, external identity lifecycle/version, session-security generation and pending revocation state on session operations.
+
+### 9.2 What this does not establish
+
+- No buyer-owned verified mobile registry, OTP challenge, contact-point ownership lifecycle, or buyer-specific recovery path was found in the reviewed migrations 004–016 and BFF/session code.
+- No guest checkout linking flow was found in the BFF dispatch surface. Public storefront order intents remain a separate flow and do not become a global buyer identity merely because encrypted contact data is collected.
+- The presence of identity-link and account-recovery tables does not by itself prove that a complete runtime workflow is wired. The reviewed BFF exposes no identity-link, identity-unlink or account-recovery endpoint; no active consumer was found in the inspected authentication modules.
+- Existing OIDC login authenticates an external `issuer/subject` pair already linked to an internal user. It does not prove that a phone number supplied at storefront checkout belongs to that user.
+- Seller membership mapping and seller acceptance phone/OTP evidence must not be reused as buyer identity proof.
+
+### 9.3 Wallet implementation consequence
+
+The wallet must not infer buyer ownership from a seller-local `customer_id`, a matching phone string, encrypted contact presence, seller OTP evidence, or an unverified guest claim. Before wallet persistence is connected to orders, the design must specify a buyer-owned verification challenge, secure guest-order claim/link protocol, ambiguity and account-collision handling, recovery and revocation semantics, and an immutable audit trail. Existing `users` and `user_external_identities` may serve as the canonical account anchor only after that buyer verification/linking contract is implemented and tested.
+
+## 10. CI status refresh
+
+Workflow run `53155596453` for PR #428 completed successfully. All nine jobs succeeded, including PostgreSQL historical migration upgrade, PostgreSQL RLS integration, Keycloak OIDC/BFF interoperability, dependency security audit, and Ubuntu/Windows/macOS verification. This is evidence for the exact PR #428 head tested by that run; it does not establish that the reducer is a persistent ledger or that the wallet is production-ready.
