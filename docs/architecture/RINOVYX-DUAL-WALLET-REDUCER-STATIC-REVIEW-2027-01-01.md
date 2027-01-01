@@ -2,7 +2,7 @@
 
 **Review date:** 2027-01-01  
 **Reviewed branch:** `feat/rinovyx-dual-wallet-ledger-core-20270101`  
-**Reviewed head:** `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`  
+**Reviewed head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`  
 **Files:** `src/core/rinovyx-dual-wallet.ts`, `test/core/rinovyx-dual-wallet.test.ts`  
 **Review type:** Static source review only. No local runtime execution or database persistence test was performed in this review.
 
@@ -236,3 +236,18 @@ This remains a pure reducer check. Seller-funded grants are not implemented and 
 The test suite was extended with invalid grant-source, zero-amount, malformed currency and blank-reservation-identifier payload cases. The latest test file blob was re-fetched from the branch and contains these cases. These remain source-level test additions until the current exact-head workflow completes.
 
 The latest workflow run is `53158239112`, attempt 2. At the last check, the security audit had succeeded, seven jobs were running and macOS verification was queued. No final CI conclusion is available yet.
+
+
+## 17. Current reducer head and exact-head CI
+
+**Current PR #428 head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`  
+**Source blob:** `a2e9fafcddaa9ce4ae60375c6fe3c0b3788a8a2b`  
+**Test blob:** `b17a428f9daa8c1f8cd274bff08d33134544b29b`
+
+The current source validates event object shape, supported event type, common identifier/currency/timestamp types, positive integer minor-unit amounts, reservation IDs, source references and reversal/settlement references. It rejects non-RINOVYX grant sources during runtime validation even when the grant is outside the buyer projection being rebuilt.
+
+The current test suite additionally covers invalid amount, malformed currency, blank reservation ID, null/unknown event payloads, duplicate source references, reservation identity mismatch, duplicate reservation IDs, duplicate debt/settlement/reversal references, and cross-order reuse of seller settlement evidence.
+
+**Exact-head CI:** run `53158239112` is in progress for this head. At last check, Ubuntu 24 and Dependency Security Audit had succeeded; the remaining jobs were running and macOS was queued. Do not call the current head passed until every required job completes successfully.
+
+The earlier cancelled runs apply to earlier heads and are not substitutes for this exact-head result.
