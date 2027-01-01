@@ -683,3 +683,41 @@ Before the public order path is considered V1-ready:
 6. Add adversarial tests for duplicate phones, changed phone numbers, shared household phones, guest retries, account recovery, cross-tenant same-buyer orders, unverified checkout, and buyer identity collision.
 
 Until these gates are implemented and tested, keep buyer debt enforcement, wallet redemption tied to global buyer identity, and public checkout cutover disabled.
+
+
+## 26. Buyer identity, guest order-intent and legacy deposit route — verified source trace (2027-01-01)
+
+### 26.1 Canonical identity exists, but public guest buyers are tenant-local customers
+
+- Migration 004 creates global `users(id)` and immutable `user_external_identities(user_id, issuer, subject)`, unique by OIDC issuer + subject.
+- The OIDC BFF callback resolves an already-existing active external identity and active account. It does not create a buyer user or link a storefront phone number to an account.
+- The reusable `src/web/bff-server.ts` declares identity-link route handler slots, but the actual production `src/web/security-bff.ts` dispatches only login, callback, session and logout routes. It does not expose or wire the identity-link handlers.
+- Migration 010 creates identity-link security audit/outbox structures, but these structures alone do not establish a production identity-link workflow.
+- Migration 052's public storefront order creation creates a new tenant-scoped `customers` row and an order associated with `customer_id`. It has no global `users.id` / buyer `user_id` foreign key.
+- Migration 066 encrypts/moves website buyer contact data into tenant-scoped private contact storage and masks the public customer record. This is privacy protection, not account verification or identity linking.
+- Public order-intent API validates the supplied phone's string shape and encrypts contact details; it does not perform buyer OTP verification, prove phone ownership, or attach a canonical global user ID.
+- Migration 108's `verified_phone_sha256`, `otp_event_id` and `identity_verification_ref` are fields on **seller acceptance of store deposit terms** (tenant + seller user), not buyer phone verification. They must not be reused as proof of a buyer's identity.
+
+**Finding:** Guest storefront orders currently have a tenant-local customer identity and encrypted contact data, not a verified global buyer identity. The current OIDC login path requires an existing identity record; no production buyer-phone-to-global-account linking workflow was found. Do not auto-merge customer records or enforce global buyer debt against an unverified phone.
+
+### 26.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
+
+- The public storefront page still renders legacy buyer-facing copy that says the buyer pays a 7% RINOVYX deposit/fee and pays the remaining 93% directly to the seller.
+- The public order-intent API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`.
+- That function creates a draft storefront order and immutable deposit snapshots. The API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, the 7% deposit amount and the seller remainder. Therefore it records an order intent; it does not itself receive or verify payment.
+- The separate deposit-payment-declaration route accepts a transfer reference and records a declaration with `bankVerificationStatus: pending`. This is not a live bank integration or proof of receipt.
+- Seller order confirmation checks a deposit snapshot and requires the latest relevant deposit ledger event to be `deposit_verified`; it also requires seller receiving details and an explicit `confirmSubtotalOnly: true` acknowledgement.
+- The order confirmation path then writes a `legacy-subtotal-only-v1` snapshot with discount, tax, shipping and other charges set to zero. It does not assess the approved seller-paid commission at acceptance.
+
+**Finding:** The buyer-paid 7% deposit model is not merely historical text. A legacy public order-intent/deposit declaration workflow remains wired and reachable, while real payment is disabled and the new seller-paid commission model is not wired. This is a migration blocker: do not activate public checkout or commission assessment until a coordinated, versioned cutover replaces the legacy UI, order-intent contract, database function/ledger gates, seller confirmation guard and related acceptance records. Preserve existing orders, deposit declarations, ledger events and policy acceptances.
+
+### 26.3 Required global-buyer identity contract before wallet/debt activation
+
+1. Define a verified buyer phone credential with normalized E.164 value, verification event/provider reference, verified-at timestamp, revocation/change lifecycle and uniqueness policy.
+2. Require guest buyer phone verification before linking the guest order to a global `users.id`; do not trust the raw phone supplied in the order form.
+3. Link only through a fresh authenticated account session plus proof of control of the phone; collisions and ambiguous historical customer matches require explicit resolution, not automatic merge.
+4. Keep tenant-local customer/contact records separate from the global buyer account. Store an explicit, auditable association where legally and operationally approved.
+5. Bind buyer wallet events and debt cases to the canonical global user ID and immutable order identity; preserve seller tenant scope independently.
+6. Add tests for phone recycling/change, shared household numbers, duplicate guest records across tenants, account takeover, identity collisions, revocation and cross-tenant isolation.
+
+Until this contract exists, buyer credit, global wallet balance and buyer debt enforcement remain blocked for guest orders.
