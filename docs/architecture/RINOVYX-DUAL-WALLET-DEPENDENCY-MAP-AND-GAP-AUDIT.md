@@ -632,6 +632,13 @@ Until these are approved and implemented:
 - do not modify migrations 026/047/048 in place or backfill historic orders.
 
 
+
+### 24.5 Seller catalogue price controls are a single current price, not a discount engine
+
+The seller-store capability exposes one `priceMinorUnits` product field. Product creation inserts that single amount into `products.price_minor_units`; product update allows the same field and writes it directly to the current product row. No second list/sale price, discount instruction, campaign eligibility, coupon, stacking order, price-history evidence or discount-evaluation API is present in the audited seller product capability. Order creation reads the current product price and freezes it into `order_items.unit_price_minor_units` and `line_total_minor_units`.
+
+**Implication:** a seller editing the current product price is not, by itself, a separately evidenced discount. The platform cannot reliably distinguish a normal price change from a promotional discount or reconstruct a before/after discount basis from the current product row. The approved 7% commission on final discounted merchandise therefore needs an explicit, versioned discount domain and immutable order-time evidence; do not infer a discount from price edits or client-supplied values.
+
 ## 25. Delivery-settlement worker source after migration 132 — residual code classification
 
 A repository-wide code search for `createRinovyxFinancialSettlementWorkerModule` and `rinovyx-financial-settlement-worker` found only the module's own source file and its unit test; no production composition-root import or registration was found on current `main`.
