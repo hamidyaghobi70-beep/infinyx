@@ -161,7 +161,7 @@ Do not label this exact head fully green. A rerun of only the cancelled macOS jo
 A newer PR #428 head was subsequently observed: `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`. The reducer source blob remains `a0850fb4ccbb4a743cc6e1d596c5ac1521e983cd`; the test blob is now `0d65895520b52caf014b0075a1f95f69e8eed0d7`. This is a newer test-only change relative to the reviewed source snapshot. The exact-head CI run is `53157675585` and is currently in progress; do not apply the prior run's cancelled result to this newer head, and do not claim the new head is green until all jobs finish.
 
 
-## 14. Follow-up review — seller-wide business reference uniqueness
+## 16. Follow-up review — seller-wide business reference uniqueness
 
 **Reviewed reducer head:** `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`
 
@@ -176,7 +176,7 @@ This remains reducer-level validation only. The production database must enforce
 **CI:** the previous workflow run `53157397533` is for an earlier head and does not validate `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`. No new exact-head run had appeared at the time of this update.
 
 
-## 16. Latest source correction: settlement/reversal reference uniqueness
+## 17. Latest source correction: settlement/reversal reference uniqueness
 
 **Latest observed PR #428 head:** `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`  
 **Source blob:** `94614c1d3a4a707d248fe647c18ef956a15d43a4`  
@@ -191,14 +191,14 @@ Two adversarial tests were added for cross-order settlement-reference reuse and 
 Exact-head CI run `53158014402` is in progress at the time of this update. The earlier cancelled runs apply to earlier heads and must not be used to describe this head's result.
 
 
-## 17. Runtime payload validation review and syntax correction
+## 18. Runtime payload validation review and syntax correction
 
 A newer PR #428 head added defensive runtime validation for malformed event payloads and unknown event types, with an adversarial test for null, unknown-type and non-string timestamp inputs. Static review caught a literal escaped newline in the commission-reversal validation expression that would have made the TypeScript source syntactically invalid.
 
 The malformed source line was corrected on the branch in commit `b4bd49eb415dd941de6f3591614b1e4fe6c75e2b`. The exact source line was re-fetched after the correction and now contains a normal line break. This correction must still be validated by CI on the new exact head; no runtime success is claimed from static inspection alone.
 
 
-## 14. Runtime input validation follow-up
+## 19. Runtime input validation follow-up
 
 **Reviewed reducer head:** `ede9a5a73642a4bd59d6363400197dd115b8e5e9`.
 
@@ -209,7 +209,7 @@ This closes a runtime-shape validation gap for the pure reducer. It does not mak
 **CI note:** the GitHub Actions run associated with this head (`53158067596`) was cancelled across all jobs. It is not a pass or a test failure; the latest code still requires a fresh successful exact-head CI run before acceptance.
 
 
-## 15. Grant source validation follow-up
+## 20. Grant source validation follow-up
 
 **Latest reducer head:** `4713479029bdd929963adf7939ba120b6f38cb11`.
 
@@ -218,7 +218,7 @@ Grant source validation is now performed for every grant event during runtime sh
 This does not implement seller-funded benefits. It deliberately prevents an unimplemented source from being silently accepted or ignored. A future seller-funded benefit domain requires its own account ownership, funding, refund and posting rules before it can be introduced.
 
 
-## 16. Latest PR #428 test-only hardening
+## 21. Latest PR #428 test-only hardening
 
 **Latest observed PR #428 head:** `7458321ab619097945fdcd67679fced82a98c9b0`.
 
@@ -229,7 +229,7 @@ This remains a pure reducer check. Seller-funded grants are not implemented and 
 **CI:** no workflow run was returned for this exact head at the time of this update. Earlier cancelled runs are not evidence of success or failure for this head. Exact-head CI remains required.
 
 
-## 16. Additional malformed amount and currency cases
+## 22. Additional malformed amount and currency cases
 
 **Latest observed PR #428 head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`.
 
@@ -238,7 +238,7 @@ The test suite was extended with invalid grant-source, zero-amount, malformed cu
 The latest workflow run is `53158239112`, attempt 2. At the last check, the security audit had succeeded, seven jobs were running and macOS verification was queued. No final CI conclusion is available yet.
 
 
-## 17. Current reducer head and exact-head CI
+## 23. Current reducer head and exact-head CI
 
 **Current PR #428 head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`  
 **Source blob:** `a2e9fafcddaa9ce4ae60375c6fe3c0b3788a8a2b`  
@@ -253,7 +253,7 @@ The current test suite additionally covers invalid amount, malformed currency, b
 The earlier cancelled runs apply to earlier heads and are not substitutes for this exact-head result.
 
 
-## 17. Seller tenant-scoped order projection
+## 24. Seller tenant-scoped order projection
 
 **Latest PR #428 reducer/test change:** `7aaaf7db3313e33b166d0ab60c184fa7ab459578`.
 
@@ -262,7 +262,7 @@ Seller redemption totals are now keyed by the composite `(sellerTenantId, orderI
 This is a defensive tenant-isolation property in the pure projection. It does not replace database composite foreign keys, RLS, tenant authorization or globally unique persisted order IDs.
 
 
-## 18. Latest exact-head validation checkpoint
+## 25. Latest exact-head validation checkpoint
 
 **Current PR #428 head:** `7aaaf7db3313e33b166d0ab60c184fa7ab459578`  
 **Source blob:** `b91e305fabaecd7aba3f1b32096f4ec29a9bbaf8`  
