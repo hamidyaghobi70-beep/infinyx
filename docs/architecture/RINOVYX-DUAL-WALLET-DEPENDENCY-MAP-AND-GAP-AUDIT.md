@@ -765,13 +765,13 @@ Read-only Render inspection identified:
 
 ## 31. Storefront payment/contact-release deadlock and dormant direct-settlement path
 
-### 31.1 What the current public storefront actually tells the buyer
+### 47.1 What the current public storefront actually tells the buyer
 
 The rendered storefront UI still describes the old buyer-paid split: buyer pays 7% to RINOVYX and the remaining 93% directly to the seller. It also explicitly says payment is disabled and instructs the buyer not to transfer money. The order-intent API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, and the legacy 7% deposit/seller-remainder values.
 
 The storefront UI has a quote request and an order-intent request. It does not call the separate `/api/public/storefront/orders/deposit-payment-declaration` endpoint; repository search found that route only in the router and tests. The endpoint requires an order token, idempotency key and transfer reference, and its backend needs `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`. Migration 131's manual admin verify/reject queue is mounted and available to platform finance staff, but there is no normal buyer-facing declaration UI in the current storefront.
 
-### 31.2 Order acceptance and seller payment instructions are coupled to the legacy deposit
+### 47.2 Order acceptance and seller payment instructions are coupled to the legacy deposit
 
 - Seller order confirmation locks the draft order and, when a legacy deposit snapshot exists, refuses confirmation unless the latest deposit ledger event is `deposit_verified`.
 - Only after seller confirmation does migration 130's `rinovyx_get_buyer_seller_receiving_instructions` return the immutable seller card/IBAN/cash-on-handoff snapshot to the buyer's order-bound token. The storefront's "show seller payment method / remaining 93%" control is therefore downstream of seller acceptance.
@@ -780,7 +780,7 @@ The storefront UI has a quote request and an order-intent request. It does not c
 
 **Finding:** The public legacy checkout is not an end-to-end live payment journey. It can create draft orders and deposit snapshots, but the user-facing flow says payment is disabled, while backend-only manual deposit review and seller payment-instruction routes remain. Keep it blocked and do not present it as the approved checkout.
 
-### 31.3 Contact disclosure is status/consent-gated, not buyer-payment-evidence-gated
+### 47.3 Contact disclosure is status/consent-gated, not buyer-payment-evidence-gated
 
 - The current deposit order-intent form collects name, phone and full delivery address before payment, encrypts them, and requires explicit contact-sharing consent.
 - Migration 107's buyer shipping read function returns name, phone, address and postal code only for confirmed/fulfilled, non-cancelled storefront orders with `buyer_shipping_details_shared_at` set. It does not check a buyer-to-seller payment receipt or bank evidence.
@@ -792,7 +792,7 @@ The storefront UI has a quote request and an order-intent request. It does not c
 
 
 
-### 31.4 Dormant direct-settlement database path is not a ready replacement
+### 47.4 Dormant direct-settlement database path is not a ready replacement
 
 Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-intent functions, but no public router caller was found on current main. `src/core/rinovyx-business-readiness-modules.ts` only checks their presence through `to_regprocedure`; its own comment explicitly says this is a schema-presence check, not runtime grant/RLS/tenant authorization proof. The current public storefront route calls the deposit-v1 writer instead.
 
@@ -1072,7 +1072,7 @@ A direct migration-tree comparison confirms a hard integration collision:
 **Disposition:** retain PR #381 and PR #388 as historical review artifacts. No merge, cherry-pick or migration application from this candidate lineage.
 
 
-## 31. Persistent Neon staging lineage and legacy financial schema — read-only verification
+## 47. Persistent Neon staging lineage and legacy financial schema — read-only verification
 
 ### 31.1 Exact database lineage
 
@@ -1114,7 +1114,7 @@ The staging DB has not applied `204_rinovyx_deposit_buyer_contact_disclosure_gat
 
 Until 204 is applied through a reviewed lineage-compatible sequence, the currently deployed staging disclosure behavior is the earlier function version. The source branch's intended future rule and the staging database's actual rule must remain separately labelled.
 
-### 31.5 Existing wallet and fee-checkout tables are legacy buyer-paid infrastructure
+### 47.5 Existing wallet and fee-checkout tables are legacy buyer-paid infrastructure
 
 The staging schema contains buyer wallet, reservation, platform-wallet journal, buyer-fee checkout, and seller commission tables. Catalog counts currently show zero rows in:
 - buyer wallets and buyer wallet ledger;
@@ -1126,7 +1126,7 @@ The historical buyer-wallet design (migration 172) is buyer-owned/global and sup
 
 No seller-receivable-specific wallet table was found in the inspected schema. The new dual-wallet projection in PR #428 remains in-memory only; it is not backed by these legacy tables. A future persistence design must explicitly map or supersede old buyer-paid infrastructure, preserve immutable historical records, and keep buyer-credit liability, seller redemption payable, and seller commission receivable as distinct accounts.
 
-### 31.6 Staging policy records are historical and immutable
+### 47.6 Staging policy records are historical and immutable
 
 The staging commission policy table contains V1 and earlier policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 (which adds the next historical wording/policy version) is pending. These records document historical buyer-paid/deposit and legacy seller terms. Their presence is not evidence that the approved seller-paid 7% net-of-seller-discount basis or seller-acceptance assessment trigger is implemented. Do not update historical policy rows or reinterpret their acceptance records in place.
 
