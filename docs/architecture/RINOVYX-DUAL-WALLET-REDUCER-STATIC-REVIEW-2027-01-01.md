@@ -133,3 +133,26 @@ A corrective pass was committed to PR #428 after the initial review. The current
 This pass addresses the earlier static-review items corresponding to reservation tenant binding, duplicate commission assessment, reversal attribution and orphan seller redemption. It does **not** close the remaining domain idempotency, reservation-ID, grant-source, authoritative ledger sequence, trusted commission event, or independently reviewed buyer-debt requirements listed above.
 
 **Validation status:** No GitHub Actions run was visible for exact head `924b48bb39b8b9f1468f2010c1ec0098d7980122` at the time of this update. The previous run `53155596453` succeeded on the earlier head `f8ed51e4dd93d937df7484f5d5a41b3ddd669426`; it does not validate these latest changes. Do not mark the new tests or corrective pass as passing until exact-head CI completes.
+
+
+## 13. Re-review of the later PR #428 head
+
+**Re-reviewed head:** `ecdb5493aae7bdbba26066571f72b9210f42a61e`  
+**Source blob:** `a0850fb4ccbb4a743cc6e1d596c5ac1521e983cd`  
+**Test blob:** `f8b5d37d02aafe0fdd778d377f0e094dad561c41`  
+**Review type:** Static review of the exact GitHub branch content; runtime validation is delegated to the exact-head CI run.
+
+The reducer has since closed several findings from the earlier review:
+
+- **WALLET-REDUCER-007 — Partially closed at reducer level:** grants now carry `sourceReference` and reject duplicate buyer/source/reference tuples; debt cases and buyer/seller settlement references also have duplicate guards. Database-level unique constraints and transaction-safe idempotency remain open.
+- **WALLET-REDUCER-008 — Closed in the pure reducer:** reserve, redeem and release now carry an explicit `reservationId`; each reservation stores buyer, seller tenant and order identity and cannot be cross-consumed. Persistent reservation state, concurrency locks and database uniqueness remain unimplemented.
+- **WALLET-REDUCER-009 — Partially closed:** RINOVYX grants now require an immutable source reference and only the `rinovyx` source is accepted. Seller-funded benefit accounts/events are intentionally not implemented; they must remain a separately designed source/account domain.
+- **WALLET-REDUCER-010 — Open:** decreasing timestamps are rejected, but there is still no database-assigned total-order sequence. Equal timestamps and transport reordering cannot be made authoritative by the reducer.
+- **WALLET-REDUCER-011 — Open integration gate:** commission amount, 7% basis, policy version and seller-acceptance provenance are not derived or verified by this pure reducer.
+- **WALLET-REDUCER-012 — Partially closed at reducer level:** duplicate buyer/case assessment is rejected. Independent RINOVYX review, reviewer/evidence provenance, service authorization and DB enforcement are not implemented.
+
+New adversarial tests cover duplicate grant source, duplicate buyer debt case, duplicate buyer/seller settlement reference, multiple independent reservations for one order, cross-reservation identity mismatch, missing reservation and the earlier commission/reversal cases.
+
+**Current validation:** GitHub Actions run `53157397533` is associated with the exact PR head `ecdb5493aae7bdbba26066571f72b9210f42a61e`. At the time of this update the run is still in progress; do not call the latest head passed until every required job completes successfully.
+
+The earlier sections above remain as the original review record. This section is the current remediation status and supersedes the earlier open/closed labels where they conflict.
