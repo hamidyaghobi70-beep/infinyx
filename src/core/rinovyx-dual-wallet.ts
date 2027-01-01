@@ -225,7 +225,7 @@ export function rebuildRinovyxDualWalletSnapshot(
           if (original.sellerTenantId !== event.sellerTenantId || original.orderId !== event.orderId) {
             throw new RinovyxDualWalletError("seller_commission_reversal_identity_mismatch");
           }
-          const reversalKey = JSON.stringify([event.originalAssessmentEventId, event.reversalReference]);
+          const reversalKey = JSON.stringify([event.sellerTenantId, event.reversalReference]);
           if (commissionReversalReferences.has(reversalKey)) {
             throw new RinovyxDualWalletError("duplicate_commission_reversal");
           }
@@ -240,7 +240,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_redemption_settled":
         if (belongsToSeller) {
-          const settlementKey = JSON.stringify([event.sellerTenantId, event.orderId, event.settlementReference]);
+          const settlementKey = JSON.stringify([event.sellerTenantId, event.settlementReference]);
           if (sellerRedemptionSettlementReferences.has(settlementKey)) {
             throw new RinovyxDualWalletError("duplicate_seller_redemption_settlement");
           }
