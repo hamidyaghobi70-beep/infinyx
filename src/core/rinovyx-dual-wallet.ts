@@ -6,7 +6,7 @@ export type RinovyxWalletEvent =
   | { readonly type: "buyer_debt_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly creditAppliedMinorUnits: string; readonly caseId: string; readonly occurredAt: string }
   | { readonly type: "buyer_debt_settled"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly settlementReference: string; readonly occurredAt: string }
   | { readonly type: "seller_commission_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
-  | { readonly type: "seller_commission_reversed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly originalAssessmentEventId: string; readonly occurredAt: string }
+  | { readonly type: "seller_commission_reversed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly originalAssessmentEventId: string; readonly reversalReference: string; readonly occurredAt: string }
   | { readonly type: "seller_redemption_settled"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly settlementReference: string; readonly occurredAt: string };
 
 export interface RinovyxDualWalletSnapshot {
@@ -31,7 +31,8 @@ export type RinovyxDualWalletErrorCode =
   | "seller_commission_assessment_duplicate" | "seller_commission_reversal_identity_mismatch"
   | "duplicate_grant_source" | "duplicate_reservation" | "reservation_not_found"
   | "reservation_identity_mismatch" | "duplicate_buyer_debt_case"
-  | "duplicate_buyer_debt_settlement" | "duplicate_seller_redemption_settlement";
+  | "duplicate_buyer_debt_settlement" | "duplicate_seller_redemption_settlement"
+  | "duplicate_commission_reversal";
 
 export class RinovyxDualWalletError extends Error {
   constructor(readonly code: RinovyxDualWalletErrorCode) {
@@ -72,7 +73,8 @@ function validate(event: RinovyxWalletEvent): void {
   }
   if (event.type === "buyer_debt_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
   if (event.type === "seller_redemption_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
-  if (event.type === "seller_commission_reversed" && !IDENTIFIER.test(event.originalAssessmentEventId)) fail();
+  if (event.type === "seller_commission_reversed" &&
+      (!IDENTIFIER.test(event.originalAssessmentEventId) || !IDENTIFIER.test(event.reversalReference))) fail();
 }
 
 interface ReservationState {
@@ -103,6 +105,7 @@ export function rebuildRinovyxDualWalletSnapshot(
   const assessments = new Map<string, { readonly amount: bigint; readonly sellerTenantId: string; readonly orderId: string }>();
   const assessmentOrders = new Set<string>();
   const reversals = new Map<string, bigint>();
+  const commissionReversalReferences = new Set<string>();
   const redeemedByOrder = new Map<string, bigint>();
   const settledByOrder = new Map<string, bigint>();
   const grantSources = new Set<string>();
@@ -222,6 +225,11 @@ export function rebuildRinovyxDualWalletSnapshot(
           if (original.sellerTenantId !== event.sellerTenantId || original.orderId !== event.orderId) {
             throw new RinovyxDualWalletError("seller_commission_reversal_identity_mismatch");
           }
+          const reversalKey = JSON.stringify([event.originalAssessmentEventId, event.reversalReference]);
+          if (commissionReversalReferences.has(reversalKey)) {
+            throw new RinovyxDualWalletError("duplicate_commission_reversal");
+          }
+          commissionReversalReferences.add(reversalKey);
           const reversed = reversals.get(event.originalAssessmentEventId) ?? 0n;
           if (reversed + value > original.amount || commissionDebt < value) {
             throw new RinovyxDualWalletError("seller_commission_reversal_exceeds_assessment");
@@ -232,7 +240,7 @@ export function rebuildRinovyxDualWalletSnapshot(
         break;
       case "seller_redemption_settled":
         if (belongsToSeller) {
-          const settlementKey = JSON.stringify([event.sellerTenantId, event.settlementReference]);
+          const settlementKey = JSON.stringify([event.sellerTenantId, event.orderId, event.settlementReference]);
           if (sellerRedemptionSettlementReferences.has(settlementKey)) {
             throw new RinovyxDualWalletError("duplicate_seller_redemption_settlement");
           }
