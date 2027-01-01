@@ -271,3 +271,12 @@ This is a defensive tenant-isolation property in the pure projection. It does no
 The latest source/test pair includes the seller-tenant + order composite key for redemption totals and the cross-tenant same-order-ID regression test.
 
 GitHub Actions run `53158458763` is the exact-head run. It completed successfully: all nine required jobs passed, including Dependency Security Audit, PostgreSQL RLS Integration, PostgreSQL Historical Migration Upgrade, Keycloak interoperability, Ubuntu/Windows verification and macOS Node 24. This validates the checked pure reducer/test source only; it does not make the reducer a persistent wallet or approve production integration.
+
+
+## 26. Buyer debt assessment must not silently consume buyer purchase credit
+
+The current reducer event `buyer_debt_assessed` includes `creditAppliedMinorUnits`. A nonzero value immediately decreases the buyer's available-credit projection and reduces the outstanding debt by that amount. The pure reducer can validate arithmetic, but it cannot verify that a separate RINOVYX debt review approved this application or that the buyer was notified/consented.
+
+The approved product rule establishes a separately reviewed buyer debt and a narrow order-creation gate when confirmed debt exceeds usable credit. It does not yet approve automatic application of purchase credit to settle debt. Therefore the reducer's nonzero `creditAppliedMinorUnits` is not a permission to use that behavior.
+
+**Required guard:** production event construction must default this field to zero unless a separate explicit policy decision authorizes a distinct, evidenced credit-application event. The persistent debt domain must not infer a wallet debit from debt assessment. Keep debt and buyer credit separately visible; the order gate may compare them without changing either balance. This is a product/accounting boundary, not a defect in the pure arithmetic projection itself.
