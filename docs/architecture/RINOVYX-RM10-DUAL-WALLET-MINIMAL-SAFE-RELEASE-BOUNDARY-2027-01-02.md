@@ -1,123 +1,89 @@
-# RINOVYX RM10 Dual-Wallet — Minimal Safe Release Boundary
+# RINOVYX RM10 — Seller Commission Wallet: Minimal Safe Release
 
-**Status:** Engineering scope proposal — not a financial activation authorization  
+**Status:** Founder-directed scope update — design only; not financial activation authorization  
 **Date:** 2027-01-02  
-**Baseline:** current `main` at `8daf345e48ca09194e50719efedc57856a30e4d0`  
-**Related:** PR #428 (projection only), PR #429 (source/dependency audit), PR #430 (target ADR)
+**Supersedes:** The buyer-credit and seller-redemption portions of the earlier dual-wallet proposal.
 
-## 1. Objective
+## 1. Decision
 
-Deliver the smallest wallet capability that can be operated safely in the RM10 pilot. RINOVYX is a marketplace and growth platform, not a payment processor, bank, escrow provider or seller-funds custodian.
+The buyer wallet is removed from the current RM10 scope. Do not design, implement, migrate, expose, or activate buyer credit, buyer balance, buyer reservations, buyer-credit capture, buyer debt, or buyer-to-seller redemption payable in this release.
 
-The design must minimize operational responsibilities while preserving accurate, auditable financial records. A smaller release scope is preferable to enabling a financial event whose funding, settlement or reversal path is unresolved.
+The only wallet in scope is the **seller commission wallet**, representing the seller's commission obligation to RINOVYX. RINOVYX remains a marketplace platform, not a payment processor, escrow provider, bank, or custodian of buyer merchandise funds.
 
-## 2. Confirmed product invariants
+## 2. Seller commission wallet contract
 
-- Buyer credit is funded by RINOVYX, non-cash, non-withdrawable and non-transferable.
-- Buyer credit is tender, not a seller discount.
-- Buyer credit is reserved only against an exact server-generated final quote after the buyer explicitly authorizes the exact credit amount.
-- Reservation is not consumption.
-- Seller acceptance is the approved capture trigger. Before acceptance, rejection or offer expiry releases the reservation without consumption.
-- At seller acceptance, buyer-credit capture, equal seller-redemption payable creation, separate seller commission assessment and the order-state transition must be atomic and idempotent.
-- Seller commission is 7% of final discounted merchandise value; tax and shipping are excluded. Buyer credit does not reduce the commission basis.
-- Buyer pays the remaining amount directly to the seller. Seller independently checks their own account and attests to receipt by accepting the order. RINOVYX does not verify the bank transfer.
-- Buyer credit, seller commission debt and seller redemption payable are separate positions. No automatic netting.
-- No payment gateway, bank API, RINOVYX custody of buyer merchandise funds or automated payout is authorized.
-- The approved seller settlement cap amount is 2,000,000 toman (20,000,000 IRR); its scope is unresolved and must not be enforced yet.
+- Each seller has an isolated, tenant-scoped commission account.
+- The wallet records commission obligations owed by that seller to RINOVYX.
+- The commission is assessed once when the seller accepts the order, after the buyer and seller have agreed the final order and the seller has independently checked any direct payment due to them.
+- Rate: 7% of the final merchandise amount after seller discounts.
+- Separately stated tax and shipping are excluded from the commission basis.
+- Buyer payment is made directly to the seller, outside RINOVYX. Seller acceptance is the seller's own attestation of receipt where direct payment applies; RINOVYX does not verify the bank transfer.
+- The wallet is a commission account, not a cash wallet. It does not hold seller funds, buyer funds, buyer credit, or a withdrawable balance.
+- Seller sees assessed commission, paid/settled commission (only when supported by an approved payment-recording flow), outstanding commission, and an immutable transaction history.
+- RINOVYX may record a seller commission payment only with an approved, auditable payment confirmation process. No bank API, automated debit, or automated payout is part of this scope.
 
-## 3. Smallest safe pilot boundary
+## 3. Posting lifecycle
 
-### 3.1 Included in the target design
+1. Buyer and seller agree on final price, discount, tax and shipping.
+2. The server creates and freezes an authoritative order financial snapshot.
+3. Seller reviews the order and accepts it.
+4. In one database transaction, the system revalidates seller tenant, order state and financial snapshot; assesses the 7% commission exactly once; records the commission obligation; and changes the order state to accepted.
+5. Seller commission payment, adjustment, waiver, or reversal is a separate authorized financial event with evidence, actor, reason, policy version and idempotency key. Never rewrite historical entries.
 
-1. RINOVYX-authorized credit grants with immutable source and approval references.
-2. A server-generated, immutable order quote containing the exact merchandise amount after discount, separately identified tax/shipping, currency/exponent and calculation version.
-3. Explicit buyer authorization bound to that exact quote and credit amount.
-4. A reservation bound to buyer + seller tenant + order + quote; no balance is consumed at reservation time.
-5. A single seller-acceptance transaction that:
-   - revalidates the exact quote, buyer authorization, reservation, order and tenant;
-   - consumes the reserved buyer credit once;
-   - records the equal seller-redemption payable;
-   - separately assesses the 7% seller commission from trusted final discounted-merchandise evidence;
-   - changes the order to accepted;
-   - records immutable source/idempotency evidence.
-6. Read-only buyer and seller views of their own separate positions and transaction history, after the persistence and authorization model is proven.
+The seller-acceptance transaction must be atomic and idempotent. A failed commission posting must roll back the order acceptance; duplicate requests must not duplicate commission.
 
-### 3.2 Explicitly excluded from the first wallet release
+## 4. Explicitly excluded from RM10
 
-- Buyer-debt creation, adjudication, collection or credit seizure.
-- Guest-order claim/linking into a global buyer wallet.
-- Seller-funded credits or benefits.
-- Credit expiry.
-- Post-acceptance cancellation, partial/full returns and mixed-tender refunds.
-- Automated seller payout, bank integration, bank reconciliation or receipt upload/review by RINOVYX.
-- Automatic netting between commission debt and seller redemption payable.
-- Seller settlement execution until its method, timing, evidence and approval responsibilities are explicitly approved.
-- Any delivery deadline, delivery confirmation or delivery-based commission trigger.
+- Buyer wallet, buyer credit, buyer reservations or buyer debt.
+- Seller redemption receivable for buyer credit.
+- Credit grants, expiry, redemption or mixed-tender refunds.
+- Automatic netting, cash custody, escrow, payment gateway, bank integration or automated transfers.
+- Automated collection/debit of seller commission.
+- Automated seller payouts.
+- Buyer financial adjudication or cross-tenant buyer financial accounts.
+- Commission assessment based on delivery, fulfillment or the retired two-hour confirmation workflow.
 
-These exclusions are release boundaries, not permission to delete historical implementations or data. Existing buyer-debt policy and historical financial records remain separate and must not be silently rewritten.
+These exclusions are scope boundaries, not permission to delete legacy source or historical financial records. Old buyer-deposit and buyer-credit code must be marked legacy/retired with dependency and data-retention notes, not removed speculatively.
 
-## 4. Mandatory release blockers
+## 5. Commission settlement remains a separate operational decision
 
-### B1 — Seller redemption settlement
+The wallet can accurately record commission assessed and outstanding without pretending that payment has occurred. Before enabling a seller-facing "pay commission" action or marking any amount paid, define and approve:
+- accepted payment method(s);
+- who receives and verifies payment;
+- evidence and reconciliation reference;
+- payment confirmation authority;
+- refunds, overpayments, partial payments and duplicate-payment handling;
+- whether the 2,000,000-toman cap applies to commission balance, settlement batch, or another limit.
 
-Capturing buyer credit creates a real payable from RINOVYX to the seller. A payable must not be activated unless the seller-facing settlement method, timing, evidence, approval owner and operational responsibility are defined.
+The previously approved 2,000,000-toman cap is not automatically applied to the commission wallet; its intended scope remains unresolved.
 
-A manual transfer is still a financial operation; describing it as manual does not remove the need for a controlled process. Until this is approved, do not permit redeemable buyer credit to be captured on live orders. A read-only or non-redeemable balance may be developed only if clearly labelled and incapable of being applied to an order.
+## 6. Technical release gates
 
-### B2 — Order and quote authority
+- Reconcile the current order-confirmation route and legacy deposit-v1 storefront path. Do not connect the new wallet to the old deposit confirmation requirement.
+- Build immutable server-owned final merchandise snapshot and versioned 7% commission policy evidence.
+- Use seller-tenant account isolation and enforce RLS/authorization on every read and write.
+- Use append-only journal entries, unique source event/idempotency constraints, balanced accounting postings and concurrency tests.
+- Confirm currency and minor-unit rounding rules before runtime calculation.
+- Add authorized commission adjustment/payment events only after their evidence contract is approved.
+- Reconcile migration lineage before assigning any migration number. Do not repurpose old buyer-credit/deposit migrations.
+- Complete exact-head CI, PostgreSQL upgrade/RLS tests, duplicate-acceptance and rollback tests, and a release review before activation.
 
-Current main's seller-confirmation path creates `legacy-subtotal-only-v1` snapshots with zero discount, tax and shipping. For storefront orders with a legacy deposit snapshot, the same confirmation path still requires a `deposit_verified` event; it also requires seller receiving details and `confirmSubtotalOnly: true`. The public storefront still creates legacy deposit-v1 order intents while returning `payment_not_enabled`. These are old-flow cutover blockers, not evidence of the approved direct-to-seller quote or commission basis.
+## 7. RM10 acceptance tests
 
-Do not attach wallet capture to the current confirmation route. First implement and test a versioned quote/acceptance contract while preserving historical snapshots.
+- Seller A cannot view or mutate seller B's commission wallet.
+- A commission is assessed once and only once at seller acceptance.
+- Commission basis is final discounted merchandise value; tax/shipping are excluded.
+- Buyer-credit or payment amount cannot reduce the commission basis.
+- Failed journal posting rolls back order acceptance.
+- Duplicate acceptance cannot duplicate commission.
+- No seller payment is marked paid without an approved payment-confirmation record.
+- Adjustments, waivers and reversals are separately authorized, reasoned, immutable and auditable.
+- No buyer-wallet tables, endpoints, UI, migrations or dependencies are introduced by this release.
 
-### B3 — Buyer identity
+## 8. Supersession and unresolved decisions
 
-The active order model uses tenant-local customer identity and does not yet prove immutable buyer ownership through global `users.id`. Do not infer a global buyer from a customer row or phone text. Guest-order wallet use remains disabled until a verified, auditable linking contract exists.
+This scope supersedes earlier buyer-global credit and seller-redemption design statements for the current RM10 release. Historical documents remain preserved as historical decision evidence and must be cross-referenced as superseded.
 
-A signed-in-only wallet path may be considered as a narrower pilot option, but it is a product/release restriction that must be confirmed before customer-facing activation.
+Still unresolved: seller commission payment method and confirmation workflow; cap scope; currency rounding; adjustment/waiver authority; post-acceptance order cancellation and commission reversal policy. Do not invent these rules.
 
-### B4 — Commission provenance
-
-The current legacy commission validator requires a full buyer-to-seller payment receipt and current assessment logic is not the approved seller-acceptance flow. Do not fabricate a receipt or reuse the old commission endpoint. The 7% assessment needs trusted, immutable final discounted-merchandise evidence and a versioned policy.
-
-### B5 — Migration lineage and historical journal
-
-Migration 121 is a tenant/order/deposit-era journal, not a global buyer wallet or cross-tenant seller-redemption ledger. Conflicting migration prefixes and divergent branch histories are documented in PR #429. Do not repurpose migration 121, reuse old wallet migrations, or choose a new migration number until the full applied/staging lineage and runner are reconciled.
-
-## 5. Recommended implementation sequence
-
-1. **Close the contract:** confirm settlement method/timing and cap scope; decide whether the first live wallet path excludes guest orders.
-2. **Finish source map:** inspect active order, storefront, quote, identity, commission, journal, RLS and migration-runner call graphs. Record each legacy dependency and its safe replacement.
-3. **Build quote authority:** create a server-owned immutable final quote and buyer authorization evidence. Do not activate redemption yet.
-4. **Build persistence in isolation:** separate buyer-global and seller-tenant accounts, append-only balanced journal, reservation state, unique idempotency keys and adversarial RLS/concurrency tests. No live order route integration until gates pass.
-5. **Integrate acceptance:** one transaction for order acceptance, buyer-credit capture, equal seller payable and separate commission assessment.
-6. **Add read-only views:** buyer sees own credit and history; seller sees own commission debt and redemption receivable separately. No payout controls.
-7. **Activate only after release review:** exact-head CI, PostgreSQL upgrade/RLS tests, financial reconciliation, operational runbook and founder approval.
-
-## 6. RM10 acceptance tests
-
-- A buyer cannot spend more than available credit.
-- A reservation is bound to exactly one buyer, seller tenant, order and quote.
-- Buyer authorization for one quote cannot be replayed against a changed quote or amount.
-- Repeated seller acceptance cannot duplicate capture, payable or commission.
-- Failure of any posting rolls back the order transition and every financial posting.
-- Seller rejection/offer expiry before acceptance releases the reservation without consumption.
-- Captured credit creates a seller payable of exactly the same amount.
-- Commission is independently calculated as 7% of final discounted merchandise value, excluding tax/shipping and without subtracting buyer credit.
-- Seller A cannot read seller B's financial positions; buyer A cannot read buyer B's wallet.
-- No balance view nets commission debt against redemption payable.
-- No live redemption is enabled while the seller settlement path is undefined.
-
-## 7. Decision record
-
-This document deliberately does **not** resolve:
-- seller redemption settlement method or timing;
-- whether the 2,000,000-toman cap is per settlement or total outstanding/eligible receivable;
-- buyer credit expiry;
-- post-acceptance refund/reversal policy;
-- buyer mobile verification and guest linking;
-- commission minor-unit rounding/accounting recognition.
-
-No developer should fill these gaps by assumption. The smallest safe outcome is to keep those operations disabled until the relevant decision and evidence contract are approved.
-
-**Disposition:** Scope proposal only. No runtime code, API, schema, migration, database data, payment, payout, merge or deployment is changed by this document.
+**Disposition:** Seller commission wallet only. Buyer wallet entirely out of current scope. Documentation update only; no runtime code, schema, migration, database, payment, merge or deployment changed.
