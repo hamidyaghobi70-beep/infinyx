@@ -2764,11 +2764,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
   });
 
 
-  it("enforces the 100-product allowlisted pilot cap under concurrent PostgreSQL writes and blocks over-cap restores", async () => {
+  it("allows concurrent catalogue growth beyond 100 products and restores archived products without a commercial cap", async () => {
     const principal = await createTestPrincipal({
       issuer: "https://issuer.infinyx.test",
       audience: "infinyx-test",
-      subject: "rinovyx-pilot-capacity-concurrency",
+      subject: "rinovyx-unlimited-catalogue-concurrency",
       userId: adminUserId
     });
     const app = express();
@@ -2784,35 +2784,27 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       [tenantA]
     );
     const activeBefore = Number(before.rows[0]?.active_count ?? 0);
-    expect(activeBefore).toBeLessThan(100);
-    const activeProductLimit = 100;
-    const availableSlots = activeProductLimit - activeBefore;
+    const concurrentCount = Math.max(106 - activeBefore, 12);
 
     const attempts = await Promise.all(
-      Array.from({ length: availableSlots + 6 }, (_, index) =>
+      Array.from({ length: concurrentCount }, (_, index) =>
         request(app)
           .post("/store/products")
           .query({ tenantId: tenantA })
           .send({
-            name: `Concurrent pilot product ${index}`,
-            sku: `PILOT-CONCURRENT-${randomUUID()}`,
+            name: `Concurrent unlimited catalogue product ${index}`,
+            sku: `UNLIMITED-CONCURRENT-${randomUUID()}`,
             price: "1.00"
           })
       )
     );
 
-    const created = attempts.filter(result => result.status === 201);
-    const rejected = attempts.filter(result => result.status === 409);
-    expect(created).toHaveLength(availableSlots);
-    expect(rejected).toHaveLength(6);
-    expect(rejected.every(result =>
-      result.body.error === "active_product_limit_reached" &&
-      result.body.activeProductLimit === activeProductLimit
-    )).toBe(true);
+    expect(attempts.every(result => result.status === 201)).toBe(true);
+    const created = attempts.map(result => result.body.productId as string);
+    expect(created).toHaveLength(concurrentCount);
+    expect(created.every(id => /^[0-9a-f-]{36}$/iu.test(id))).toBe(true);
 
-    const archivedProductId = created[0]?.body.productId as string | undefined;
-    expect(archivedProductId).toMatch(/^[0-9a-f-]{36}$/iu);
-
+    const archivedProductId = created[0];
     const archived = await request(app)
       .patch(`/store/products/${archivedProductId}/archive`)
       .query({ tenantId: tenantA })
@@ -2823,8 +2815,8 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .post("/store/products")
       .query({ tenantId: tenantA })
       .send({
-        name: "Pilot replacement product",
-        sku: `PILOT-REPLACEMENT-${randomUUID()}`,
+        name: "Unlimited catalogue replacement product",
+        sku: `UNLIMITED-REPLACEMENT-${randomUUID()}`,
         price: "1.00"
       });
     expect(replacement.status).toBe(201);
@@ -2833,17 +2825,14 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
       .patch(`/store/products/${archivedProductId}/archive`)
       .query({ tenantId: tenantA })
       .send({ archived: false });
-    expect(restored.status).toBe(409);
-    expect(restored.body).toEqual({
-      error: "active_product_limit_reached",
-      activeProductLimit
-    });
+    expect(restored.status).toBe(200);
 
     const after = await adminPool.query<{ active_count: number | string }>(
       "SELECT count(*)::int AS active_count FROM products WHERE tenant_id = $1 AND archived_at IS NULL",
       [tenantA]
     );
-    expect(Number(after.rows[0]?.active_count)).toBe(activeProductLimit);
+    expect(Number(after.rows[0]?.active_count)).toBe(activeBefore + concurrentCount + 1);
+    expect(Number(after.rows[0]?.active_count)).toBeGreaterThan(100);
   });
 
 });
