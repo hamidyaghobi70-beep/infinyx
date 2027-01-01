@@ -72,7 +72,7 @@ describe("RINOVYX dual-wallet projection core", () => {
       .toMatchObject({ sellerCreditRedemptionReceivableMinorUnits: "100000" });
   });
 
-  it("applies only explicitly authorized credit to assessed buyer debt and blocks new orders on residual debt", () => {
+  it("projects caller-supplied credit application and blocks new orders on residual debt", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-3", "100000"),
       event({ type: "buyer_debt_assessed", eventId: "debt-1", idempotencyKey: "debt-1",
