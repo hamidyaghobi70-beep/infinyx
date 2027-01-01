@@ -998,15 +998,13 @@ Current order-entry routes have different actors and identities:
 **Finding:** There is no current-main route where a verified global buyer identity is established and then atomically checked against an independently reviewed buyer-debt position before a new order is created. Do not insert buyer-debt checks into seller-authorized `/store/orders` using `customerId`, phone text or seller-provided identity. The future buyer order path must first bind the buyer to a canonical global user through verified mobile and order-specific proof, then check available credit/debt in the same transaction as the new buyer-owned order intent. If identity is ambiguous or not verified, fail closed for debt enforcement without auto-merging accounts; keep login and existing order/case access available.
 
 
-## 43. Buyer-debt reducer field does not approve automatic credit application
+## 43. Buyer-debt reducer no longer applies purchase credit during assessment
 
-PR #428's pure reducer accepts `buyer_debt_assessed.creditAppliedMinorUnits`. When nonzero, the projection subtracts that amount from the buyer's available credit and records only the remaining assessed debt. The reducer validates that the amount does not exceed the debt or available credit, but it cannot establish that a separately reviewed debt decision authorized the credit application.
+An earlier PR #428 reducer revision accepted `buyer_debt_assessed.creditAppliedMinorUnits` and could reduce buyer available credit during debt assessment without authorization evidence. The latest PR #428 head `ca34d032aee400f54884f5ce4aaa2ba17e788d15` removes that field entirely.
 
-The current approved buyer-debt rule says RINOVYX independently verifies responsibility and blocks only new order creation when confirmed debt exceeds usable credit. It does **not**, by itself, approve automatic seizure, debit or application of buyer purchase credit against debt. Treating `creditAppliedMinorUnits` as a routine/default offset would therefore add an unapproved financial action.
+The latest source/test pair now records the full assessed debt amount, leaves buyer available credit unchanged, derives the new-order block separately from assessed debt versus usable credit, and tests that a buyer with 100,000 units of credit retains that credit after a 250,000-unit debt assessment while new orders are blocked.
 
-**Disposition:** keep this reducer field as an explicit projection input only; do not emit nonzero values or wire automatic application until the Founder separately approves the legal/product rule, buyer notice/consent, evidence and accounting treatment. Default debt assessment must preserve buyer credit and record the full independently established debt separately. The order gate may compare the resulting debt with usable credit without mutating either balance. Any later approved credit application must be a distinct, authorized, immutable event with its own idempotency and accounting posting.
-
-
+**Disposition:** the latest pure reducer behavior aligns with the current approved product boundary and must not regress to automatic credit-to-debt application without a separate founder decision. This still does not implement the production debt-review service: `caseId` is only a linkage key and does not prove independent evidence review, buyer responsibility, reviewer authority, notification or appeal. The exact-head CI for this reducer correction remains a separate validation gate.
 ## 44. Existing commission primitive uses half-up rounding; current target still needs explicit policy confirmation
 
 Current-main `src/core/rinovyx-commission-policy.ts` calculates integer minor-unit commission using `(basis × rateBps + 5,000) / 10,000`, i.e. half-up rounding, once per order. Its mixed-category allocator then distributes the rounded total across item IDs by largest remainder. This is a generic existing primitive and historical commission path, not proof that the January 1 seller-paid target has formally adopted that rounding contract.
@@ -1072,6 +1070,20 @@ A direct migration-tree comparison confirms a hard integration collision:
 **Disposition:** retain PR #381 and PR #388 as historical review artifacts. No merge, cherry-pick or migration application from this candidate lineage.
 
 
+## 46. Current seller product pricing has no transactional discount source of truth
+
+A focused current-main search of product schema, seller product APIs, order-draft capability and code symbols found:
+
+- Migration 023's `products` table stores one `price_minor_units` value per active product, with currency/exponent validation. It has no `sale_price_minor_units`, `compare_at_price`, discount percentage, coupon, promotion or price-override fields.
+- `src/api/rinovyx-store-router.ts` product create/update writes `price_minor_units` from the seller's submitted product price. The product read projection returns that single price. No separate approved discount mutation or discount-policy evaluator is called by these routes.
+- `src/core/rinovyx-order-draft-capability.ts` reads the active product's `price_minor_units`, multiplies by quantity, and snapshots that as `unit_price_minor_units` and `line_total_minor_units`. Draft updates repeat the same current-price lookup. No discount/coupon/promotion evidence is loaded or persisted.
+- Repository code search for `discount_minor_units` finds only the OFG-02 financial snapshot/allocator path and its tests/contracts; searches for product `sale_price_minor_units`, `discount_percent`, `coupon_code`, `promotion_id`, `compare_at_price`, `original_price_minor_units` and `price_override` found no current-main implementation.
+- The OFG-02 pure kernel and evidence ports can represent fixed discounts, but they are not connected to the seller product/order path. Marketing campaigns/promotions must not be treated as transactional price discounts unless a trusted, versioned pricing-evidence adapter proves the actual order amount and eligibility.
+
+**Finding:** the currently active seller product/order path has a single list-price source and no verified transactional discount source of truth. The approved 7% commission basis is the final discounted merchandise amount, but that amount cannot yet be calculated from production order evidence. Do not accept a client-supplied “discounted total”, infer no discount from a missing record, or implement commission against an unverified price.
+
+**Required decision and implementation sequence:** define seller discount authoring (whether price replacement, item discount, order discount, campaign, coupon or manual override), who may authorize each type, eligibility and stacking, effective period, currency/rounding, allocation to items, immutable provenance and buyer-visible price display. Then persist the trusted discount evaluation in the same tenant transaction as the draft order/confirmation and integrate OFG-02 snapshot persistence. Keep historical product price and order snapshots immutable; do not retroactively reinterpret existing line totals.
+
 ## 47. Persistent Neon staging lineage and legacy financial schema — read-only verification
 
 ### 31.1 Exact database lineage
@@ -1131,22 +1143,7 @@ No seller-receivable-specific wallet table was found in the inspected schema. Th
 The staging commission policy table contains V1 and earlier policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 (which adds the next historical wording/policy version) is pending. These records document historical buyer-paid/deposit and legacy seller terms. Their presence is not evidence that the approved seller-paid 7% net-of-seller-discount basis or seller-acceptance assessment trigger is implemented. Do not update historical policy rows or reinterpret their acceptance records in place.
 
 
-## 46. Current seller product pricing has no transactional discount source of truth
-
-A focused current-main search of product schema, seller product APIs, order-draft capability and code symbols found:
-
-- Migration 023's `products` table stores one `price_minor_units` value per active product, with currency/exponent validation. It has no `sale_price_minor_units`, `compare_at_price`, discount percentage, coupon, promotion or price-override fields.
-- `src/api/rinovyx-store-router.ts` product create/update writes `price_minor_units` from the seller's submitted product price. The product read projection returns that single price. No separate approved discount mutation or discount-policy evaluator is called by these routes.
-- `src/core/rinovyx-order-draft-capability.ts` reads the active product's `price_minor_units`, multiplies by quantity, and snapshots that as `unit_price_minor_units` and `line_total_minor_units`. Draft updates repeat the same current-price lookup. No discount/coupon/promotion evidence is loaded or persisted.
-- Repository code search for `discount_minor_units` finds only the OFG-02 financial snapshot/allocator path and its tests/contracts; searches for product `sale_price_minor_units`, `discount_percent`, `coupon_code`, `promotion_id`, `compare_at_price`, `original_price_minor_units` and `price_override` found no current-main implementation.
-- The OFG-02 pure kernel and evidence ports can represent fixed discounts, but they are not connected to the seller product/order path. Marketing campaigns/promotions must not be treated as transactional price discounts unless a trusted, versioned pricing-evidence adapter proves the actual order amount and eligibility.
-
-**Finding:** the currently active seller product/order path has a single list-price source and no verified transactional discount source of truth. The approved 7% commission basis is the final discounted merchandise amount, but that amount cannot yet be calculated from production order evidence. Do not accept a client-supplied “discounted total”, infer no discount from a missing record, or implement commission against an unverified price.
-
-**Required decision and implementation sequence:** define seller discount authoring (whether price replacement, item discount, order discount, campaign, coupon or manual override), who may authorize each type, eligibility and stacking, effective period, currency/rounding, allocation to items, immutable provenance and buyer-visible price display. Then persist the trusted discount evaluation in the same tenant transaction as the draft order/confirmation and integrate OFG-02 snapshot persistence. Keep historical product price and order snapshots immutable; do not retroactively reinterpret existing line totals.
-
-
-## 47. Current seller-confirmation route does not assess the approved seller-paid commission
+## 48. Current seller-confirmation route does not assess the approved seller-paid commission
 
 Current-main source inspection of `src/api/rinovyx-order-router.ts` and `src/api/rinovyx-commission-router.ts` confirms another release blocker:
 
