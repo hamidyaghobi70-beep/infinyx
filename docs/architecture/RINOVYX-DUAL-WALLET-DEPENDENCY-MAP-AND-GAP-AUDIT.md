@@ -171,3 +171,39 @@ A follow-up call-graph review of the current main-branch public storefront route
 This conflicts with the approved commercial direction: seller-paid 7% commission on discounted merchandise value, excluding tax and shipping, assessed once at seller acceptance. The existing storefront path must be cut over with a reviewed, versioned compatibility migration and route/UI change before any wallet integration or payment activation. Preserve historical deposit snapshots and records; do not reinterpret them as buyer credit or seller receivables.
 
 **Release gate:** public order creation currently remains a reachable legacy deposit-intent workflow. Treat it as a critical product/financial compatibility blocker, not as a retired path. Do not merge or activate a wallet implementation until this route is replaced or explicitly gated and tests prove the old buyer-paid deposit path is unreachable for new orders.
+
+
+## 12. Unmerged branch inventory: prior wallet implementation and migration collisions
+
+The open-PR inventory found an older wallet implementation on PR #365 and several unmerged branches with overlapping migration prefixes. These are not part of current `main`.
+
+### 12.1 PR #365 contains an older buyer-fee wallet model
+
+- PR #365 is open, Draft and unmerged. Its head is `211f4c0b2891f70bec7773ce818c9a802f7a4098`; its base is an older `main` SHA `3f22c5d04c765bb25bc2022ca0d6a71af4d10971`.
+- Its branch contains wallet migrations 172–175 and buyer-fee checkout migrations 181–185, plus `src/wallet/buyer-wallet-ledger.ts` and `src/api/rinovyx-buyer-wallet-router.ts`.
+- The accompanying wallet architecture explicitly defines the wallet as a **platform-fee credit** wallet: credits can pay only the RINOVYX platform fee, not product price, shipping, taxes or seller charges. The seller receives the remaining product price directly; no seller balance or seller payout ledger is created.
+- Migration 172 restricts the ordinary grant source to `platform_fee_refund` (with `approved_correction` for administrative correction). This is not a general RINOVYX-funded purchase credit that can be applied to merchandise.
+- Migration 173 adds platform-global double-entry journal accounts and a secure guest-order claim link. The claim function requires an authenticated internal user and the order-specific delivery-confirmation token, but the reviewed implementation does not establish a buyer-owned verified-mobile challenge before attaching that order to the account.
+- The buyer wallet API in that branch exposes private wallet reads and an order-claim endpoint. The reservation, cash declaration and capture feature flags are explicitly false; the branch's own architecture keeps grants/redemptions disabled pending legal, refund, accounting and seller-confirmation gates.
+- Migrations 181–185 implement a buyer **platform-fee** split-checkout path (wallet credit plus remaining platform-fee cash declaration/review), not the current approved model in which RINOVYX-funded buyer credit contributes to the merchandise purchase and creates a separate seller receivable owed by RINOVYX.
+
+**Disposition:** PR #365 is valuable historical design/code evidence and may contain reusable security/accounting primitives, but it is not compatible as-is with the current buyer-credit and seller-receivable contract. Do not merge it or reuse its fee-checkout semantics as the new wallet. Re-evaluate each primitive against current product rules and current main.
+
+### 12.2 Unmerged branches contain conflicting migration sequences
+
+- PR #381 is based on `fix/rinovyx-runtime-auth-acl-201b-20261226`, not current main; its head includes migrations 202–204, including `202_rinovyx_fee_wording_policy_v6.cjs`.
+- PR #379 is based on another old branch and also includes `202_rinovyx_fee_wording_policy_v6.cjs`.
+- PR #397 is based on `integration/rinovyx-v1-staged-finance-20261222` and includes a different `202_rinovyx_rina_worker_least_privilege_executor.cjs`, plus 203–205.
+- PR #365's base is an older main SHA and contains migrations 172–201 not present in current main's migration tree. PR #381 and #397 therefore cannot be treated as a clean continuation of current main without reconciling their bases and contents.
+- PR #420 and #421 also contain old-base migrations 133–134 and implement buyer-paid platform-fee accounting; they conflict with the current seller-paid commission direction.
+
+**Migration-number rule:** do not select or create the next migration by incrementing the current main's latest prefix. First reconcile the approved branch lineage and all relevant open PR migrations, identify which changes are superseded or reusable, then choose a unique prefix on the actual implementation branch. The same numeric prefix 202 already refers to different migration files across open PRs.
+
+### 12.3 Branch reconciliation gate
+
+Before implementation:
+1. Compare each candidate branch against current main and identify the common base, behind commits and all changed migrations.
+2. Decide explicitly whether PR #365's wallet foundation is rejected, partially reused, or replaced; do not import its buyer-fee checkout model.
+3. Reconcile PR #381, #379 and #397 migration 202–205 conflicts; no migration from these branches is assumed active.
+4. Re-run migration filename/order validation on the reconciled branch and inspect the actual applied migration ledger in a non-production database.
+5. Only then create the new wallet persistence migration and its exact-base tests.
