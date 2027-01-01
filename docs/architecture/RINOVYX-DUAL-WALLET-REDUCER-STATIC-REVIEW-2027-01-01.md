@@ -270,4 +270,4 @@ This is a defensive tenant-isolation property in the pure projection. It does no
 
 The latest source/test pair includes the seller-tenant + order composite key for redemption totals and the cross-tenant same-order-ID regression test.
 
-GitHub Actions run `53158458763` is the exact-head run. At the latest check, Dependency Security Audit, PostgreSQL RLS Integration, PostgreSQL Historical Migration Upgrade and Ubuntu 24 verification had succeeded; Keycloak, Ubuntu 22 and Windows jobs were running, while macOS was queued. This head remains unverified until every required job succeeds.
+GitHub Actions run `53158458763` is the exact-head run. At the latest check, eight jobs had succeeded, including Dependency Security Audit, PostgreSQL RLS Integration, PostgreSQL Historical Migration Upgrade, Keycloak interoperability and Ubuntu/Windows verification. macOS Node 24 remained queued. This head remains unverified until that final required job succeeds.
