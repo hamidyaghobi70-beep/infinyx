@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — LEGACY ORDER FLOW.** This document contains useful historical storefront/order-intent security details, but its V3 seller terms, buyer-deposit/payment-receipt gates and legacy commission consumers do not implement the January 2027 seller-paid 7% commission-at-acceptance contract. Do not reuse `deposit_verified`, buyer receipt evidence or the old deposit gate as current commission/payment proof. Preserve historical order/contact evidence and review each non-financial component before reuse. Current target/gaps: draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx).
+
 # RINOVYX V1 — Independent Storefront Subdomains
 
 ## Address model
