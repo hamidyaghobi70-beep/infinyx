@@ -194,7 +194,7 @@ The open-PR inventory found an older wallet implementation on PR #365 and severa
 - PR #381 is based on `fix/rinovyx-runtime-auth-acl-201b-20261226`, not current main; its head includes migrations 202–204, including `202_rinovyx_fee_wording_policy_v6.cjs`.
 - PR #379 is based on another old branch and also includes `202_rinovyx_fee_wording_policy_v6.cjs`.
 - PR #397 is based on `integration/rinovyx-v1-staged-finance-20261222` and includes a different `202_rinovyx_rina_worker_least_privilege_executor.cjs`, plus 203–205.
-- PR #365's base is an older main SHA and contains migrations 172–201 not present in current main's migration tree. PR #381 and #397 therefore cannot be treated as a clean continuation of current main without reconciling their bases and contents.
+- PR #365's changed-file inventory includes migrations 172–200, which are not present in current main's migration tree; current main separately contains migration 201. PR #381 and #397 therefore cannot be treated as a clean continuation of current main without reconciling their bases and contents.
 - PR #420 and #421 also contain old-base migrations 133–134 and implement buyer-paid platform-fee accounting; they conflict with the current seller-paid commission direction.
 
 **Migration-number rule:** do not select or create the next migration by incrementing the current main's latest prefix. First reconcile the approved branch lineage and all relevant open PR migrations, identify which changes are superseded or reusable, then choose a unique prefix on the actual implementation branch. The same numeric prefix 202 already refers to different migration files across open PRs.
