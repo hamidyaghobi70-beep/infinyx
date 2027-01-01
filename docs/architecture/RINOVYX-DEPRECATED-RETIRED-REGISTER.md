@@ -228,9 +228,18 @@ Read-only ACL inspection confirms `infinyx_app` and `rinovyx_runtime` can execut
 **Documents affected:**
 - `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
 - `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
+- `docs/finance/RINOVYX-V1-SELLER-DIRECT-PAYMENT-DETAILS.md`
+- `docs/product/RINOVYX-ADMIN-NOTIFICATION-V1.md`
+- `docs/integration/RINOVYX-V1-EXTERNAL-CONNECTION-MATRIX.md`
+- `docs/strategy/RINOVYX-STRATEGIC-COMPASS-AND-DECISION-GATES.md`
+- `docs/finance/RINOVYX-AUTOMATED-ACCOUNTING-AND-SETTLEMENT-DESIGN-001.md`
+- `docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md`
+- `docs/release/RINOVYX-V1-TEN-STORE-PILOT-PRODUCT-AND-GROWTH-MODEL.md`
 - `docs/engineering/RINOVYX-BUYER-CREDIT-WALLET-ARCHITECTURE.md`
 - `docs/engineering/RINOVYX-BUYER-FEE-CHECKOUT-SPLIT-TENDER-DESIGN.md`
-- the related integration candidate and migrations 172–186 on the unmerged December staging lineage.
+- the related integration candidate, branch-only buyer-fee wallet UI/API/ledger, tests and migrations 172–186 on the unmerged December staging lineage.
+
+**Additional root-entry conflict:** Current-main `README.md` still presents the December buyer-deposit/93% remainder, eight-category, three-assistant and two-hour workflow as the current V1 baseline. This is inconsistent with the January 2027 approved direction. Draft PR #432 proposes a docs-only README correction; until it is reviewed and merged, treat those README financial/assistant/fulfilment bullets as stale, not operative policy.
 
 **Status:** SUPERSEDED POLICY/DESIGN DOCUMENTS; HISTORICAL EVIDENCE TO PRESERVE. These documents describe a buyer-paid 7% platform fee/deposit, seller-direct 93%, immediate platform revenue after manual deposit verification, and a buyer wallet that can only offset the platform fee. They also contain an older gross/pre-discount commission basis. Those terms are not the current approved commercial model.
 
