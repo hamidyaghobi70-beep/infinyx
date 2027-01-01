@@ -213,3 +213,10 @@ Migration 080 revokes application/public EXECUTE access to the legacy buyer rece
 **Replacement:** buyer pays the seller directly; RINOVYX does not custody, verify or adjudicate buyer-to-seller payment receipts in this V1 model. This does not authorize a new payment gateway, bank integration or automated settlement.
 
 **Preserve:** historical receipt evidence rows, immutable event history, private object retention/cleanup evidence, migration 049 provenance and the database functions/tables until a separate retention/deletion and migration-lineage review proves safe removal. Do not re-enable the routes or grant the legacy functions to runtime roles.
+
+
+## 26. Staging buyer-deposit SQL functions — callable legacy path, not approved replacement
+
+Read-only ACL inspection confirms `infinyx_app` and `rinovyx_runtime` can execute the staging database's encrypted buyer-deposit order-intent writer, buyer deposit-payment declaration function, seller receiving-instructions reader and buyer contact/shipping readers. The same roles cannot execute any inspected overload of the old direct-settlement order-intent function.
+
+**Disposition:** buyer-deposit functions remain callable compatibility behavior in the staging lineage, but the public UI says payment is disabled and does not call the deposit-declaration endpoint. Manual finance review is still required. This path encodes the superseded buyer-paid 7% fee/deposit model and must not be treated as the approved seller-paid commission-at-acceptance architecture. Replace it only through a coordinated reviewed migration/API cutover; preserve all historical deposit/order/contact evidence.
