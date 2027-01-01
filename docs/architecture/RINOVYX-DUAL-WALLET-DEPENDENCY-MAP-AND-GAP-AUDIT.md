@@ -974,3 +974,14 @@ Current-main exact-source inspection confirms:
 **Classification:** deterministic calculation and trusted-evidence contracts are PRESENT; evidence repositories, policy providers, persistence mapping and confirmation integration are NOT WIRED. Do not infer that discount calculation is live merely because the pure kernel supports discounts. Missing discount evidence is not proof of evaluated-none, and client-provided discount/tax/shipping values must remain untrusted.
 
 **Required closure before the approved discounted-net commission basis can be activated:** implement authoritative seller discount and promotion evidence, supported discount types and stacking/eligibility/rounding policies, immutable item-level allocation provenance, explicit tax/shipping/other evidence, same-transaction repository/provider adapters, snapshot persistence and active seller-acceptance integration. Reconcile downstream order display, seller/buyer terms, payment/receipt compatibility, commission, refund, reporting and historical snapshots. Keep the legacy zero-discount calculation version explicitly historical; do not silently rewrite prior orders.
+
+
+## 39. Existing commission arrears, disputes and merchant suspension are seller-only legacy domains
+
+A targeted search of current-main API and domain source distinguishes the existing seller commission arrears workflow from the newly approved buyer-debt policy:
+
+- `src/api/rinovyx-dispute-router.ts` accepts disputes only against tenant-scoped `rinovyx_commission_assessments` and their daily settlement statements. It freezes/reviews seller commission assessment and statement amounts; its response explicitly reports `financialAdjustmentPosted: false`. It is not a buyer debt case or buyer wallet dispute.
+- `src/api/rinovyx-suspension-router.ts` is a merchant/seller commission service route. The suspension-start endpoint returns 404 `commission_suspension_not_enabled_in_v01`; the reactivation endpoint checks seller-tenant daily settlement statements and requires the minimum suspension period plus verified payment. No scheduler/worker is started by this router.
+- Repository code search found no current-main buyer debt, buyer wallet balance, buyer credit grant or buyer order-blocking persistence/API implementation. PR #428's `debt_assessed` reducer event is only an in-memory projection event, not a production buyer-debt service.
+
+**Finding:** Do not reuse seller commission dispute, daily settlement, arrears or merchant suspension objects for buyer debt. The approved buyer-debt process needs its own platform-global buyer identity, independently reviewed case/evidence, immutable debt event, appeal/settlement history and order-creation gate. When a confirmed buyer debt exceeds usable credit, only new order creation should be blocked; account login, wallet, order history and existing case/appeal access remain available. No buyer-debt enforcement is implemented in current main.
