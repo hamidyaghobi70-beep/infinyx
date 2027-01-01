@@ -862,7 +862,7 @@ Read-only inspection of the populated staging database confirms:
 **Finding:** this is not merely stale documentation. The seller-facing application still communicates the superseded buyer-paid model, while the corresponding policy read/accept APIs are fail-closed. Do not re-enable those APIs to make the old UI work. Replace the visible policy copy and controls as part of the coordinated seller-paid 7% acceptance-at-order-acceptance cutover, and ensure the UI binds only to the new versioned policy.
 
 
-## 31. Neon staging migration-lineage divergence and legacy wallet schema — read-only audit (2027-01-01)
+## 36. Neon staging migration-lineage divergence and legacy wallet schema — read-only audit (2027-01-01)
 
 ### 31.1 Environment identity and applied migration ledger
 
