@@ -103,7 +103,7 @@ No automatic offset between commission debt and redemption payable is allowed. N
 4. Buyer mobile verification provider, account recovery, multiple contact points and number-reassignment disputes.
 5. Exact buyer-credit capture trigger in the order lifecycle.
 6. Detailed commission rounding/allocation for discounted totals, if no controlling accounting decision exists.
-7. Buyer-debt evidence, appeal, settlement and write-off accounting.
+7. Buyer-debt evidence, appeal, settlement and write-off accounting. The approved order gate compares independently confirmed debt with usable buyer credit; debt assessment itself must leave buyer credit unchanged. Automatic application/seizure of purchase credit to settle debt is not approved.
 
 No migration or API should implement behavior that depends on one of these unresolved decisions until it is explicitly approved.
 
@@ -126,7 +126,7 @@ The architecture is not implemented until:
 - Every captured credit amount reduces buyer credit and creates an equal seller payable atomically.
 - Every commission is assessed once at seller acceptance from the correct discounted-merchandise basis.
 - Commission debt and redemption payable remain separate, with no automatic netting.
-- Buyer debt can be created only by an authorized RINOVYX review process.
+- Buyer debt can be created only by an authorized RINOVYX review process. Debt assessment must preserve buyer credit; compare debt with usable credit only for the narrow new-order eligibility gate. No automatic credit-to-debt application.
 - Verified global buyer identity and guest-order linking precede wallet ownership/enforcement.
 - Every financial operation has balanced per-currency journal evidence, idempotency, RLS and authorization proof.
 - Refund, expiry and seller settlement behavior is fully specified and tested before enabling those operations.
