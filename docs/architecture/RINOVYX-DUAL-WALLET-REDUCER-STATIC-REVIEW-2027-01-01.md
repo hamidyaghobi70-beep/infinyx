@@ -2,7 +2,7 @@
 
 **Review date:** 2027-01-01  
 **Reviewed branch:** `feat/rinovyx-dual-wallet-ledger-core-20270101`  
-**Reviewed head:** `46f2d96a7d2a7812cd602ce9e2b2dd15f612bc7f`  
+**Reviewed head:** `7aaaf7db3313e33b166d0ab60c184fa7ab459578`  
 **Files:** `src/core/rinovyx-dual-wallet.ts`, `test/core/rinovyx-dual-wallet.test.ts`  
 **Review type:** Static source review only. No local runtime execution or database persistence test was performed in this review.
 
@@ -260,3 +260,14 @@ The earlier cancelled runs apply to earlier heads and are not substitutes for th
 Seller redemption totals are now keyed by the composite `(sellerTenantId, orderId)`, rather than order ID alone. A regression test uses the same synthetic order ID in two seller tenants and verifies that their redemption receivables settle independently.
 
 This is a defensive tenant-isolation property in the pure projection. It does not replace database composite foreign keys, RLS, tenant authorization or globally unique persisted order IDs.
+
+
+## 18. Latest exact-head validation checkpoint
+
+**Current PR #428 head:** `7aaaf7db3313e33b166d0ab60c184fa7ab459578`  
+**Source blob:** `b91e305fabaecd7aba3f1b32096f4ec29a9bbaf8`  
+**Test blob:** `defc5c499646580d882181cf61a28d329b4bf813`
+
+The latest source/test pair includes the seller-tenant + order composite key for redemption totals and the cross-tenant same-order-ID regression test.
+
+GitHub Actions run `53158458763` is the exact-head run. At the latest check, Dependency Security Audit, PostgreSQL RLS Integration, PostgreSQL Historical Migration Upgrade and Ubuntu 24 verification had succeeded; Keycloak, Ubuntu 22 and Windows jobs were running, while macOS was queued. This head remains unverified until every required job succeeds.
