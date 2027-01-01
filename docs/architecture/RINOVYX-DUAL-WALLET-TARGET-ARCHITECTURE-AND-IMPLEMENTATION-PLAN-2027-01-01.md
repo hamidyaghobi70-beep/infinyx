@@ -109,8 +109,8 @@ No migration or API should implement behavior that depends on one of these unres
 
 ## 10. Current-main blockers
 
-- Current main still exposes buyer-paid V6 policy acceptance and a reachable buyer-paid deposit order-intent route. Payment is disabled, but draft order intents and deposit snapshots can be created.
-- Legacy seller commission assessment/remittance routes and the seller payment-receipt writer are 410-gated. The approved seller-paid commission-at-acceptance path is not implemented.
+- Current main imports historical buyer-paid V6 policy constants, but `GET /commission/policy` and `POST /commission/policy/accept` are blocked by HTTP 410 middleware. Separately, the public storefront still renders buyer-paid 7% / seller 93% copy and accepts legacy deposit-v1 order intents, returning `payment_not_enabled` while instructing buyers not to transfer money; draft orders and deposit snapshots can still be created. The deposit-declaration endpoint has no in-repo storefront-browser caller.
+- Legacy seller commission assessment/remittance routes and the seller payment-receipt writer are 410-gated. Seller confirmation still requires `deposit_verified` for orders with a legacy deposit snapshot, while seller payment instructions are returned only after confirmation; the ordinary storefront flow therefore is not an end-to-end payment journey. The approved seller-paid commission-at-acceptance path is not implemented.
 - The active seller-confirmation path still writes a `legacy-subtotal-only-v1` snapshot with zero discount/tax/shipping fields.
 - No buyer-owned verified-mobile registry or secure guest-order linking flow has been established.
 - PR #365's unmerged wallet is a buyer-platform-fee credit model, not this merchandise-purchase credit / seller-receivable model.
