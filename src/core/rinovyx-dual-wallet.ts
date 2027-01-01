@@ -178,7 +178,8 @@ export function rebuildRinovyxDualWalletSnapshot(
         if (belongsToBuyer) reserved -= value;
         if (belongsToSeller) {
           redemptionReceivable += value;
-          redeemedByOrder.set(event.orderId, (redeemedByOrder.get(event.orderId) ?? 0n) + value);
+          const orderScopeKey = JSON.stringify([event.sellerTenantId, event.orderId]);
+          redeemedByOrder.set(orderScopeKey, (redeemedByOrder.get(orderScopeKey) ?? 0n) + value);
         }
         break;
       }
@@ -255,12 +256,13 @@ export function rebuildRinovyxDualWalletSnapshot(
             throw new RinovyxDualWalletError("duplicate_seller_redemption_settlement");
           }
           sellerRedemptionSettlementReferences.add(settlementKey);
-          const redeemed = redeemedByOrder.get(event.orderId) ?? 0n;
-          const settled = settledByOrder.get(event.orderId) ?? 0n;
+          const orderScopeKey = JSON.stringify([event.sellerTenantId, event.orderId]);
+          const redeemed = redeemedByOrder.get(orderScopeKey) ?? 0n;
+          const settled = settledByOrder.get(orderScopeKey) ?? 0n;
           if (settled + value > redeemed || redemptionReceivable < value) {
             throw new RinovyxDualWalletError("seller_redemption_settlement_exceeds_receivable");
           }
-          settledByOrder.set(event.orderId, settled + value);
+          settledByOrder.set(orderScopeKey, settled + value);
           redemptionReceivable -= value;
         }
         break;
