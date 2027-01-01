@@ -258,3 +258,51 @@ The current `scripts/check-migrations.mjs`:
 The current main migration inventory contains prefix 201 as the highest numeric migration. However, stale/unmerged PR branches already contain proposed prefixes 202–205 with divergent bases and overlapping numbering. Therefore **202 must not be assigned** to the wallet work until those branches are reconciled and the full current main inventory plus migration history is rechecked. Do not renumber or rewrite applied migrations to resolve a branch collision.
 
 The migration checker validates filename syntax/order and JavaScript syntax; it does not prove database semantic compatibility, data safety, migration idempotency or successful historical upgrade. Those remain separate CI and review gates.
+
+
+## 15. Exact active order-confirmation and commission source recheck
+
+**Source refs on main at this audit:**  
+- `src/api/rinovyx-order-router.ts` blob `7f6252fdf856742ccd95aaf3cd9947363697b4ef`  
+- `src/api/rinovyx-public-storefront-router.ts` blob `9810a66d5811b05f45430cafa65b8f85431e63dd`  
+- `src/api/rinovyx-commission-router.ts` blob `d71e480993f9d927be6af656f3b59c8ff0ddd41c`  
+- `src/core/rinovyx-commission-terms.ts` blob `ee82353fa34216e3121ca719de839b94427f069d`
+
+### 15.1 Seller confirmation is still coupled to legacy deposit and subtotal-only scope
+
+For storefront orders, the active `POST /store/orders/:orderId/confirm` path in `rinovyx-order-router.ts`:
+- locks the draft order and checks legacy deposit snapshot/ledger events; if a deposit snapshot exists, confirmation requires the latest relevant deposit event to be `deposit_verified`;
+- requires seller receiving details to be snapshotted;
+- requires request body `confirmSubtotalOnly: true`;
+- creates item allocations with zero discount and `legacy-subtotal-only-v1`;
+- creates an order financial snapshot with discount, tax, shipping and other charges all hard-coded to zero and the same legacy calculation version;
+- transitions the order to confirmed in the same transaction.
+
+The confirmation path does not call an OFG-02 discount evaluation/calculation service and does not assess the approved seller-paid commission at acceptance. The existing financial snapshot trigger validates this legacy representation against the old order subtotal/total; the presence of OFG-02 evidence tables does not mean this route uses them.
+
+**Required cutover:** replace the legacy deposit gate and `confirmSubtotalOnly` acknowledgement only as part of an explicit checkout/order migration; resolve real discount, tax and shipping components from trusted server-side evidence; insert complete OFG-02 item/discount/charge evidence and immutable snapshot; then assess seller commission exactly once at seller acceptance. Unknown charge components must not be silently set to zero. Do not simply remove the deposit guard or change the version string.
+
+### 15.2 Existing policy V6 conflicts with the current approved commercial contract
+
+The current source text for `RINOVYX_COMMISSION_POLICY_V6_TERMS` is still a buyer-deposit / gross-before-discount policy:
+- its stated basis is merchandise price before separately recorded shipping and tax, and it says separate seller discounts are not active;
+- its buyer-deposit clause says buyer pays 7% to RINOVYX and the deposit later offsets seller commission;
+- it contains a two-hour buyer confirmation window and old delivery-success semantics.
+
+These clauses conflict with the current approved contract: seller-paid 7% commission on final discounted merchandise amount, excluding tax and shipping; RINOVYX credit is a separate payment method and does not reduce the commission base; seller acceptance is the assessment trigger; the old deposit and two-hour delivery workflow are not active product rules.
+
+The commission router's middleware returns 410 for commission policy read/accept and for commission assessment/remittance routes. Thus the V6 text and handlers remain in source but are not an active policy/assessment API. They must be marked superseded and reconciled before a replacement policy is exposed. Do not edit historical accepted policy evidence or rewrite old orders/assessments; introduce a new version with prospective effective date and explicit acceptance where legally/product-wise required.
+
+### 15.3 OFG-02 database evidence is stronger than its current consumer
+
+- Migration 047 defines immutable snapshot header and legacy compatibility validation.
+- Migration 048 adds item-level gross/discount/net allocations, discount evaluation and allocation evidence, charge components with known-zero/known-nonzero/not-applicable states, and calculation audit.
+- Migration 049 binds new receipts and commission assessments to snapshot ID/calculation version and validates OFG-02 completeness and item-level net reconciliation.
+- The current seller confirmation route still writes only `legacy-subtotal-only-v1` evidence with zero discount and charge values. It is therefore not a valid source of a discount-aware commission base.
+- The current commission assessment path is fail-closed behind 410 middleware. Its legacy trigger and source code cannot be treated as the active commission trigger.
+
+**Acceptance rule:** the new 7% assessment must consume a complete, immutable OFG-02 snapshot and sum `net_merchandise_minor_units` only; it must exclude tax, shipping and other charges and must not use gross-before-discount values or client-provided amounts. Seller acceptance, assessment, source event and outbox must be atomic and idempotent.
+
+### 15.4 Deprecated register action
+
+The old buyer-paid deposit policy, deposit-gated storefront checkout, subtotal-only confirmation contract and fulfilled/receipt-based commission assessment must be tracked as **superseded / migration-required**, not deleted or described as current behavior. Historical deposits, snapshots, receipt records, policy acceptance evidence and commission assessments remain preserved until a separately reviewed data-retention and compatibility plan authorizes any cleanup.
