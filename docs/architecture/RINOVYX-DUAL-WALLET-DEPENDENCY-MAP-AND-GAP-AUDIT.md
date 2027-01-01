@@ -662,9 +662,9 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 ### 26.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
 
 - The public storefront page still renders legacy buyer-facing copy that says the buyer pays a 7% RINOVYX deposit/fee and pays the remaining 93% directly to the seller.
-- The public order-intent API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`.
+- The public storefront order-intent UI/API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`. The separate `/deposit-payment-declaration` API route exists, but repository search found no storefront-browser caller for that endpoint; it is callable as an API when an order credential is available.
 - That function creates a draft storefront order and immutable deposit snapshots. The API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, the 7% deposit amount and the seller remainder. Therefore it records an order intent; it does not itself receive or verify payment.
-- The separate deposit-payment-declaration route accepts a transfer reference and records a buyer `payment_reported` event; the API initially returns `bankVerificationStatus: pending`. Migration 131 and the mounted platform-finance router also implement a manual admin review path: staff with `platform.finance.payment.verify` and fresh finance MFA can verify the declaration, which appends `deposit_verified` with actor type `admin` but intentionally no fabricated bank transaction ID or bank settlement timestamp. Rejection is separately permissioned and audited. This is manual human verification, not automated bank integration or bank-provider evidence.
+- The separate deposit-payment-declaration API accepts a transfer reference and records a buyer `payment_reported` event; the API initially returns `bankVerificationStatus: pending`. Repository search found no storefront-browser caller for this endpoint. Migration 131 and the mounted platform-finance router also implement a manual admin review path: staff with `platform.finance.payment.verify` and fresh finance MFA can verify a submitted declaration, which appends `deposit_verified` with actor type `admin` but intentionally no fabricated bank transaction ID or bank settlement timestamp. Rejection is separately permissioned and audited. This is manual human verification, not automated bank integration or bank-provider evidence.
 - Seller order confirmation checks a deposit snapshot and requires the latest relevant deposit ledger event to be `deposit_verified`; it also requires seller receiving details and an explicit `confirmSubtotalOnly: true` acknowledgement.
 - The order confirmation path then writes a `legacy-subtotal-only-v1` snapshot with discount, tax, shipping and other charges set to zero. It does not assess the approved seller-paid commission at acceptance.
 
@@ -731,3 +731,26 @@ PR #428 contains a pure in-memory event reducer/projection only. It is not merge
 No migration prefix is reserved for the new wallet. The current migration chain has existing later prefixes and unmerged branches reuse/conflict over 202–205; the next wallet migration prefix must be selected only after a fresh full migration inventory and deployed-schema version check. Never renumber or rewrite applied migrations.
 
 **Disposition:** there is no persistent dual-wallet implementation on current main. Do not describe the reducer as a wallet, enable credits/debt enforcement, or start a migration until identity, order financial evidence, accounting postings, settlement mechanics and migration lineage are resolved.
+
+
+## 29. Neon staging migration state and Render preview alignment — read-only environment audit (2027-01-01)
+
+### 29.1 Neon branch inventory
+
+Read-only Neon metadata and SQL inspection identified:
+- Project `rinovyx-test` (`still-star-62000138`) contains the application schema on branch `rinovyx-v1-staging-20261225` (`br-winter-queen-bglz74wu`), database `rinovyx_test`.
+- Its `public.pgmigrations` table reports latest applied migration name `199_rinovyx_bind_seller_referral_to_authenticated_context` (migration table row id 230; row id is not the migration prefix).
+- Current repository `main` contains migration 201 `201_session_revocation_executor_least_privilege.cjs`; the staging DB has not applied 201. No migration 200 file exists in the inspected main tree.
+- Migration 201's required functions/tables exist on the staging branch and its dedicated executor role does not yet exist. This is only a preflight observation; do not apply the migration without validating the intended migration login owns both functions or is superuser, then running the exact migration test path.
+- The default `main` branch of `rinovyx-test` returned no application tables in `rinovyx_test`. The `rinovyx-keycloak-preview` project's default `keycloak` database likewise returned no application tables. Do not confuse either default branch with the populated application staging branch.
+
+### 29.2 Render preview deployment inventory
+
+Read-only Render inspection identified:
+- `rinovyx-backend-preview` is a free-plan web service configured to deploy branch `preview/rinovyx-full-platform-20261219-resume`; its latest live deploy is commit `39c9c6e41f2d255e685d02107a5a72e35342c42b` (2026-12-19).
+- That preview branch is 42 commits ahead of the deployed commit. It is a preview branch and diverges substantially from current `main`; it must not be treated as the current canonical application deployment.
+- `rinovyx-keycloak-preview` uses the same preview branch, but its two recorded deploys both ended `update_failed`; no live Keycloak preview deploy was observed.
+- Backend service environment-variable name inventory exposed only `AUDIT_DB_PATH`, `HOST`, `NODE_ENV`, `RINOVYX_AUTHENTICATED_API_ENABLED`, and `RINOVYX_DEPLOYMENT_ENV`; linked environment-group variables are not included by the names-only endpoint. Therefore the actual database URL/Neon branch used by the Render backend remains unverified.
+- Render lists only one Postgres instance, `infinyx-meta-token-rotation-dev`, on the free plan; it is not identified as the RINOVYX application database.
+
+**Finding:** The populated Neon application staging branch is at migration 199, while current source contains migration 201; Render's live backend preview is on an older, divergent preview branch and its database target cannot be established from exposed environment names. Do not run migrations, deploy, or switch service branches as part of this docs audit. First reconcile the intended canonical deployment branch, actual linked environment group/database target, and migration runner identity. Preserve the current preview resources until their purpose and dependencies are confirmed.
