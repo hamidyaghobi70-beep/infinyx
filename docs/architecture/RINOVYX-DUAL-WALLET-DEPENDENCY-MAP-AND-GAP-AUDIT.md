@@ -985,3 +985,14 @@ A targeted search of current-main API and domain source distinguishes the existi
 - Repository code search found no current-main buyer debt, buyer wallet balance, buyer credit grant or buyer order-blocking persistence/API implementation. PR #428's `debt_assessed` reducer event is only an in-memory projection event, not a production buyer-debt service.
 
 **Finding:** Do not reuse seller commission dispute, daily settlement, arrears or merchant suspension objects for buyer debt. The approved buyer-debt process needs its own platform-global buyer identity, independently reviewed case/evidence, immutable debt event, appeal/settlement history and order-creation gate. When a confirmed buyer debt exceeds usable credit, only new order creation should be blocked; account login, wallet, order history and existing case/appeal access remain available. No buyer-debt enforcement is implemented in current main.
+
+
+## 40. Buyer-debt enforcement has no safe current order-entry hook
+
+Current order-entry routes have different actors and identities:
+
+- `POST /store/orders` in `src/api/rinovyx-order-router.ts` is an authenticated seller-tenant operation with `order.create` permission. It creates a merchant-panel order for an optional tenant-local `customers.customer_id`. That customer ID is not a verified global buyer identity; blocking this route based on a tenant-local customer record would violate the approved buyer-global debt ownership boundary and could let a seller affect a buyer's access.
+- `POST /api/public/storefront/orders` in `src/api/rinovyx-public-storefront-router.ts` is a public guest order-intent flow. It currently collects buyer contact details and writes a tenant-local customer/order through the encrypted deposit-v1 database function. It has no authenticated global buyer principal or verified-mobile claim binding to query a platform-global buyer debt account.
+- The public order-status and legacy receipt-token routes are separate historical capabilities and are not substitutes for a buyer identity claim. Current main deliberately fail-closes the legacy receipt/token read family.
+
+**Finding:** There is no current-main route where a verified global buyer identity is established and then atomically checked against an independently reviewed buyer-debt position before a new order is created. Do not insert buyer-debt checks into seller-authorized `/store/orders` using `customerId`, phone text or seller-provided identity. The future buyer order path must first bind the buyer to a canonical global user through verified mobile and order-specific proof, then check available credit/debt in the same transaction as the new buyer-owned order intent. If identity is ambiguous or not verified, fail closed for debt enforcement without auto-merging accounts; keep login and existing order/case access available.
