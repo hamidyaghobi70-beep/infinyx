@@ -192,6 +192,7 @@ The open-PR inventory found an older wallet implementation on PR #365 and severa
 
 ### 12.2 Unmerged branches contain conflicting migration sequences
 
+- PR #220 includes `082_rinovyx_buyer_order_case_runtime_grants.cjs`, which conflicts by prefix and is weaker than current main's migration 082. PR #221 contains the exact same migration 082 content as current main; PR #220's older 082 should be treated as superseded.
 - PR #369 includes `201_rinovyx_runtime_oidc_session_acl.cjs`, which conflicts by prefix with current main's `201_session_revocation_executor_least_privilege.cjs`. The PR #365 integration branch inherits the current-main-style session revocation migration 201, but its base is stale.
 - PR #365 includes migration 132 for unknown-attribution order intents, while current main uses prefix 132 for delivery-workflow retirement. PR #365 also includes migrations 133–134 for unknown-attribution order intents and buyer deposit instructions. PR #420/#421 use the same prefixes 133–134 for different platform-fee accounting/ledger-transition migrations. These are direct filename-prefix collisions across branches.
 - PR #381 is based on `fix/rinovyx-runtime-auth-acl-201b-20261226`, not current main; its head includes migrations 202–204, including `202_rinovyx_fee_wording_policy_v6.cjs`.
@@ -201,7 +202,7 @@ The open-PR inventory found an older wallet implementation on PR #365 and severa
 - PR #365's changed-file inventory includes migrations 172–200, which are not present in current main's migration tree; current main separately contains migration 201. PR #381 and #397 therefore cannot be treated as a clean continuation of current main without reconciling their bases and contents.
 - PR #397's migration 205 and its latest founder override still define a buyer-paid manual 7% platform commission with seller-direct 93%, and explicitly defer wallet credit/split tender. That branch therefore conflicts with the current seller-paid 7% commission and merchandise-purchase credit model, despite containing a seller-acceptance bridge. PR #420 and #421 also contain old-base migrations 133–134 and implement buyer-paid platform-fee accounting; they conflict with the current seller-paid commission direction.
 
-**Migration-number rule:** do not select or create the next migration by incrementing the current main's latest prefix. First reconcile the approved branch lineage and all relevant open PR migrations, identify which changes are superseded or reusable, then choose a unique prefix on the actual implementation branch. Prefixes 132, 133, 134, 201, 202, 203 and 204 already refer to different migration files across open PRs/branches.
+**Migration-number rule:** do not select or create the next migration by incrementing the current main's latest prefix. First reconcile the approved branch lineage and all relevant open PR migrations, identify which changes are superseded or reusable, then choose a unique prefix on the actual implementation branch. Prefixes 082, 132, 133, 134, 201, 202, 203 and 204 already refer to different migration files across open PRs/branches.
 
 ### 12.3 Branch reconciliation gate
 
