@@ -283,6 +283,21 @@ describe("RINOVYX dual-wallet projection core", () => {
       .toThrowError(new RinovyxDualWalletError("duplicate_commission_reversal"));
   });
 
+  it("rejects malformed runtime payloads and unknown event types", () => {
+    const malformed = [
+      null,
+      { type: "unknown_event", eventId: "unknown", idempotencyKey: "unknown",
+        currencyCode: currency, amountMinorUnits: "1", occurredAt: at },
+      { type: "buyer_credit_granted", eventId: "bad-date", idempotencyKey: "bad-date",
+        buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "1",
+        source: "rinovyx", sourceReference: "bad-date", occurredAt: 123 }
+    ] as unknown as RinovyxWalletEvent[];
+    for (const item of malformed) {
+      expect(() => rebuildRinovyxDualWalletSnapshot([item], buyer, seller, currency))
+        .toThrowError(new RinovyxDualWalletError("invalid_event"));
+    }
+  });
+
   it("rejects a decreasing event timestamp", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-14", "100"),
