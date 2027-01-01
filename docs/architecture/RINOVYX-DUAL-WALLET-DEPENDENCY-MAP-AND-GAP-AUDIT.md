@@ -796,12 +796,25 @@ These direct-settlement functions also depend on the older `pilot-2026-12-v3` se
 
 A full normalized comparison of Neon `public.pgmigrations` against repository migration trees established:
 - The populated Neon staging database has 195 applied migration names through `199_rinovyx_bind_seller_referral_to_authenticated_context`.
-- All 195 applied names match exactly the migration files in `fix/rinovyx-v1-integration-candidate-20261226` / its draft documentation PR #388 head `docs/rinovyx-neon-staging-audit-20261226`.
+- All 195 applied migration names match the filenames in both `integration/rinovyx-v1-staged-finance-20261222` (PR #365) and `fix/rinovyx-v1-integration-candidate-20261226` / its draft documentation PR #388 head `docs/rinovyx-neon-staging-audit-20261226`. The migration ledger records filenames only, not the file-content hash; exact applied SQL cannot be proven from the ledger alone.
 - That integration candidate branch has 200 migration files; its migrations 200–204 are present in source but not applied to Neon.
 - The integration candidate is not current main. PR #388 is Draft/open and is based on `fix/rinovyx-v1-integration-candidate-20261226`, not main.
-- Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` has 129 migration files. It contains `132_rinovyx_retire_delivery_deadline_workflow.cjs` and `201_session_revocation_executor_least_privilege.cjs`, while the staging lineage has `132_rinovyx_unknown_attribution_order_intents.cjs` and `201_rinovyx_runtime_oidc_session_acl.cjs`.
+- Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` has 129 migration files. It contains `132_rinovyx_retire_delivery_deadline_workflow.cjs`, while the staging lineage has the already-applied `132_rinovyx_unknown_attribution_order_intents.cjs`. For pending migration 201 there are multiple candidate variants: PR #365 uses `201_session_revocation_executor_least_privilege.cjs` with content different from current main; the separate `fix` candidate uses `201_rinovyx_runtime_oidc_session_acl.cjs`. Staging has not applied any migration 201.
 - Staging has the branch's migration 132 already applied, but it has not applied either branch migration 200 or 201. Current main's migration 201 is a different migration with the same numeric prefix as the integration branch's pending 201.
-- The integration candidate branch and main are deeply diverged; the integration candidate is 2,157 commits ahead of their common merge base, while current main is 14 commits ahead of that same merge base. Main is therefore not a fast-forward of the staging lineage; the migration/code histories require explicit file- and policy-level reconciliation.
+- The PR #365 integration branch and main are deeply diverged; the integration branch is 2,157 commits ahead of their common merge base, while current main is 14 commits ahead of that same merge base. The separate `fix` candidate is another branch in this legacy lineage. Main is therefore not a fast-forward of the staging lineage; migration/code histories require explicit file- and policy-level reconciliation.
+
+
+The following already-applied migration filenames have different source contents in current main versus both candidate branches. The candidate hashes below are identical on PR #365 and the `fix` branch; the Neon migration ledger has no checksum field, so the exact SQL content executed at apply time is not independently attestable.
+
+| Migration file | Current main blob SHA | PR #365 / fix candidate blob SHA |
+|---|---|---|
+| `039_platform_staff_authorization.cjs` | `56726612a26d20de33313c78f956297e6249b252` | `ae5224f8fd74d07ea3a8f60b8d73b6eb3d687c41` |
+| `074_rinovyx_due_commission_review_queue.cjs` | `7927abbed6152cbe6a0df607e0af579542a73bda` | `67ede0ef942e424a4b36def14320029b052b4264` |
+| `078_retire_buyer_payment_review_queue_for_direct_settlement.cjs` | `f76f7a2be8bfc7dd23a2192c8c63adec780d17ba` | `6ddc1998c648c3614945b4b6b22e2ac5e3ca432e` |
+| `119_rinovyx_platform_customer_case_read_review.cjs` | `102fce8c8d8873bfe415ce810e83871dd2fe0947` | `2e624748ac825c429004006047524785014d38f6` |
+| `121_rinovyx_automated_double_entry_accounting.cjs` | `5427a2ea7e42d2152c77c958b0eb828418dbbdd5` | `cfa4ae2547089e25110d499c60b5b90b379b5842` |
+| `123_rinovyx_platform_purchase_notifications.cjs` | `d991d302a82ba62a0d897944883d0f0eb32cd170` | `e5886ad07e10dbd65b7cc57cd49211e7d072ce31` |
+| `131_rinovyx_manual_deposit_admin_review.cjs` | `4bbc613a5005eab4b5a0a1fee1abf3ffcfc557b4` | `7d823020ba954ffd4b7403c2018f744649b495d0` |
 
 **Finding:** Neon staging is not merely behind current main by a few migrations. It is a database built from a separate, unmerged migration lineage with same-prefix collisions and 68 migration files (132–199) absent from current main. Do not run current-main migrations 132/201 against this database, do not cherry-pick/re-number applied migrations, and do not treat the staging schema as current-main runtime evidence. A dedicated migration-lineage reconciliation is required before any further DB migration or branch switch.
 
@@ -866,8 +879,8 @@ This is a real migration-lineage divergence, not merely a stale deployment label
 ### 31.3 Migration-prefix and same-name content collisions
 
 - Staging has applied `132_rinovyx_unknown_attribution_order_intents`; current main has a different file, `132_rinovyx_retire_delivery_deadline_workflow`. A current-main migration run would see the main migration name as absent even though prefix 132 is already recorded in staging.
-- Current main's `201_session_revocation_executor_least_privilege.cjs` and PR #365's file with the same name have different content SHAs. Neither 201 version is applied in staging.
-- PR #365 adds migration 200 and 202; current main has no migration 200 or 202. PR #365's migration 202 rehearsal fails because the database role `rinovyx_migrator` remains a member of `rinovyx_rina_worker` with `admin_option=true`, violating the migration's final worker-membership boundary.
+- Current main's `201_session_revocation_executor_least_privilege.cjs` and PR #365's file with the same name have different content SHAs. The `fix` candidate instead has a different migration 201 filename (`201_rinovyx_runtime_oidc_session_acl.cjs`). None is applied in staging.
+- PR #365 adds migrations 200 and 202; current main has no migration 200 or 202. A prior disposable migration-202 rehearsal is recorded as failing because `rinovyx_migrator` remained a member of `rinovyx_rina_worker` with `admin_option=true`; this failure was not reproduced in the current read-only audit, and the live Neon staging database has no `rinovyx_migrator` role.
 
 **Hard stop:** do not run current-main migrations, PR #365 migrations, migration 201, or any rollback/cleanup against this Neon staging branch until a migration-by-migration lineage reconciliation is approved and tested on a disposable clone. Do not renumber, edit, or delete applied migration records/files.
 
