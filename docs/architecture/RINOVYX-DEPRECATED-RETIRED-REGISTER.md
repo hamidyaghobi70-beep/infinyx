@@ -319,3 +319,15 @@ Current seller product create/update routes accept one catalogue `price` value a
 **Replacement:** A separately authorized platform adjudication service and immutable decision/evidence contract, with reviewer identity/permission, evidence-set reference, responsibility finding, policy version, exact amount, audit/correlation reference and buyer response/appeal handling. Only a trusted server-side decision reference may feed a persistent debt posting.
 
 **Safety boundary:** Keep buyer-debt calculation in PR #428 as a pure projection only. Do not persist debt, block new orders, or wire case intake/seller response/read-only review directly to debt assessment until this adjudication gate is implemented and independently tested. Preserve existing case/event records unchanged.
+
+
+**Related documents with mixed/partial supersession (preserve non-conflicting content):**
+- `docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md` — explicitly presents the December buyer-deposit / two-hour model as current authority; its finance and fulfilment decisions are superseded by January 2027 decisions.
+- `docs/product/rinovyx-v1-three-assistants-contract.md` — three-assistant V1 scope is superseded; RINA marketing assistant is the only active V1 assistant. Keep non-conflicting persona/security implementation notes only after review.
+- `docs/product/rinovyx-v1-marketplace-policy.md` — its own header marks financial/checkout/refund/attribution sections partially superseded by the December deposit model; those same sections are now superseded again by the January seller-paid commission model. Non-financial marketplace acquisition/privacy ideas may remain reference-only.
+- `docs/architecture/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md` — contains December financial references and must not override January 2027 commission/wallet decisions.
+- `docs/release/RINOVYX-V1-STOREFRONT-SUBDOMAIN-AND-ORDER-FLOW.md` — retains useful order-intent/security descriptions, but its V3 seller terms, commission-policy acceptance and legacy payment-receipt sections do not implement the January seller-acceptance commission contract.
+- `docs/release/RINOVYX-V1-COMPLETE-ESSENTIAL-SCOPE.md` — already marked superseded; preserve as historical scope only.
+- `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md` — already marked superseded at its header; preserve as decision chronology only.
+
+Do not bulk-rewrite these documents as though all their non-financial content is invalid. Add explicit cross-references or scoped supersession notices in a separately reviewed documentation pass, preserving original dates and historical decision evidence.
