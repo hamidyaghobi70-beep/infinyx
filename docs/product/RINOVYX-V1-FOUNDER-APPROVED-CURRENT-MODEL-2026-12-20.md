@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — THIS DECEMBER MODEL IS NO LONGER CURRENT.** This document was founder-approved on 2026-12-20, but its buyer-paid refundable 7% deposit, 93% seller remainder, eight-category buyer-fee terms, three-assistant scope and two-hour objection workflow have been superseded by the January 2027 decisions. Current target: seller-paid flat 7% commission on final discounted merchandise value, excluding tax/shipping, assessed once at seller acceptance; buyer pays seller directly; RINOVYX-funded buyer credit is separate and creates a distinct seller receivable when redeemed; RINA marketing assistant only in V1; no RINOVYX-managed two-hour delivery deadline. Preserve this dated decision as historical evidence, not current authority. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430](https://github.com/hamidyaghobi70-beep/infinyx/pull/430).
+
 # RINOVYX V1 — Founder-approved product, category, assistant and money-flow contract
 
 **Decision date:** 2026-12-20  
