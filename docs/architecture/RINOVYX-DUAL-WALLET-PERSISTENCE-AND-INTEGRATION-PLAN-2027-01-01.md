@@ -235,17 +235,20 @@ No persistence migration or customer-facing API should ship while any decision n
 - Any truly retired code/API/migration must be recorded in the central Deprecated/Retired register with replacement, reason, dependencies, historical data and safe-removal status.
 
 
-## 13. Additional unresolved capture boundary
+## 13. Approved buyer-credit capture boundary and remaining dependencies
 
-The seller commission assessment trigger is approved as seller acceptance. This does **not** automatically define when reserved buyer credit becomes redeemed/captured.
+The founder has approved seller acceptance as the exact buyer-credit capture trigger. The buyer must first confirm the final server-generated quote and explicitly authorize the exact credit amount. Until the seller accepts, the credit remains reserved and is not consumed.
 
-The exact buyer-credit capture trigger in the order lifecycle remains unresolved and must be explicitly approved before implementing the redemption transition. Candidate events such as seller acceptance, later order progress or another verified purchase milestone must not be silently selected by engineering. Until this is decided:
-- reserve and release semantics can be designed and tested as separate operations;
-- no production redemption/capture API or seller payable posting should be enabled;
-- cancellation and partial-return treatment must preserve the distinction between reserved, captured and released credit;
-- the seller commission assessment must remain its own acceptance-triggered operation, with no dependency on buyer-credit capture and no automatic netting.
+At the seller-acceptance transition, one atomic, idempotent database transaction must:
+- validate the buyer, seller tenant, order, immutable quote/snapshot, reservation, currency and exact amount;
+- consume the reserved buyer credit exactly once;
+- create an equal seller-redemption payable/receivable position;
+- assess the seller's 7% commission once from trusted final discounted-merchandise allocations, excluding tax and shipping;
+- transition the order to accepted and write durable source/outbox evidence.
 
-This is an additional hard blocker alongside seller redemption settlement method/timing, credit expiry and mixed-tender refund rules.
+If any posting or validation fails, the order acceptance and all financial postings must roll back together. If the seller rejects or the offer expires before acceptance, release the reservation without consuming it. Buyer-credit capture and seller commission assessment remain separate ledger events and accounts; do not net them.
+
+Remaining hard blockers include seller redemption settlement method/timing, the scope of the approved 2,000,000-toman seller settlement cap (per settlement vs total outstanding/eligible receivable), credit expiry, mixed-tender refunds, post-acceptance cancellation, seller non-performance, returns, disputes and authorized compensating-entry evidence. Do not enable these operations until their policies are specified and tested.
 
 
 ## 14. Worked financial example and journal separation
