@@ -251,3 +251,12 @@ The current test suite additionally covers invalid amount, malformed currency, b
 **Exact-head CI:** run `53158239112` is in progress for this head. At last check, Ubuntu 24 and Dependency Security Audit had succeeded; the remaining jobs were running and macOS was queued. Do not call the current head passed until every required job completes successfully.
 
 The earlier cancelled runs apply to earlier heads and are not substitutes for this exact-head result.
+
+
+## 17. Seller tenant-scoped order projection
+
+**Latest PR #428 reducer/test change:** `7aaaf7db3313e33b166d0ab60c184fa7ab459578`.
+
+Seller redemption totals are now keyed by the composite `(sellerTenantId, orderId)`, rather than order ID alone. A regression test uses the same synthetic order ID in two seller tenants and verifies that their redemption receivables settle independently.
+
+This is a defensive tenant-isolation property in the pure projection. It does not replace database composite foreign keys, RLS, tenant authorization or globally unique persisted order IDs.
