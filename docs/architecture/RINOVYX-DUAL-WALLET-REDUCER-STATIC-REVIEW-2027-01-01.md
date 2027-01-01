@@ -144,7 +144,7 @@ The reducer has since closed several findings from the earlier review:
 
 New adversarial tests cover duplicate grant source, duplicate buyer debt case, duplicate buyer/seller settlement reference, multiple independent reservations for one order, duplicate reservation IDs, cross-reservation redeem/release identity mismatch, missing reservation and the earlier commission/reversal cases.
 
-**Current validation:** GitHub Actions run `53157397533` tested the preceding head `ecdb5493aae7bdbba26066571f72b9210f42a61e`; eight jobs had succeeded and macOS verification was still queued at last check. The current head `adf7cdacf1b192ecd064f8922a87bb4d5c86157c` adds duplicate-reservation and mismatched-release tests; exact-head CI has not yet been observed. Do not call the current head passed.
+**Current validation:** GitHub Actions run `53157675585` tested exact head `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`. Eight jobs succeeded; macOS verification was cancelled by workflow concurrency. The cancelled macOS job was explicitly rerun and its rerun is pending. Do not call the current head fully passed until that rerun succeeds.
 
 The earlier sections above remain as the original review record. This section is the current remediation status and supersedes the earlier open/closed labels where they conflict.
 
