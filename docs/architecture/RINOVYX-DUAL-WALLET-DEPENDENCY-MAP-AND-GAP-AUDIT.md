@@ -735,7 +735,7 @@ No migration prefix is reserved for the new wallet. The current migration chain 
 
 ## 30. Neon staging migration state and Render preview alignment — read-only environment audit (2027-01-01)
 
-### 29.1 Neon branch inventory
+### 30.1 Neon branch inventory
 
 Read-only Neon metadata and SQL inspection identified:
 - Project `rinovyx-test` (`still-star-62000138`) contains the application schema on branch `rinovyx-v1-staging-20261225` (`br-winter-queen-bglz74wu`), database `rinovyx_test`.
@@ -744,7 +744,7 @@ Read-only Neon metadata and SQL inspection identified:
 - Migration 201's required functions/tables exist on the staging branch and its dedicated executor role does not yet exist. This is only a preflight observation; do not apply the migration without validating the intended migration login owns both functions or is superuser, then running the exact migration test path.
 - The default `main` branch of `rinovyx-test` returned no application tables in `rinovyx_test`. The `rinovyx-keycloak-preview` project's default `keycloak` database likewise returned no application tables. Do not confuse either default branch with the populated application staging branch.
 
-### 29.2 Render preview deployment inventory
+### 30.2 Render preview deployment inventory
 
 Read-only Render inspection identified:
 - `rinovyx-backend-preview` is a free-plan web service configured to deploy branch `preview/rinovyx-full-platform-20261219-resume`; its latest live deploy is commit `39c9c6e41f2d255e685d02107a5a72e35342c42b` (2026-12-19). That exact deployed commit contains only 106 migration files and stops at migration 110; the current head of the preview branch contains 107 and stops at 111.
@@ -758,13 +758,13 @@ Read-only Render inspection identified:
 
 ## 31. Storefront payment/contact-release deadlock and dormant direct-settlement path
 
-### 30.1 What the current public storefront actually tells the buyer
+### 31.1 What the current public storefront actually tells the buyer
 
 The rendered storefront UI still describes the old buyer-paid split: buyer pays 7% to RINOVYX and the remaining 93% directly to the seller. It also explicitly says payment is disabled and instructs the buyer not to transfer money. The order-intent API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, and the legacy 7% deposit/seller-remainder values.
 
 The storefront UI has a quote request and an order-intent request. It does not call the separate `/api/public/storefront/orders/deposit-payment-declaration` endpoint; repository search found that route only in the router and tests. The endpoint requires an order token, idempotency key and transfer reference, and its backend needs `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`. Migration 131's manual admin verify/reject queue is mounted and available to platform finance staff, but there is no normal buyer-facing declaration UI in the current storefront.
 
-### 30.2 Order acceptance and seller payment instructions are coupled to the legacy deposit
+### 31.2 Order acceptance and seller payment instructions are coupled to the legacy deposit
 
 - Seller order confirmation locks the draft order and, when a legacy deposit snapshot exists, refuses confirmation unless the latest deposit ledger event is `deposit_verified`.
 - Only after seller confirmation does migration 130's `rinovyx_get_buyer_seller_receiving_instructions` return the immutable seller card/IBAN/cash-on-handoff snapshot to the buyer's order-bound token. The storefront's "show seller payment method / remaining 93%" control is therefore downstream of seller acceptance.
@@ -773,7 +773,7 @@ The storefront UI has a quote request and an order-intent request. It does not c
 
 **Finding:** The public legacy checkout is not an end-to-end live payment journey. It can create draft orders and deposit snapshots, but the user-facing flow says payment is disabled, while backend-only manual deposit review and seller payment-instruction routes remain. Keep it blocked and do not present it as the approved checkout.
 
-### 30.3 Contact disclosure is status/consent-gated, not buyer-payment-evidence-gated
+### 31.3 Contact disclosure is status/consent-gated, not buyer-payment-evidence-gated
 
 - The current deposit order-intent form collects name, phone and full delivery address before payment, encrypts them, and requires explicit contact-sharing consent.
 - Migration 107's buyer shipping read function returns name, phone, address and postal code only for confirmed/fulfilled, non-cancelled storefront orders with `buyer_shipping_details_shared_at` set. It does not check a buyer-to-seller payment receipt or bank evidence.
@@ -785,7 +785,7 @@ The storefront UI has a quote request and an order-intent request. It does not c
 
 
 
-### 30.4 Dormant direct-settlement database path is not a ready replacement
+### 31.4 Dormant direct-settlement database path is not a ready replacement
 
 Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-intent functions, but no public router caller was found on current main. `src/core/rinovyx-business-readiness-modules.ts` only checks their presence through `to_regprocedure`; its own comment explicitly says this is a schema-presence check, not runtime grant/RLS/tenant authorization proof. The current public storefront route calls the deposit-v1 writer instead.
 
@@ -857,7 +857,7 @@ Read-only inspection of the populated staging database confirms:
 
 **Finding:** The restricted runtime identity is not yet provisioned with the OIDC/session ACL contract. Conversely, using `rinovyx_app` for application traffic would expose a highly privileged migration identity. Do not run the staging migration workflow or point Render at the privileged identity. Provision and independently verify a dedicated migration login and the exact runtime grants on the reconciled migration lineage first.
 
-### 30.5 Seller panel policy copy and acceptance controls are stale
+### 35.1 Seller panel policy copy and acceptance controls are stale
 
 `public/index.html` still displays the buyer-paid 7% / seller-direct 93% model and states that payment is disabled and no money should be transferred. It also contains a commission-policy acceptance panel. Its script requests `GET /commission/policy` and attempts `POST /commission/policy/accept`; current commission-router middleware returns HTTP 410 for both routes. The failed policy load leaves `commissionPolicy=null`, and the UI deliberately disables acceptance with a message that no matching policy version is published. The same panel still contains old seller receivable/statement/payment-submission UI and old buyer-paid explanations.
 
@@ -866,19 +866,19 @@ Read-only inspection of the populated staging database confirms:
 
 ## 36. Neon staging migration-lineage divergence and legacy wallet schema — read-only audit (2027-01-01)
 
-### 31.1 Environment identity and applied migration ledger
+### 36.1 Environment identity and applied migration ledger
 
 The connected Neon project `rinovyx-test` is on the free plan. Its non-default branch `rinovyx-v1-staging-20261225` contains a populated lower-case database `rinovyx_test` (147 public tables); the similarly named case-sensitive `Rinovyx_test` database is empty. The project's default `main` branch has no application tables. The populated staging database has 195 `pgmigrations` records and its highest applied filename prefix is 199; migrations 200–202 are not applied.
 
 The `pgmigrations` table stores only `id`, `name` and `run_on`; it has no migration content hash. Therefore the database cannot prove which exact source-file contents were applied when two branches reuse the same migration filename.
 
-### 31.2 The staging schema is from the unmerged integration branch, not current main
+### 36.2 The staging schema is from the unmerged integration branch, not current main
 
 The open Draft PR #365 uses branch `integration/rinovyx-v1-staged-finance-20261222` and contains migrations 172–202. Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` contains none of migrations 172–200. The staging database has applied migrations 172–199, matching the PR #365 integration branch's filename range; PR #365 remains unmerged. Its current head differs from the stale head recorded in parts of its PR body, and that body contains multiple historical environment snapshots. Use the live read-only Neon ledger (195 applied names through 199) as the current state; do not rely on earlier body snapshots such as 183 migrations through 187.
 
 This is a real migration-lineage divergence, not merely a stale deployment label. PR #365 also changes existing migrations 039, 074, 078, 119, 121, 123 and 131; each checked file has a different content SHA from current main. The database ledger cannot distinguish those file variants.
 
-### 31.3 Migration-prefix and same-name content collisions
+### 36.3 Migration-prefix and same-name content collisions
 
 - Staging has applied `132_rinovyx_unknown_attribution_order_intents`; current main has a different file, `132_rinovyx_retire_delivery_deadline_workflow`. A current-main migration run would see the main migration name as absent even though prefix 132 is already recorded in staging.
 - Current main's `201_session_revocation_executor_least_privilege.cjs` and PR #365's file with the same name have different content SHAs. The `fix` candidate instead has a different migration 201 filename (`201_rinovyx_runtime_oidc_session_acl.cjs`). None is applied in staging.
@@ -886,7 +886,7 @@ This is a real migration-lineage divergence, not merely a stale deployment label
 
 **Hard stop:** do not run current-main migrations, PR #365 migrations, migration 201, or any rollback/cleanup against this Neon staging branch until a migration-by-migration lineage reconciliation is approved and tested on a disposable clone. Do not renumber, edit, or delete applied migration records/files.
 
-### 31.4 What the old staging wallet actually represents
+### 36.4 What the old staging wallet actually represents
 
 Migrations 172–185 from PR #365 create a buyer-fee credit/remedy model:
 - `rinovyx_buyer_wallet_credit_approvals` uses policy `buyer-fee-credit-v1` and ties approval to a source deposit event and a customer case.
@@ -896,7 +896,7 @@ Migrations 172–185 from PR #365 create a buyer-fee credit/remedy model:
 
 Read-only counts show zero rows in buyer wallets, buyer wallet ledger entries, credit approvals, reservations, guest account links, fee checkouts, fee checkout events, cash declarations and platform wallet journal batches/lines. The four platform account seeds are the only rows found in the queried old wallet/accounting tables. Buyer-wallet tables have RLS enabled; executor roles are NOLOGIN/BYPASSRLS and the runtime role is NOBYPASSRLS. This is schema presence, not evidence of live buyer balances or transactions.
 
-### 31.5 Staging delivery/commission behavior is not identical to current main
+### 36.5 Staging delivery/commission behavior is not identical to current main
 
 The staging branch contains migration 124's historical two-hour workflow, then its own later controls:
 - Migration 156/157 recognizes the old buyer-paid platform share immediately on verified deposit under the legacy deposit model.
@@ -907,7 +907,7 @@ The staging branch contains migration 124's historical two-hour workflow, then i
 
 Do not describe the staging schema as if current-main migration 132 had run. Preserve its historical rows and function definitions until a separate, verified staging reconciliation.
 
-### 31.6 Render preview connection remains unproven
+### 36.6 Render preview connection remains unproven
 
 The Render backend preview service is deployed from `preview/rinovyx-full-platform-20261219-resume`, not current main or PR #365's integration branch; its latest live deploy is commit `39c9c6e4...` from 2026-12-19. The service-level environment-variable listing does not expose a database URL; linked environment-group resolution was not available in this audit. Therefore no claim is made that this Render service connects to the populated Neon staging branch. The separate Keycloak preview service's latest deploys failed; no healthy Keycloak preview was established.
 
