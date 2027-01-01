@@ -303,14 +303,14 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 **Historical commission policies:** IMMUTABLE. Staging contains policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 is pending. These records must remain historical and must not be reinterpreted as the approved seller-paid net-of-discount basis or seller-acceptance assessment trigger.
 
 
-## 30. Catalogue price editing and order discount basis — current-main capability gap
+## 31. Catalogue price editing and order discount basis — current-main capability gap
 
 Current seller product create/update routes accept one catalogue `price` value and no discount fields, sale-price pair, coupon or promotion object. Current seller-panel order create/draft-update routes snapshot current product price × quantity; they do not accept a discount instruction. The OFG-02 pure calculation kernel can calculate explicit fixed discounts only when supplied trusted, versioned inputs; no production discount evidence provider or order-route consumer is connected.
 
 **Status:** CURRENT IMPLEMENTATION GAP — NOT A RETIRED FEATURE. A seller changing a catalogue price is a price edit, not evidence of a discount. Do not claim the approved post-discount commission basis is implemented, and do not silently treat absent discount evidence as zero. A future discount mechanism must define source, actor permissions, eligibility/stacking, allocation/rounding, immutable provenance and downstream receipt/refund/commission consumers.
 
 
-## 30. Buyer-debt adjudication source — NOT IMPLEMENTED / FINANCIAL BLOCKER
+## 32. Buyer-debt adjudication source — NOT IMPLEMENTED / FINANCIAL BLOCKER
 
 **Status:** NOT IMPLEMENTED. Current buyer order cases support structured intake and buyer responses; seller case routes support limited seller responses; migration 119 supplies read-only platform case review only. None is an independent RINOVYX adjudication/decision workflow.
 
