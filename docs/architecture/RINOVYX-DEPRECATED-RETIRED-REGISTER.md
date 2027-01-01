@@ -341,15 +341,6 @@ Do not bulk-rewrite these documents as though all their non-financial content is
 **Preservation/safety:** no credentials, role memberships, grants, workflow secrets or database objects were changed. Do not run the migration workflow using the privileged `rinovyx_app` identity as a shortcut.
 
 
-## 33. Migration 049 commission assessment receipt gate — incompatible legacy prerequisite
-
-Migration 049's `validate_rinovyx_commission_assessment_snapshot()` requires a matching full-payable `rinovyx_order_payment_receipts` row for both legacy subtotal-only and OFG-02 snapshots. This couples commission assessment to buyer-to-seller payment receipt evidence.
-
-**Status:** LEGACY COMPATIBILITY CONSTRAINT / CUTOVER BLOCKER. It is not an active commission path because seller receipt and commission assessment routes are fail-closed, but it cannot be reused unchanged for the approved seller-acceptance trigger. The buyer may pay the seller after acceptance, and buyer-to-seller receipt evidence is not the seller's commission assessment trigger. Do not fabricate a receipt to pass this guard.
-
-**Replacement:** a separately versioned assessment validator must require the complete immutable discounted-merchandise snapshot, item-level net reconciliation, tenant/order binding, approved 7% policy, unique assessment and atomic balanced journal, without requiring buyer-to-seller payment receipt. Preserve historical receipt/assessment rows and existing migration source; use a forward-only reviewed cutover.
-
-
 ## 34. Migration 049 commission assessment receipt prerequisite — incompatible legacy dependency
 
 **Status:** LEGACY CONSUMER CONTRACT / CUTOVER BLOCKER, NOT ACTIVE V1 COMMISSION COLLECTION. The current database validator for new commission assessments requires a matching full buyer-to-seller order-payment receipt, including for complete OFG-02 snapshots. The approved seller-paid 7% commission is assessed once at seller acceptance; it must not wait for buyer payment or fabricate a buyer receipt. Current seller receipt and commission assessment routes are fail-closed, so this is a future compatibility blocker rather than an active posting path.
