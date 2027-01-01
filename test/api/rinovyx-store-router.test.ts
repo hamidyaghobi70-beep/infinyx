@@ -279,10 +279,11 @@ describe("RINOVYX Store API boundary", () => {
     };
     const sellerStoreCapability = {
       readProfile: vi.fn(async () => null),
-      readProducts: vi.fn(async (_transaction: unknown, _principal: unknown, includeArchived: boolean) => {
+      readProducts: vi.fn(async (_transaction: unknown, _principal: unknown, includeArchived: boolean, page: { limit: number; cursor: unknown }) => {
         order.push("core-catalogue-read");
         expect(includeArchived).toBe(false);
-        return [product];
+        expect(page).toEqual({ limit: 50, cursor: null });
+        return { products: [product], nextCursor: null };
       })
     } as unknown as RinovyxSellerStoreCapabilityPort;
     const principal = await createTestPrincipal({
@@ -304,6 +305,7 @@ describe("RINOVYX Store API boundary", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.products).toHaveLength(1);
+    expect(response.body.nextCursor).toBeNull();
     expect(response.body.products[0]).toMatchObject({
       productId: product.product_id,
       name: "Handmade item",
