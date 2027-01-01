@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — LEGACY DEPOSIT PROVIDER SCOPE.** This December due-diligence document evaluates bank feeds/refund providers for the old buyer-paid RINOVYX deposit and deposit-refund model. Current buyer merchandise payment is direct to the seller and is not collected or held by RINOVYX. The seller-paid commission collection method and RINOVYX-funded buyer-credit seller settlement method remain separate and unapproved; do not reuse this provider review as authorization to connect a bank feed or move funds. Preserve provider findings as historical research and revalidate any future provider use. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX V1 — Bank Feed and Refund Provider Due Diligence
 
 **Revision:** 0.2.0  
