@@ -231,6 +231,7 @@ No persistence migration or customer-facing API should ship while any decision n
 - Never expose buyer private contact details through seller wallet APIs.
 - Do not activate old deposit, two-hour deadline, buyer-paid fee or delivery-settlement flows.
 - Preserve historical ledger rows, commission assessments, payment evidence and audit records.
+- Keep legacy buyer receipt-evidence, receipt-confirmation and buyer-token status endpoints fail-closed; do not re-enable buyer-to-seller payment receipt verification inside RINOVYX.
 - Any truly retired code/API/migration must be recorded in the central Deprecated/Retired register with replacement, reason, dependencies, historical data and safe-removal status.
 
 
