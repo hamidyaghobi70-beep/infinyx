@@ -1258,3 +1258,18 @@ A fresh catalog query on the same populated staging database reconfirmed the rol
 - No `rinovyx_migrator` role exists.
 
 **Disposition:** keep `rinovyx_app` migration-only and never place it in the deployed app's runtime database URL. Do not apply migrations with it as a workaround. Provisioning a dedicated migration identity, granting only reviewed migration privileges, aligning the workflow secret and independently verifying the actual runtime connection are separate operator tasks. No roles, grants, secrets or database objects were changed by this inspection.
+
+
+## 51. Migration 049 commission validator has a buyer-payment-receipt prerequisite incompatible with acceptance-time seller commission
+
+A direct source review of `migrations/049_rinovyx_order_financial_consumer_provenance.cjs` found that `validate_rinovyx_commission_assessment_snapshot()` requires a matching `rinovyx_order_payment_receipts` row for **both**:
+- `legacy-subtotal-only-v1` snapshots (matching full order payable, currency and exponent); and
+- non-legacy/OFG-02 snapshots (matching snapshot ID, calculation version, full payable and currency).
+
+For OFG-02 it additionally requires `completeness = COMPLETE` and reconciles `eligible_net_minor_units` to the sum of item-level net merchandise allocations. Those financial-provenance checks are useful, but the matching receipt prerequisite is a legacy buyer-to-seller payment assertion/receipt dependency.
+
+**Policy conflict:** current approved commission is assessed once at seller acceptance. Buyer pays the seller directly, and that direct payment can occur after acceptance under the parties' arrangement. Commission assessment must therefore not wait for a buyer-to-seller payment receipt, and a receipt must not be fabricated to satisfy migration 049. Seller commission collection/payment to RINOVYX is a separate obligation and is not represented by this buyer order-payment receipt table.
+
+**Current runtime:** seller payment receipt POST is 410-gated, and legacy commission assessment is also fail-closed. The current order-confirmation route does not call commission assessment. Thus this is not a live commission posting path today, but it is a hard compatibility blocker for any attempt to reuse the existing commission-assessment table/trigger unchanged.
+
+**Required cutover:** design a versioned seller-acceptance assessment contract/validator that requires the immutable complete discounted-merchandise snapshot, item-level net reconciliation, seller tenant/order identity, approved policy version, unique once-only assessment and atomic balanced journal—but does not require a buyer-to-seller payment receipt. Keep buyer payment evidence, if retained for another operational purpose, separate and never use it as the seller commission trigger. Preserve historical receipt and assessment records unchanged.
