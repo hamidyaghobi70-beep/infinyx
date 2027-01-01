@@ -935,3 +935,19 @@ Both roles lack EXECUTE on every inspected overload of `rinovyx_submit_encrypted
 **Finding:** The staging database's callable order-intent path is the old buyer-deposit model; the direct-settlement database functions are privilege-retired. This is stronger evidence than schema presence alone. It does not prove a live buyer payment journey: the public UI says payment is disabled and tells buyers not to transfer funds, the declaration endpoint has no in-repo browser caller, and manual finance review is required. It does prove that the old deposit writer/declaration/contact-read functions remain executable by the intended runtime roles.
 
 Do not wire the dormant direct-settlement functions back into runtime by copying grants. Do not treat the current deposit functions as implementation of the approved seller-paid 7% commission model. A coordinated forward-only migration and API cutover must replace these ACLs and routes only after migration lineage and contact-release policy are resolved.
+
+
+## 39. Canonical-document conflict: December buyer-fee wallet vs January dual-wallet contract
+
+The older December documents in the unmerged integration candidate are not a safe source of current product requirements:
+
+- `RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md` (Dec 20 amendment) and `RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md` specify buyer-paid 7% deposit/fee, seller-direct 93%, immediate fee revenue after deposit verification, and the older pre-discount/gross commission basis.
+- `RINOVYX-BUYER-CREDIT-WALLET-ARCHITECTURE.md` limits buyer credit to RINOVYX platform-fee offsets and expressly excludes seller balances/receivables.
+- `RINOVYX-BUYER-FEE-CHECKOUT-SPLIT-TENDER-DESIGN.md` defines wallet credit plus manually verified buyer cash remainder as a platform-fee checkout and relies on legacy `deposit_verified` compatibility.
+- Staging migrations 172–186 implement that older buyer-fee credit and split-tender aggregate; they do not implement merchandise credit or seller redemption receivable.
+
+These are superseded by the January 1 approved dual-wallet contract: seller-paid flat 7% commission on final discounted merchandise value (excluding tax/shipping), assessed once at seller acceptance; RINOVYX-funded buyer credit can offset eligible merchandise value while the seller remains entitled to the full merchandise amount and receives a separately tracked receivable from RINOVYX. Buyer global wallet liability and seller tenant receivable must remain distinct. Seller-funded credit is a separate, unresolved product/accounting source.
+
+**Required document hygiene:** mark the December documents as historical/superseded and add an explicit link to the January 1 dual-wallet contract; do not silently edit historical approval records or make old migrations appear to implement the new model. Update the integration candidate's scope/readiness status so it cannot be mistaken for the current V1 launch candidate. Preserve migration 172–186 and their empty staging records until lineage and retention review; no in-place reinterpretation or deletion.
+
+**Open implementation dependencies:** global verified buyer identity/order binding; RINOVYX-funded credit issuance and approval; immutable buyer wallet ledger; seller tenant receivable ledger; balanced platform journal and atomic cross-scope posting; redemption/reversal/refund handling; discount source-of-truth and deterministic allocation; acceptance-time 7% commission assessment; and read/API/RLS/staff review. Seller redemption settlement timing/method, seller-funded credit policy, and any netting/payout mechanism remain unapproved and must not be inferred.
