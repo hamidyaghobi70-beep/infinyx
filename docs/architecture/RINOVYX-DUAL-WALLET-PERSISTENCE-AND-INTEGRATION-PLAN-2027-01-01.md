@@ -232,3 +232,16 @@ No persistence migration or customer-facing API should ship while any decision n
 - Do not activate old deposit, two-hour deadline, buyer-paid fee or delivery-settlement flows.
 - Preserve historical ledger rows, commission assessments, payment evidence and audit records.
 - Any truly retired code/API/migration must be recorded in the central Deprecated/Retired register with replacement, reason, dependencies, historical data and safe-removal status.
+
+
+## 13. Additional unresolved capture boundary
+
+The seller commission assessment trigger is approved as seller acceptance. This does **not** automatically define when reserved buyer credit becomes redeemed/captured.
+
+The exact buyer-credit capture trigger in the order lifecycle remains unresolved and must be explicitly approved before implementing the redemption transition. Candidate events such as seller acceptance, later order progress or another verified purchase milestone must not be silently selected by engineering. Until this is decided:
+- reserve and release semantics can be designed and tested as separate operations;
+- no production redemption/capture API or seller payable posting should be enabled;
+- cancellation and partial-return treatment must preserve the distinction between reserved, captured and released credit;
+- the seller commission assessment must remain its own acceptance-triggered operation, with no dependency on buyer-credit capture and no automatic netting.
+
+This is an additional hard blocker alongside seller redemption settlement method/timing, credit expiry and mixed-tender refund rules.
