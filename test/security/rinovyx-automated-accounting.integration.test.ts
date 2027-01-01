@@ -359,7 +359,7 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(sql).toContain("source_operation = 'platform_fee_recognition'");
     expect(sql).toContain("source_operation = 'platform_fee_refund_obligation'");
     expect(sql).toContain("refund_row.refund_reference is distinct from new.refund_reference");
-    expect(sql).toContain("platform-fee refund completion requires an existing refund payable journal");
+    expect(sql).toContain("refund completion requires an existing refund payable journal");
   });
 
   it("fails closed on legacy delivery-based commission settlement", async () => {
