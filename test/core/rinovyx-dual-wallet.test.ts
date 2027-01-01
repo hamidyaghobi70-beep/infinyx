@@ -151,4 +151,67 @@ describe("RINOVYX dual-wallet projection core", () => {
     expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("seller_commission_reversal_exceeds_assessment"));
   });
+  it("rejects redemption when the seller tenant differs from the reservation tenant", () => {
+    const events: RinovyxWalletEvent[] = [
+      grant("grant-tenant", "50000"),
+      event({ type: "buyer_credit_reserved", eventId: "reserve-tenant", idempotencyKey: "reserve-tenant",
+        buyerUserId: buyer, sellerTenantId: seller, orderId: "shared-order", currencyCode: currency,
+        amountMinorUnits: "30000", occurredAt: at }),
+      event({ type: "buyer_credit_redeemed", eventId: "redeem-wrong-tenant", idempotencyKey: "redeem-wrong-tenant",
+        buyerUserId: buyer, sellerTenantId: otherSeller, orderId: "shared-order", currencyCode: currency,
+        amountMinorUnits: "30000", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, otherSeller, currency))
+      .toThrowError(new RinovyxDualWalletError("buyer_credit_reservation_insufficient"));
+  });
+
+  it("rejects a second seller commission assessment for the same tenant order", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "seller_commission_assessed", eventId: "commission-dup-1", idempotencyKey: "commission-dup-1",
+        sellerTenantId: seller, orderId: "order-dup", currencyCode: currency,
+        amountMinorUnits: "7000", occurredAt: at }),
+      event({ type: "seller_commission_assessed", eventId: "commission-dup-2", idempotencyKey: "commission-dup-2",
+        sellerTenantId: seller, orderId: "order-dup", currencyCode: currency,
+        amountMinorUnits: "7000", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("seller_commission_assessment_duplicate"));
+  });
+
+  it("rejects a commission reversal attributed to a different order", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "seller_commission_assessed", eventId: "commission-order-a", idempotencyKey: "commission-order-a",
+        sellerTenantId: seller, orderId: "order-a", currencyCode: currency,
+        amountMinorUnits: "7000", occurredAt: at }),
+      event({ type: "seller_commission_reversed", eventId: "reverse-order-b", idempotencyKey: "reverse-order-b",
+        sellerTenantId: seller, orderId: "order-b", currencyCode: currency,
+        amountMinorUnits: "1000", originalAssessmentEventId: "commission-order-a", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("seller_commission_reversal_identity_mismatch"));
+  });
+
+  it("rejects an orphan redemption in a seller projection even when the buyer is outside the selected buyer view", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "buyer_credit_redeemed", eventId: "orphan-redeem", idempotencyKey: "orphan-redeem",
+        buyerUserId: "buyer-elsewhere", sellerTenantId: seller, orderId: "orphan-order",
+        currencyCode: currency, amountMinorUnits: "9000", occurredAt: at })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("buyer_credit_reservation_insufficient"));
+  });
+
+  it("rejects events supplied out of chronological order", () => {
+    const events: RinovyxWalletEvent[] = [
+      event({ type: "buyer_credit_granted", eventId: "grant-later", idempotencyKey: "grant-later",
+        buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10000",
+        source: "rinovyx", occurredAt: "2027-01-01T10:02:00.000Z" }),
+      event({ type: "buyer_credit_granted", eventId: "grant-earlier", idempotencyKey: "grant-earlier",
+        buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10000",
+        source: "rinovyx", occurredAt: "2027-01-01T10:01:00.000Z" })
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("invalid_event"));
+  });
+
 });
