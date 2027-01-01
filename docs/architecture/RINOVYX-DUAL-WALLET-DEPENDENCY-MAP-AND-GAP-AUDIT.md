@@ -547,3 +547,30 @@ The current migration chain therefore contains several distinct historical model
 - current approved target: seller-paid flat 7% on discounted merchandise net, assessed once at seller acceptance, with separate RINOVYX-funded buyer-credit accounting.
 
 The presence of migration 113 or 124 in source history is not evidence that their routes are currently available or that their old terms are approved. Confirm deployed migration history before any forward migration or cutover.
+
+
+## 23. Discount and payable-component evidence: schema exists, authoritative source is still missing
+
+### 23.1 What the database contract already supports
+
+- Migration 047 creates immutable order financial headers with merchandise subtotal, discount, tax, shipping, other charges and payable total. It enforces arithmetic reconciliation and immutable rows.
+- The same migration's legacy validator requires the financial header currency and totals to match the legacy draft order columns. For `legacy-subtotal-only-v1`, discount, tax, shipping and other charges must all remain zero and payable must equal merchandise subtotal.
+- Migration 048 adds immutable per-item allocations with gross, discount and net merchandise amounts, and requires `gross - discount = net`. It also records completeness, discount allocation algorithm and discount stacking policy version.
+- OFG-02 design contracts require explicit trusted discount instructions and explicit tax/shipping/other evidence. Absence is not treated as zero; unavailable or conflicted inputs fail closed. The orchestration contract loads item, discount, component and policy-version evidence inside the same tenant transaction.
+
+### 23.2 What current production order confirmation actually writes
+
+The current `src/api/rinovyx-order-router.ts` confirmation path does not call the OFG-02 orchestrator. It writes per-item allocations as gross = line total, discount = 0, net = line total, and writes a header with discount/tax/shipping/other = 0 under `legacy-subtotal-only-v1`. It requires the seller to acknowledge `confirmSubtotalOnly: true`.
+
+The order confirmation path therefore freezes the legacy subtotal-only view; it does not calculate or persist an approved seller discount. The existing schema's ability to store discounts is not evidence that a trusted discount source is connected.
+
+### 23.3 Required evidence sources and compatibility gates
+
+Before the approved 7% post-discount commission basis can be activated:
+- identify the authoritative seller discount mechanisms (per-item price reduction, order-level discount, campaign/promotion, coupon, manual override) and their actor/permission boundaries;
+- define stacking, eligibility, rounding and allocation policy versions, including deterministic allocation of order-level discounts across items;
+- persist immutable source references, effective policy versions, actor/campaign provenance and exact item allocations;
+- load tax/shipping/other components explicitly, with known-zero distinct from missing/unknown;
+- reconcile the OFG-02 payable result with order confirmation, payment-receipt, commission, refund and reporting consumers. The current payment-receipt path reads legacy `orders.total_minor_units`; the OFG-02 contract expressly says downstream consumers must not silently switch to the new snapshot values.
+
+No trusted production discount adapter or active OFG-02 persistence writer was found in this audit. Do not treat client-supplied discount/tax/shipping values as evidence and do not activate discounted-net commission until these gates pass.
