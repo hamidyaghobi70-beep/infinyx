@@ -642,3 +642,42 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 - no deployment manifest/process inventory was available in this source audit, so absence from the repository composition root is not proof that no external process exists.
 
 **Disposition:** classify the worker source as REVIEW-REQUIRED / RETIRED-BEHAVIOR RESIDUAL, not as an active commission worker. Keep it and its tests until deployment manifests, environment process definitions and operational logs are checked. Then remove or explicitly mark the module deprecated in a separately reviewed code change, preserving historical migration and settlement evidence. Do not reconnect it to the new seller-acceptance commission flow.
+
+
+## 26. Buyer identity, guest checkout and contact-timing audit — current main (2027-01-01)
+
+### 26.1 Current order customer identity is tenant-local, not a verified global buyer identity
+
+- Migration 004 creates global `users` and immutable `user_external_identities` keyed by OIDC `issuer + subject`.
+- Migration 005 maps `tenant_memberships.internal_user_id` to global users for tenant membership; this is seller/team authorization, not buyer identity.
+- The legacy public storefront order function (migration 052) creates a fresh `customers.customer_id` for the storefront tenant and inserts the buyer's submitted contact fields. The current encrypted deposit order-intent function (migration 109) also creates a new tenant-scoped customer row for each new order intent, using a private placeholder identity. Neither path links the customer to `users.id` or records a verified global buyer ID.
+- The OIDC BFF callback resolves an already-existing active `user_external_identities` record by issuer and subject. No buyer provisioning, guest-to-account linking, phone-based account resolution or automatic identity merge was found in this callback.
+- No dedicated buyer verified-mobile registry or guest checkout link flow was found in the audited main source. A phone string stored on a tenant customer is contact data, not proof of phone ownership or a canonical account key.
+
+### 26.2 Existing phone-verification evidence is seller-side, not buyer-side
+
+Migration 108's `verified_phone_sha256`, `otp_event_id`, `identity_verification_ref`, `identity_verified_at` and `phone_verified_at` belong to `rinovyx_store_deposit_terms_acceptances`. The row is accepted by `accepted_by_user_id`, and its validation requires that identity to be an active tenant owner/admin. It proves the seller's contract-acceptance verification evidence; it is not a buyer OTP or buyer identity-link mechanism.
+
+**Enforcement boundary:** buyer debt/credit enforcement must not use `customer_id`, raw phone, encrypted phone ciphertext or seller-side OTP evidence. It must require a verified mobile-to-global-user binding, an immutable order-to-global-buyer binding and a separately audited identity-resolution event. Ambiguous or unverified matches must fail closed; no automatic merge.
+
+### 26.3 Contact capture timing differs from the approved buyer journey
+
+The current storefront form requires a buyer phone and full delivery address at order-intent submission. The public route encrypts buyer contact/address fields and migration 109 stores them through transaction-local ciphertext settings/private-contact and shipping-evidence mechanisms; the order intent is still created before any payment. Encryption at rest is a security control, not a substitute for the approved staged disclosure/collection rule.
+
+The approved buyer journey requires limited initial information (city only) and defers phone/address disclosure until the required order payment condition is met. The current form's pre-payment collection of full phone/address is therefore a product/privacy-flow mismatch that must be resolved before checkout release. Audit the exact seller read functions and RLS before claiming whether a seller can view those values at each order state; this review does not infer immediate seller visibility solely from the buyer form.
+
+### 26.4 Checkout contract is still the old buyer-paid deposit model
+
+The active public storefront HTML and order-intent API still request `storefront-deposit-v1`, calculate a buyer-paid 7% deposit and describe the remaining 93% as paid directly to the seller. This is incompatible with the approved seller-paid flat 7% commission assessed once at seller acceptance, on discounted merchandise net excluding tax/shipping. The checkout path also requires legacy seller deposit/commission acceptance records. The public copy says real payment is disabled; the route creates an intent and immutable deposit snapshot, not proof of a completed money transfer.
+
+### 26.5 Required cutover gates
+
+Before the public order path is considered V1-ready:
+1. Replace the buyer-paid deposit quote/order-intent contract with the approved seller-paid commission contract; remove old deposit wording and ensure the old public endpoints/functions are no longer reachable after a forward-only cutover.
+2. Define a verified buyer mobile flow and a global buyer-user binding before any debt/credit enforcement. Preserve tenant-local customer records as seller CRM/contact records, not canonical buyer identity.
+3. Rework initial checkout to collect only the approved minimal information; defer full phone/address collection or disclosure until the approved payment condition. Keep encrypted storage, consent provenance and strict seller-read authorization.
+4. Bind each order to the verified global buyer identity immutably, with authenticated/verified source, timestamp, method and evidence reference; prohibit ambiguous phone matches and auto-merge.
+5. Reconcile the new order identity and staged-contact model with customer privacy, seller contact reads, buyer case/dispute flows, RLS, order history, returns/refunds and wallet enforcement.
+6. Add adversarial tests for duplicate phones, changed phone numbers, shared household phones, guest retries, account recovery, cross-tenant same-buyer orders, unverified checkout, and buyer identity collision.
+
+Until these gates are implemented and tested, keep buyer debt enforcement, wallet redemption tied to global buyer identity, and public checkout cutover disabled.
