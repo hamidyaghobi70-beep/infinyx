@@ -124,7 +124,20 @@ Preserve existing financial records. Do not reinterpret legacy buyer-paid 7% ser
 - Tenant isolation, buyer account isolation, RLS, role boundaries, audit log, and API/UI tests.
 - Run repository lint/typecheck/unit/integration/migration/CI workflows. Do not mark complete until actual successful results are observed.
 
-## 10. Explicitly unresolved (do not invent)
+## 10. Verified implementation dependencies from the current main source
+
+The following are source-audit findings, not assumptions:
+
+- The global identity foundation has `public.users` and immutable external identity records keyed by OIDC issuer/subject (migration 004 and related identity migrations).
+- The current tenant-scoped order model exposes `customer_id` and does not persist a canonical `buyer_user_id` on the order. The inspected `src/api/rinovyx-order-router.ts` creates seller-panel orders with a tenant-local customer reference.
+- Repository code search did not find an implemented buyer-owned verified-mobile registry or buyer OTP verification/linking workflow. The phone/OTP evidence in migration 108 belongs to seller deposit-terms acceptance and must not be reused as proof of buyer identity.
+- Consequently, global buyer credit can be modelled and its pure projection tested, but it must not be exposed for guest checkout or order redemption until buyer identity verification/linking and immutable order-to-user binding are implemented and security-tested.
+- The existing migration 121 double-entry journal is tenant- and order-scoped, with deposit/delivery-era operations. It cannot be treated as the global buyer wallet ledger. New wallet persistence must be additive and separately authorized.
+- Migration 132 explicitly retires delivery-triggered commission settlement. The new seller-acceptance commission assessment must not reactivate those old triggers.
+
+This dependency gate is mandatory. Do not infer buyer identity from a store-local customer ID, typed phone number, seller assertion, or the old seller-terms OTP evidence.
+
+## 11. Explicitly unresolved (do not invent)
 
 - Seller debt threshold and payment cadence.
 - Operational settlement method, evidence and timing for the RINOVYX-to-seller amount created by buyer-credit redemption. No automatic payout or cash transfer is authorized.
