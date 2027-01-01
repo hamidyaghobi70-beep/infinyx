@@ -1129,3 +1129,18 @@ No seller-receivable-specific wallet table was found in the inspected schema. Th
 ### 31.6 Staging policy records are historical and immutable
 
 The staging commission policy table contains V1 and earlier policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 (which adds the next historical wording/policy version) is pending. These records document historical buyer-paid/deposit and legacy seller terms. Their presence is not evidence that the approved seller-paid 7% net-of-seller-discount basis or seller-acceptance assessment trigger is implemented. Do not update historical policy rows or reinterpret their acceptance records in place.
+
+
+## 46. Current seller product pricing has no transactional discount source of truth
+
+A focused current-main search of product schema, seller product APIs, order-draft capability and code symbols found:
+
+- Migration 023's `products` table stores one `price_minor_units` value per active product, with currency/exponent validation. It has no `sale_price_minor_units`, `compare_at_price`, discount percentage, coupon, promotion or price-override fields.
+- `src/api/rinovyx-store-router.ts` product create/update writes `price_minor_units` from the seller's submitted product price. The product read projection returns that single price. No separate approved discount mutation or discount-policy evaluator is called by these routes.
+- `src/core/rinovyx-order-draft-capability.ts` reads the active product's `price_minor_units`, multiplies by quantity, and snapshots that as `unit_price_minor_units` and `line_total_minor_units`. Draft updates repeat the same current-price lookup. No discount/coupon/promotion evidence is loaded or persisted.
+- Repository code search for `discount_minor_units` finds only the OFG-02 financial snapshot/allocator path and its tests/contracts; searches for product `sale_price_minor_units`, `discount_percent`, `coupon_code`, `promotion_id`, `compare_at_price`, `original_price_minor_units` and `price_override` found no current-main implementation.
+- The OFG-02 pure kernel and evidence ports can represent fixed discounts, but they are not connected to the seller product/order path. Marketing campaigns/promotions must not be treated as transactional price discounts unless a trusted, versioned pricing-evidence adapter proves the actual order amount and eligibility.
+
+**Finding:** the currently active seller product/order path has a single list-price source and no verified transactional discount source of truth. The approved 7% commission basis is the final discounted merchandise amount, but that amount cannot yet be calculated from production order evidence. Do not accept a client-supplied “discounted total”, infer no discount from a missing record, or implement commission against an unverified price.
+
+**Required decision and implementation sequence:** define seller discount authoring (whether price replacement, item discount, order discount, campaign, coupon or manual override), who may authorize each type, eligibility and stacking, effective period, currency/rounding, allocation to items, immutable provenance and buyer-visible price display. Then persist the trusted discount evaluation in the same tenant transaction as the draft order/confirmation and integrate OFG-02 snapshot persistence. Keep historical product price and order snapshots immutable; do not retroactively reinterpret existing line totals.
