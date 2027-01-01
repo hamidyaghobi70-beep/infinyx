@@ -309,3 +309,36 @@ The commission router's middleware returns 410 for commission policy read/accept
 ### 15.4 Deprecated register action
 
 The old buyer-paid deposit policy, deposit-gated storefront checkout, subtotal-only confirmation contract and fulfilled/receipt-based commission assessment must be tracked as **superseded / migration-required**, not deleted or described as current behavior. Historical deposits, snapshots, receipt records, policy acceptance evidence and commission assessments remain preserved until a separately reviewed data-retention and compatibility plan authorizes any cleanup.
+
+
+## 16. Historical wallet candidate and migration-lineage collision map
+
+### 16.1 PR #365 is a different wallet product
+
+PR #365 (`integration/rinovyx-v1-staged-finance-20261222`, head `211f4c0b2891f70bec7773ce818c9a802f7a4098`) is a stale, divergent draft based on main SHA `3f22c5d04c765bb25bc2022ca0d6a71af4d10971`; current-main comparison reports 14 commits behind and a divergent history.
+
+Its branch contains `src/wallet/buyer-wallet-ledger.ts`, `src/api/rinovyx-buyer-wallet-router.ts`, buyer wallet UI and migrations 172–185. Source inspection confirms the old wallet is explicitly for **RINOVYX platform-fee credit only**, with grant source `platform_fee_refund`; its checkout applies credit to the buyer's 7% platform fee, not to merchandise value. Migration 173's journal maps credit redemption to `PLATFORM_FEE_REVENUE`, not to a seller redemption payable. It therefore cannot be reused as the current dual-wallet ledger without a new accounting and data-compatibility design.
+
+The old branch also defines NOLOGIN wallet/order-claim executor roles with `BYPASSRLS` and SECURITY DEFINER functions. These are historical privileged boundaries, not a template to copy. Any replacement must undergo a fresh threat model and least-privilege review; do not inherit BYPASSRLS merely for convenience.
+
+Its order-claim mechanism uses an order-specific public receipt-confirmation credential to bind an order to an authenticated buyer. That is not a buyer-owned verified-mobile registry and does not by itself settle mobile ownership, account recovery, recycled-number or multiple-identity disputes.
+
+### 16.2 Migration prefixes are branch-local and conflict
+
+Current main's migration inventory has 201 as the highest numeric prefix, but the inventory has a large gap after 132; absence of a prefix in main does not make a stale branch's proposal safe to adopt.
+
+| Candidate | Proposed prefixes / relevant content | Lineage and disposition |
+|---|---|---|
+| PR #365 | 133–202 among its staged financial/runtime set; includes buyer platform-fee wallet migrations 172–185 and `202_rinovyx_rina_worker_least_privilege_executor.cjs` | Stale divergent branch; old buyer platform-fee model. Do not merge wholesale or reuse its 202 prefix. |
+| PR #381 | 202–204; includes `202_rinovyx_fee_wording_policy_v6.cjs`, `203_rinovyx_deposit_refund_event_chronology.cjs`, `204_rinovyx_deposit_buyer_contact_disclosure_gate.cjs` | Based on non-main runtime ACL branch; overlaps PR #365's 202 with a different migration and preserves legacy deposit semantics. Do not merge as-is. |
+| PR #420 | 133 `rinovyx_platform_service_fee_accounting_v1` | Old buyer-paid platform-fee accounting; base is stale main SHA `63b89f...`; reconcile against current main and other 133 proposals. |
+| PR #421 | 133 `rinovyx_platform_service_fee_accounting_v1`, 134 `rinovyx_platform_fee_ledger_transition_guards` | Old buyer-paid platform-fee accounting; divergent/stale base. Prefix 133 conflicts with PR #365's different 133 migration. |
+| PR #400 | CI migration-count workflow only | Stale base SHA `a7c57a...`; not a source of wallet schema truth. Revalidate CI logic against current inventory before reuse. |
+
+PR #365 and #381 both propose a different migration numbered 202. PR #365 and #420/#421 also propose different migration contents under prefix 133. These are real branch-lineage collisions, not merely future numbering possibilities.
+
+**Migration decision:** no wallet migration prefix is reserved yet. Before assigning one, reconcile the complete current-main migration inventory, all candidate migrations in PR #365/#381/#420/#421, the migration history in any target database, and the current migration checker. Never renumber already-applied migrations and never merge a stale branch just to inherit its sequence.
+
+### 16.3 Additional architecture document
+
+PR #430 (`docs/rinovyx-dual-wallet-target-architecture-20270101`, head `6db5bc800c79bf5bb60a8290fbdedb6bc64819f2`) adds a concise target architecture ADR and implementation plan. It is draft and based on current main. It is complementary to this source-level dependency map, not evidence of implementation. Its unresolved buyer-credit capture trigger is retained as an explicit product decision; seller acceptance is already the commission assessment trigger, but must not be assumed to settle the separate credit-capture question.
