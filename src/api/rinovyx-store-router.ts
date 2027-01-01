@@ -682,6 +682,7 @@ export function createRinovyxStoreRouter(
   });
 
   router.get("/store/products", (request: Request, response: ExpressResponse): void => {
+    response.setHeader("Cache-Control", "no-store");
     const principal = getAuthenticatedPrincipal(request);
     if (!principal) {
       response.status(401).json({ error: "unauthorized" });
@@ -696,6 +697,33 @@ export function createRinovyxStoreRouter(
       response.status(400).json({ error: "invalid_include_archived" });
       return;
     }
+    const rawLimit = request.query.limit;
+    const limit = rawLimit === undefined ? 50 :
+      typeof rawLimit === "string" && /^[1-9][0-9]{0,2}$/u.test(rawLimit) ? Number(rawLimit) : NaN;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      response.status(400).json({ error: "invalid_page_limit" });
+      return;
+    }
+    let cursor: { createdAt: string; productId: string } | null = null;
+    if (request.query.cursor !== undefined) {
+      if (typeof request.query.cursor !== "string" || request.query.cursor.length > 512) {
+        response.status(400).json({ error: "invalid_page_cursor" });
+        return;
+      }
+      try {
+        const decoded = JSON.parse(Buffer.from(request.query.cursor, "base64url").toString("utf8")) as Record<string, unknown>;
+        if (typeof decoded.createdAt !== "string" || !Number.isFinite(Date.parse(decoded.createdAt)) ||
+            typeof decoded.productId !== "string" ||
+            !UUID_PATTERN.test(decoded.productId) ||
+            Object.keys(decoded).some(key => key !== "createdAt" && key !== "productId")) {
+          throw new Error("invalid_cursor");
+        }
+        cursor = { createdAt: new Date(decoded.createdAt).toISOString(), productId: decoded.productId };
+      } catch {
+        response.status(400).json({ error: "invalid_page_cursor" });
+        return;
+      }
+    }
 
     void runAuthorizedTenantOperation({
       pool: tenantPool,
@@ -705,24 +733,37 @@ export function createRinovyxStoreRouter(
       permission: "product.read",
       audit: { sink: auditSink, correlationId: randomUUID() },
       execute: async transaction => {
-        if (sellerStoreCapability) {
-          return sellerStoreCapability.readProducts(transaction, principal, includeArchived);
-        }
-        return transaction.query<ProductRow>(
-          `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
-                  p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
-                  p.archived_at, p.created_at, p.updated_at, t.currency_code,
-                  t.currency_minor_unit_exponent
-             FROM products p
-             JOIN tenants t ON t.id = p.tenant_id
-            WHERE p.tenant_id = $1
-              AND ($2::boolean OR p.archived_at IS NULL)
-            ORDER BY p.created_at DESC, p.product_id DESC
-          [tenantId, includeArchived]
-        );
+        const page = sellerStoreCapability
+          ? await sellerStoreCapability.readProducts(transaction, principal, includeArchived, { limit, cursor })
+          : await (async () => {
+              const rows = await transaction.query<ProductRow>(
+                `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
+                        p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
+                        p.archived_at, p.created_at, p.updated_at, t.currency_code,
+                        t.currency_minor_unit_exponent
+                   FROM products p
+                   JOIN tenants t ON t.id = p.tenant_id
+                  WHERE p.tenant_id = $1
+                    AND ($2::boolean OR p.archived_at IS NULL)
+                    AND ($3::timestamptz IS NULL OR (p.created_at, p.product_id) < ($3::timestamptz, $4::uuid))
+                  ORDER BY p.created_at DESC, p.product_id DESC
+                  LIMIT $5`,
+                [tenantId, includeArchived, cursor?.createdAt ?? null, cursor?.productId ?? null, limit + 1]
+              );
+              const hasMore = rows.length > limit;
+              const products = hasMore ? rows.slice(0, limit) : rows;
+              const last = products.at(-1);
+              return { products, nextCursor: hasMore && last ? {
+                createdAt: new Date(last.created_at).toISOString(), productId: last.product_id
+              } : null };
+            })();
+        return page;
       }
-    }).then(products => {
-      response.status(200).json({ products: products.map(serializeProduct) });
+    }).then(page => {
+      const nextCursor = page.nextCursor
+        ? Buffer.from(JSON.stringify(page.nextCursor), "utf8").toString("base64url")
+        : null;
+      response.status(200).json({ products: page.products.map(serializeProduct), nextCursor });
     }).catch(error => handleOperationError(response, error));
   });
 
