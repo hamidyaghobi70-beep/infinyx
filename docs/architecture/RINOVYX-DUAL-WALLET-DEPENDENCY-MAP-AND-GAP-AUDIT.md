@@ -576,7 +576,7 @@ Before the approved 7% post-discount commission basis can be activated:
 No trusted production discount adapter or active OFG-02 persistence writer was found in this audit. Do not treat client-supplied discount/tax/shipping values as evidence and do not activate discounted-net commission until these gates pass.
 
 
-### 23.5 Migration 132 already retires the two-hour delivery automation on current main
+### 23.4 Migration 132 already retires the two-hour delivery automation on current main
 
 A follow-up inspection of the actual main-tree filename `migrations/132_rinovyx_retire_delivery_deadline_workflow.cjs` materially narrows the previous finding:
 
