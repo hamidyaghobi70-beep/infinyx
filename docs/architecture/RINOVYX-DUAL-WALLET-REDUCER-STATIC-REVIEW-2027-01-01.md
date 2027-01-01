@@ -2,7 +2,7 @@
 
 **Review date:** 2027-01-01  
 **Reviewed branch:** `feat/rinovyx-dual-wallet-ledger-core-20270101`  
-**Reviewed head:** `f8ed51e4dd93d937df7484f5d5a41b3ddd669426`  
+**Reviewed head:** `ecdb5493aae7bdbba26066571f72b9210f42a61e`  
 **Files:** `src/core/rinovyx-dual-wallet.ts`, `test/core/rinovyx-dual-wallet.test.ts`  
 **Review type:** Static source review only. No local runtime execution or database persistence test was performed in this review.
 
@@ -12,67 +12,54 @@ The reducer is a useful deterministic projection prototype and the PR #428 CI ru
 
 **Correction to the earlier static-review draft:** several earlier findings no longer match the source at the reviewed SHA. The current reducer already uses a composite buyer/seller/order reservation key, rejects duplicate seller commission assessments per seller/order, checks reversal tenant/order identity against the original assessment, and rejects decreasing event timestamps. Those four findings are closed in this revalidation and should not be carried forward as open defects.
 
-The remaining issues are primarily domain idempotency, exact reservation identity, authoritative event ordering, grant-source separation, and the missing persistence/identity/order/commission integration.
+The latest reducer hardening adds source-reference uniqueness, durable reservation IDs, buyer debt case/settlement uniqueness, seller redemption settlement uniqueness and commission reversal references. These close several earlier domain-idempotency and reservation-identity gaps in the pure projection. The remaining issues are authoritative event ordering, buyer-debt decision provenance, commission integration, and missing persistence/identity/order/accounting layers.
 
 ## Findings still open
-
-### WALLET-REDUCER-007 — Financial source operations lack domain-level idempotency
-**Severity:** High
-
-**Evidence:**
-- `buyer_credit_granted` contains only `source: "rinovyx"`; there is no immutable source reference or uniqueness set for the originating grant/case/decision. Two grants with different event IDs and idempotency keys can increase credit twice.
-- `buyer_debt_assessed` carries `caseId`, but the reducer does not reject a second assessment for the same buyer/case with a new event ID and idempotency key.
-- `buyer_debt_settled` carries `settlementReference`, but that reference is not deduplicated.
-- `seller_redemption_settled` carries `settlementReference`, but that reference is not deduplicated. Reusing the same external/manual settlement reference with a different event ID can reduce the receivable again while the remaining aggregate permits it.
-
-**Risk:** Event-level uniqueness does not prevent two different events from representing the same underlying financial action. This can duplicate credit, buyer debt, debt settlement or seller settlement.
-
-**Required correction:** Add immutable source/decision references and domain-scoped uniqueness for grants, debt cases, debt settlements and seller redemption settlements. Mirror every invariant with database unique constraints and transaction-safe idempotent replay behavior.
-
-### WALLET-REDUCER-008 — Reservation identity is aggregated by buyer/seller/order, not a unique reservation
-**Severity:** High
-
-**Evidence:** The reducer now correctly keys reservation totals by the composite buyer + seller tenant + order tuple. However, the event contract has no `reservationId`; multiple reserve events for the same tuple are accumulated into one amount, and release/redemption consumes that aggregate.
-
-**Risk:** The reducer cannot prove which reservation lifecycle a release or redemption resolves. It can accept a release/redemption against an aggregate created by several distinct reservation events. If the intended invariant is one reservation per order, that uniqueness is not expressed as a hard rule; if multiple reservations are allowed, each needs an identity.
-
-**Required correction:** Introduce a durable reservation ID and bind reserve, redeem and release to it, or formally enforce one immutable reservation per buyer/seller/order with explicit aggregate semantics and adversarial tests.
-
-### WALLET-REDUCER-009 — Grant source separation is incomplete
-**Severity:** Medium
-
-**Evidence:** The event union currently permits only `source: "rinovyx"`. It does not carry a source account, source reference or source category that can distinguish a RINOVYX-funded grant from a future seller-funded benefit.
-
-**Risk:** A future seller-funded discount/credit could be represented as RINOVYX-funded credit or become indistinguishable in accounting and reporting.
-
-**Required correction:** Model grant source as an immutable discriminated source with a required source reference and ownership/accounting scope. Keep seller-funded benefits in a separate source/account domain. Do not add seller-funded credit as a casual enum extension without accounting and product review.
 
 ### WALLET-REDUCER-010 — Event order has no authoritative ledger sequence
 **Severity:** Medium
 
-**Evidence:** The reducer rejects decreasing `occurredAt` timestamps, which is an improvement over the earlier version. It still consumes caller-provided array order, accepts equal timestamps without a deterministic tie-break, and has no persisted monotonic sequence or canonical event cursor.
+**Evidence:** The reducer rejects decreasing `occurredAt` timestamps, but still consumes caller-provided array order, accepts equal timestamps without a deterministic tie-break, and has no persisted monotonic sequence or canonical event cursor.
 
-**Risk:** Rebuild results can depend on transport ordering when events share a timestamp or when timestamps are not a trusted database ordering primitive. Client/event timestamps must not be the financial ledger's canonical sequence.
+**Risk:** Rebuild results can depend on transport ordering when events share a timestamp or when timestamps are not a trusted database ordering primitive.
 
 **Required correction:** Add a database-assigned monotonic ledger sequence (or another immutable total-order key) and rebuild by that sequence. Keep occurred-at timestamps as business evidence, not the ordering authority. Test equal timestamps and reordered transport batches.
 
 ### WALLET-REDUCER-011 — Commission amount and trigger are trusted inputs, not enforced by the reducer
 **Severity:** High integration gate
 
-**Evidence:** `seller_commission_assessed` accepts any positive `amountMinorUnits`; the reducer does not derive 7% from the immutable discounted merchandise total, exclude tax/shipping, verify the applicable policy version, or prove that seller acceptance triggered the assessment.
+**Evidence:** `seller_commission_assessed` accepts any positive `amountMinorUnits`; it does not derive 7% from the immutable discounted merchandise total, exclude tax/shipping, verify the applicable policy version, or prove seller acceptance. Current main still exposes buyer-paid V6 terms and a reachable buyer-paid deposit checkout; seller commission assessment APIs are 410-gated.
 
-**Risk:** A structurally valid event can create the wrong commission amount or be assessed at the wrong lifecycle point. The current main-branch commission route still has a fulfillment/receipt trigger and legacy amount-basis conflicts; the old public checkout still uses buyer-paid deposit semantics.
+**Risk:** A structurally valid event can create the wrong commission amount or be assessed at the wrong lifecycle point.
 
-**Required correction:** The authoritative order/commission service must calculate the approved 7% on discounted merchandise net (excluding tax and shipping), persist the versioned basis, and assess exactly once at seller acceptance in the same transaction as its ledger posting. The reducer must consume only trusted, validated canonical assessment events.
+**Required correction:** The authoritative order/commission service must calculate 7% on discounted merchandise net (excluding tax and shipping), persist the versioned basis, and assess exactly once at seller acceptance in the same transaction as the journal posting. The reducer must consume only trusted canonical assessment events.
 
-### WALLET-REDUCER-012 — Buyer debt case uniqueness and independent review are not represented
+### WALLET-REDUCER-012 — Buyer debt decision provenance is not represented
 **Severity:** High integration gate
 
-**Evidence:** The reducer accepts `caseId` but does not track case uniqueness or reviewer/decision provenance. It can add debt repeatedly for the same case if event IDs and idempotency keys differ.
+**Evidence:** The reducer now rejects duplicate `caseId` values per buyer, but the event contains no reviewer identity, independent-review decision, evidence reference or policy version.
 
-**Risk:** Duplicate or seller-originated debt events could inflate buyer debt unless the persistence/service layer independently rejects them. The approved rule requires RINOVYX to independently investigate and establish buyer responsibility; a seller must not be able to create buyer debt.
+**Risk:** The projection cannot prove that buyer debt was independently assessed by RINOVYX rather than created from a seller assertion or an untrusted event source.
 
 **Required correction:** Persist a unique buyer/case debt assessment with immutable platform-review decision, evidence reference, reviewer identity, policy version and idempotency key. Enforce that only the authorized RINOVYX service can create it. Keep seller APIs unable to assess debt.
+
+### WALLET-REDUCER-013 — Seller-funded source is intentionally not modeled
+**Severity:** Medium / future scope
+
+**Evidence:** Current grant events accept only `source: "rinovyx"` and a unique source reference.
+
+**Risk:** This is correct for the current RINOVYX-funded credit model, but cannot represent future seller-funded benefits.
+
+**Required correction:** Keep this reducer limited to RINOVYX-funded grants for now. If seller-funded benefits are approved later, add a separate source/account domain with its own accounting ownership; do not mix them into this event type without a new reviewed design.
+
+### WALLET-REDUCER-014 — Persistent financial invariants are still absent
+**Severity:** Critical integration gate
+
+**Evidence:** No database schema, balanced journal, append-only event storage, unique database constraints, transaction locks, RLS or staff authorization is part of this PR.
+
+**Risk:** The reducer alone cannot prevent concurrent overspend, cross-tenant writes, duplicate postings or unbalanced accounting.
+
+**Required correction:** Implement a durable per-currency double-entry ledger and database-enforced idempotency/authorization before treating any projection as authoritative.
 
 ## Existing strengths confirmed in the current source
 
@@ -84,6 +71,11 @@ The remaining issues are primarily domain idempotency, exact reservation identit
 - Checks reversal amount and requires reversal seller tenant/order to match the original assessment.
 - Rejects decreasing `occurredAt` timestamps.
 - Uses event ID and idempotency-key duplicate checks within the supplied event stream.
+- Requires a unique grant source reference per buyer.
+- Requires reservation IDs and verifies the buyer/seller/order tuple on redeem/release.
+- Rejects duplicate buyer debt cases and debt settlement references.
+- Rejects duplicate seller redemption settlement references per seller/order.
+- Requires a unique commission reversal reference per original assessment.
 
 ## Not implemented by this reducer
 
@@ -97,15 +89,12 @@ The remaining issues are primarily domain idempotency, exact reservation identit
 
 ## Required adversarial tests before reuse
 
-1. Same buyer/case debt assessment replayed under a different event ID and idempotency key.
-2. Same grant source/decision replayed with a different key.
-3. Same debt settlement reference replayed with a different key.
-4. Same seller redemption settlement reference replayed with a different key.
-5. Multiple reservations for one buyer/seller/order and cross-release/cross-redemption attempts.
-6. Equal-timestamp event ordering and reordered transport batches.
-7. Seller-funded versus RINOVYX-funded source separation.
-8. Seller commission event with wrong amount, wrong basis or no seller-acceptance provenance rejected by the authoritative integration.
-9. Seller-originated or duplicate buyer-debt assessment rejected by the platform service and database constraints.
+1. Equal-timestamp event ordering and reordered transport batches.
+2. Buyer debt assessment without trusted RINOVYX reviewer/decision provenance rejected by the authoritative service.
+3. Seller commission event with wrong amount, wrong basis or no seller-acceptance provenance rejected by the authoritative integration.
+4. Cross-tenant reservation, redemption and release attempts rejected at the persistence layer.
+5. Concurrent reservation/capture and duplicate replay tested against PostgreSQL constraints and locks.
+6. Balanced per-currency journal postings and reversal/reconciliation paths verified in integration tests.
 
 ## Acceptance before reuse
 
@@ -115,6 +104,8 @@ The remaining issues are primarily domain idempotency, exact reservation identit
 4. Implement verified buyer identity and guest-order linking before wallet ownership or debt enforcement.
 5. Cut over the active legacy buyer-paid deposit checkout and commission path to the approved seller-paid model before wallet integration.
 6. Re-review the exact branch head and rerun all CI checks after code changes.
+
+**Validation status:** Current reducer source head `ecdb5493aae7bdbba26066571f72b9210f42a61e` contains the added hardening. Exact-head CI has not yet been observed; the prior nine-job success applies only to the earlier head.
 
 **Disposition:** Keep PR #428 Draft. Do not merge, connect to live orders, or treat this reducer as a financial source of truth until the remaining findings and full persistence/identity/commission acceptance gates pass.
 
