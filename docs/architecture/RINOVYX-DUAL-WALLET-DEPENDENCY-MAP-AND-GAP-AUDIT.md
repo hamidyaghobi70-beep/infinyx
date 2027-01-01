@@ -733,7 +733,7 @@ No migration prefix is reserved for the new wallet. The current migration chain 
 **Disposition:** there is no persistent dual-wallet implementation on current main. Do not describe the reducer as a wallet, enable credits/debt enforcement, or start a migration until identity, order financial evidence, accounting postings, settlement mechanics and migration lineage are resolved.
 
 
-## 29. Neon staging migration state and Render preview alignment — read-only environment audit (2027-01-01)
+## 30. Neon staging migration state and Render preview alignment — read-only environment audit (2027-01-01)
 
 ### 29.1 Neon branch inventory
 
@@ -756,7 +756,7 @@ Read-only Render inspection identified:
 **Finding:** The populated Neon application staging branch is at migration 199, while current source contains migration 201; Render's live backend preview is on an older, divergent preview branch and its database target cannot be established from exposed environment names. Do not run migrations, deploy, or switch service branches as part of this docs audit. First reconcile the intended canonical deployment branch, actual linked environment group/database target, and migration runner identity. Preserve the current preview resources until their purpose and dependencies are confirmed.
 
 
-## 30. Storefront payment/contact-release deadlock and dormant direct-settlement path
+## 31. Storefront payment/contact-release deadlock and dormant direct-settlement path
 
 ### 30.1 What the current public storefront actually tells the buyer
 
@@ -792,7 +792,7 @@ Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-
 These direct-settlement functions also depend on the older `pilot-2026-12-v3` seller policy acceptance and historical category-rate snapshots. They are not a safe drop-in replacement for the approved seller-paid flat 7% commission at acceptance. Preserve them as REVIEW-REQUIRED dormant compatibility code until their callers, data and replacement contract are fully reconciled.
 
 
-## 31. Staging migration lineage is a separate draft integration branch, not current main
+## 32. Staging migration lineage is a separate draft integration branch, not current main
 
 A full normalized comparison of Neon `public.pgmigrations` against repository migration trees established:
 - The populated Neon staging database has 195 applied migration names through `199_rinovyx_bind_seller_referral_to_authenticated_context`.
@@ -805,7 +805,7 @@ A full normalized comparison of Neon `public.pgmigrations` against repository mi
 
 **Finding:** Neon staging is not merely behind current main by a few migrations. It is a database built from a separate, unmerged migration lineage with same-prefix collisions and 68 migration files (132–199) absent from current main. Do not run current-main migrations 132/201 against this database, do not cherry-pick/re-number applied migrations, and do not treat the staging schema as current-main runtime evidence. A dedicated migration-lineage reconciliation is required before any further DB migration or branch switch.
 
-## 32. Actual Neon wallet/fee schema is the older buyer-fee wallet, not the approved dual-wallet model
+## 33. Actual Neon wallet/fee schema is the older buyer-fee wallet, not the approved dual-wallet model
 
 The populated staging branch has migrations 172–186 applied. Read-only database inspection found:
 - Tables exist for `rinovyx_buyer_wallets`, buyer wallet ledger entries, reservations/events, credit approvals, remedy elections, buyer fee checkouts/events, and platform wallet journal batches/lines.
@@ -817,7 +817,7 @@ The populated staging branch has migrations 172–186 applied. Read-only databas
 
 **Finding:** These are real persisted schema objects but currently empty. They are not the newly approved RINOVYX dual-wallet accounting model. The new target requires RINOVYX-funded buyer credit to reduce buyer merchandise payable while the seller receives full merchandise value and records a separate tenant-scoped receivable from RINOVYX. The old staging schema instead treats credit as a platform-fee-only liability and has no seller receivable. Do not reuse its tables/functions as if they implemented the approved target. Preserve the empty historical schema until migration-lineage and data/ACL reconciliation determines whether to retire or migrate it.
 
-## 33. Delivery deadline state in the staging lineage — partial restriction, not full retirement
+## 34. Delivery deadline state in the staging lineage — partial restriction, not full retirement
 
 The staging lineage's migrations 159 and 198 do not equal current main migration 132:
 - Migration 159 revokes application execution of seller delivery-deadline extension and overdue-scan functions; it does not retire the buyer two-hour response function.
@@ -830,7 +830,7 @@ The staging lineage's migrations 159 and 198 do not equal current main migration
 **Finding:** The staging lineage has partially disabled automatic deadline processing but retains the buyer two-hour response policy and related DB/API/UI objects. This conflicts with the current approved direction that RINOVYX does not manage delivery deadlines or delivery disputes. The worker restriction is not equivalent to retiring the workflow. Preserve historical rows/events, but do not expose or re-enable the old buyer response path. Resolve the migration-prefix collision through a reviewed new migration on the reconciled lineage; never apply current-main migration 132 blindly.
 
 
-## 34. Neon migration/runtime identity split — verified privilege gap
+## 35. Neon migration/runtime identity split — verified privilege gap
 
 Read-only inspection of the populated staging database confirms:
 - `rinovyx_app` is a LOGIN role with `CREATEDB`, `CREATEROLE`, `REPLICATION` and `BYPASSRLS` attributes, and is a member of `neon_superuser` plus multiple narrowly scoped executor roles. It is a privileged migration identity, not a safe application runtime identity.
