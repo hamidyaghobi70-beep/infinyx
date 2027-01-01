@@ -872,7 +872,7 @@ The `pgmigrations` table stores only `id`, `name` and `run_on`; it has no migrat
 
 ### 31.2 The staging schema is from the unmerged integration branch, not current main
 
-The open Draft PR #365 uses branch `integration/rinovyx-v1-staged-finance-20261222` and contains migrations 172–202. Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` contains none of migrations 172–200. The staging database has applied migrations 172–199, matching the old integration branch's migration range; PR #365 remains unmerged and its latest PostgreSQL 17 migration rehearsal fails at migration 202.
+The open Draft PR #365 uses branch `integration/rinovyx-v1-staged-finance-20261222` and contains migrations 172–202. Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` contains none of migrations 172–200. The staging database has applied migrations 172–199, matching the PR #365 integration branch's filename range; PR #365 remains unmerged. Its current head differs from the stale head recorded in parts of its PR body, and that body contains multiple historical environment snapshots. Use the live read-only Neon ledger (195 applied names through 199) as the current state; do not rely on earlier body snapshots such as 183 migrations through 187.
 
 This is a real migration-lineage divergence, not merely a stale deployment label. PR #365 also changes existing migrations 039, 074, 078, 119, 121, 123 and 131; each checked file has a different content SHA from current main. The database ledger cannot distinguish those file variants.
 
