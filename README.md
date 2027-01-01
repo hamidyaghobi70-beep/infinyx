@@ -8,31 +8,25 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 ## Current RINOVYX V1 source of truth
 
-Read these references first for product, finance, category, assistant and fulfilment decisions:
+Read the current approved product/financial direction first. The January 2027 financial architecture is being reconciled in two **draft, unmerged** review artifacts: [PR #429 — deprecated register and dependency/gap audit](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430 — dual-wallet target architecture ADR](https://github.com/hamidyaghobi70-beep/infinyx/pull/430). These PRs document the approved target and current implementation gaps; they are not permission to activate financial operations.
 
-1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
-2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md)
-3. [Three mandatory assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md)
-4. [Buyer deposit and commission reconciliation engineering contract](docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md)
-5. [Buyer deposit terms draft](docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md) and [seller deposit terms draft](docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md)
-6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
-7. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
-8. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
-9. [Implementation PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
+- [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consult only where not superseded by the January 2027 decisions.
+- [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md).
+- [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; historical evidence only.
 
-When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
-
-Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery objection state machine](https://github.com/hamidyaghobi70-beep/infinyx/issues/338), [Issue #339 — contact disclosure, delivery and shipping terms](https://github.com/hamidyaghobi70-beep/infinyx/issues/339), and [Issue #340 — 30-day attribution vs 30-minute proof token](https://github.com/hamidyaghobi70-beep/infinyx/issues/340).
+The December 2026 buyer-paid 7% deposit/fee, 93% seller remainder, eight-category buyer-fee terms, three-assistant contract and two-hour delivery workflow are historical and must not be treated as current policy. Preserve their documents, migration history and records; do not silently rewrite or reactivate them.
 
 ## RINOVYX V1 — approved product baseline
 
 - Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
-- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
-- Exactly eight top-level product categories are enabled; all use the same 7% rate.
-- Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
-- Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
-- Three assistants are mandatory and separate: seller assistant, buyer assistant and marketing assistant (Rina).
+- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription for the basic seller experience.
+- Marketplace commission target: a flat **7% seller-paid commission**, assessed once when the seller accepts the order.
+- Commission base: final merchandise value after seller discounts; separately stated tax and shipping are excluded. The trusted discount-evidence and complete financial-snapshot integration is not yet implemented on current main, so the approved calculation is not yet live.
+- Buyer pays the seller directly under their agreement. RINOVYX does not collect or hold the buyer's merchandise payment and no payment gateway is enabled.
+- RINOVYX-funded buyer credit is a separate non-cash platform liability that may be used toward eligible merchandise value. The seller remains entitled to the full merchandise value and records a separate receivable from RINOVYX for redeemed credit. Seller settlement method/timing and seller-funded credit lifecycle remain unapproved; no payout automation or automatic netting is authorized.
+- The only active V1 AI assistant is the marketing assistant **RINA**. Buyer and seller companion assistants are outside V1.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
+- There is no RINOVYX-managed two-hour delivery deadline or automatic no-objection settlement workflow. Buyer/seller delivery arrangements remain between them, subject to applicable legal rights.
 - No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
 
 ## Engineering baseline
