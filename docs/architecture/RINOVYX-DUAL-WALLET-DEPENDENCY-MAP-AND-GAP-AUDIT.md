@@ -154,3 +154,20 @@ The wallet must not infer buyer ownership from a seller-local `customer_id`, a m
 ## 10. CI status refresh
 
 Workflow run `53155596453` for PR #428 completed successfully. All nine jobs succeeded, including PostgreSQL historical migration upgrade, PostgreSQL RLS integration, Keycloak OIDC/BFF interoperability, dependency security audit, and Ubuntu/Windows/macOS verification. This is evidence for the exact PR #428 head tested by that run; it does not establish that the reducer is a persistent ledger or that the wallet is production-ready.
+
+
+## 11. Critical correction: legacy deposit checkout remains reachable
+
+A follow-up call-graph review of the current main-branch public storefront router found a material dependency that must be treated as active legacy runtime, not historical-only:
+
+- `src/api/rinovyx-public-storefront-router.ts` renders buyer-facing copy describing a 7% RINOVYX deposit/fee and 93% direct seller payment.
+- The browser quote flow calls `POST /api/public/storefront/deposit-quote`, whose handler calls `public.rinovyx_quote_public_storefront_deposit`.
+- The order form submits `termsVersion: "storefront-deposit-v1"`.
+- `POST /api/public/storefront/orders` calls `public.rinovyx_submit_encrypted_deposit_order_intent`, returns `depositMinorUnits` and `sellerRemainingMinorUnits`, and issues a legacy delivery-confirmation credential.
+- Migration 109 grants `infinyx_app` execution on the encrypted deposit order-intent function; migration 110 grants the application role the deposit quote function.
+- The handler's response explicitly says `payment_not_enabled`. Therefore the evidence supports that draft order-intent and deposit snapshots can be created, but does **not** establish that payment is currently collected or that the old 7% is actually paid.
+- Migration 132 retires selected delivery deadline and delivery-triggered settlement functions. It does not retire the deposit quote/order-intent functions or change the storefront's buyer-paid deposit copy and terms.
+
+This conflicts with the approved commercial direction: seller-paid 7% commission on discounted merchandise value, excluding tax and shipping, assessed once at seller acceptance. The existing storefront path must be cut over with a reviewed, versioned compatibility migration and route/UI change before any wallet integration or payment activation. Preserve historical deposit snapshots and records; do not reinterpret them as buyer credit or seller receivables.
+
+**Release gate:** public order creation currently remains a reachable legacy deposit-intent workflow. Treat it as a critical product/financial compatibility blocker, not as a retired path. Do not merge or activate a wallet implementation until this route is replaced or explicitly gated and tests prove the old buyer-paid deposit path is unreachable for new orders.
