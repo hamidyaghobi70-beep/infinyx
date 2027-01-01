@@ -754,3 +754,37 @@ Read-only Render inspection identified:
 - Render lists only one Postgres instance, `infinyx-meta-token-rotation-dev`, on the free plan; it is not identified as the RINOVYX application database.
 
 **Finding:** The populated Neon application staging branch is at migration 199, while current source contains migration 201; Render's live backend preview is on an older, divergent preview branch and its database target cannot be established from exposed environment names. Do not run migrations, deploy, or switch service branches as part of this docs audit. First reconcile the intended canonical deployment branch, actual linked environment group/database target, and migration runner identity. Preserve the current preview resources until their purpose and dependencies are confirmed.
+
+
+## 30. Storefront payment/contact-release deadlock and dormant direct-settlement path
+
+### 30.1 What the current public storefront actually tells the buyer
+
+The rendered storefront UI still describes the old buyer-paid split: buyer pays 7% to RINOVYX and the remaining 93% directly to the seller. It also explicitly says payment is disabled and instructs the buyer not to transfer money. The order-intent API returns `status: payment_not_enabled`, `depositPaymentRequiredThroughRinovyx: true`, and the legacy 7% deposit/seller-remainder values.
+
+The storefront UI has a quote request and an order-intent request. It does not call the separate `/api/public/storefront/orders/deposit-payment-declaration` endpoint; repository search found that route only in the router and tests. The endpoint requires an order token, idempotency key and transfer reference, and its backend needs `RINOVYX_DEPOSIT_DESTINATION_ACCOUNT_REF`. Migration 131's manual admin verify/reject queue is mounted and available to platform finance staff, but there is no normal buyer-facing declaration UI in the current storefront.
+
+### 30.2 Order acceptance and seller payment instructions are coupled to the legacy deposit
+
+- Seller order confirmation locks the draft order and, when a legacy deposit snapshot exists, refuses confirmation unless the latest deposit ledger event is `deposit_verified`.
+- Only after seller confirmation does migration 130's `rinovyx_get_buyer_seller_receiving_instructions` return the immutable seller card/IBAN/cash-on-handoff snapshot to the buyer's order-bound token. The storefront's "show seller payment method / remaining 93%" control is therefore downstream of seller acceptance.
+- With the public UI explicitly saying not to pay and no declaration UI, the normal user path cannot satisfy the deposit gate. A direct API declaration plus manual finance review can theoretically move the legacy order forward, but that is not exposed as the ordinary storefront flow.
+- Seller payment instructions are not payment evidence. The seller receipt POST is 410; the buyer receipt-evidence upload can only happen after order confirmation/fulfilment and is marked `submitted_unverified`. Neither is the new seller-paid commission assessment path.
+
+**Finding:** The public legacy checkout is not an end-to-end live payment journey. It can create draft orders and deposit snapshots, but the user-facing flow says payment is disabled, while backend-only manual deposit review and seller payment-instruction routes remain. Keep it blocked and do not present it as the approved checkout.
+
+### 30.3 Contact disclosure is status/consent-gated, not buyer-payment-evidence-gated
+
+- The current deposit order-intent form collects name, phone and full delivery address before payment, encrypts them, and requires explicit contact-sharing consent.
+- Migration 107's buyer shipping read function returns name, phone, address and postal code only for confirmed/fulfilled, non-cancelled storefront orders with `buyer_shipping_details_shared_at` set. It does not check a buyer-to-seller payment receipt or bank evidence.
+- For the current deposit flow, seller confirmation is indirectly blocked by `deposit_verified`; therefore shipping disclosure follows seller confirmation after the legacy RINOVYX deposit verification, not proof that the buyer has paid the seller's remaining merchandise amount.
+- The dormant direct-settlement path (migrations 079/084/100) sets contact consent and has no deposit snapshot. The order confirmation route does not require payment evidence for an order without a deposit snapshot. If that dormant path were exposed without a new gate, seller contact/address disclosure could occur after seller acceptance but before buyer-to-seller payment.
+- The seller receiving-instructions endpoint only checks that the order is confirmed/fulfilled and that an order-bound token is valid; it does not prove that the buyer has paid.
+
+**Required policy decision before replacement:** explicitly decide whether seller acceptance happens before or after buyer payment, and what verifiable event authorizes release of buyer phone/address. If payment remains direct/manual, define the evidence/attestation and dispute boundary; do not silently treat seller acceptance, seller bank details viewed, buyer receipt upload, or an unverified seller assertion as proof of payment.
+
+### 30.4 Dormant direct-settlement database path is not a ready replacement
+
+Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-intent functions, but no public router caller was found on current main. `src/core/rinovyx-business-readiness-modules.ts` only checks their presence through `to_regprocedure`; its own comment explicitly says this is a schema-presence check, not runtime grant/RLS/tenant authorization proof. The current public storefront route calls the deposit-v1 writer instead.
+
+These direct-settlement functions also depend on the older `pilot-2026-12-v3` seller policy acceptance and historical category-rate snapshots. They are not a safe drop-in replacement for the approved seller-paid flat 7% commission at acceptance. Preserve them as REVIEW-REQUIRED dormant compatibility code until their callers, data and replacement contract are fully reconciled.
