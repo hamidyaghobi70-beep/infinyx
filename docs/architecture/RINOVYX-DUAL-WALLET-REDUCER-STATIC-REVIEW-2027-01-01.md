@@ -284,3 +284,25 @@ The latest reducer source has removed `creditAppliedMinorUnits` from `buyer_debt
 The latest reducer still carries only a `caseId` as the debt-case linkage. A case identifier is not proof that RINOVYX independently reviewed the evidence, confirmed buyer responsibility, notified the buyer, or completed any required appeal/review step. The pure reducer validates projection arithmetic and duplicate case references; it cannot establish those operational facts.
 
 **Disposition:** the previous nonzero credit-application behavior is removed from the latest reducer and should not be reintroduced without a separate explicit founder decision. Before production debt assessment is enabled, the persistent debt service must require independently reviewed evidence, reviewer identity/authority, immutable decision provenance, buyer notification and appeal/settlement history. The order gate may compare the resulting debt with usable credit, but assessment itself must not debit the wallet.
+
+
+## 27. Founder-approved seller-acceptance capture contract — integration gap
+
+**Decision update:** The founder has now explicitly approved the same seller-acceptance transition as the trigger for both buyer-credit capture and seller commission assessment. These remain separate ledger events/accounts and must be committed atomically with the order acceptance.
+
+Required preconditions and effects:
+- The buyer must first confirm the final server-generated order quote and explicitly authorize the exact buyer-credit amount.
+- Buyer credit is reserved against that quote before seller acceptance; reservation is not consumption.
+- Seller acceptance of that exact order snapshot is the single capture trigger.
+- At acceptance, consume the reserved buyer credit exactly once, create an equal seller-redemption payable, and assess the seller's 7% commission from the immutable final discounted-merchandise basis (tax and shipping excluded).
+- The order transition and all associated postings must succeed or roll back together. Duplicate/replayed acceptance must not duplicate capture, payable or commission.
+- If the seller rejects or the offer expires before acceptance, release the reservation without consumption.
+- No automatic netting is permitted between seller commission debt and seller redemption receivable.
+
+**Current reducer gap:** PR #428 still exposes buyer_credit_redeemed and seller_commission_assessed as independent events. It does not carry a trusted seller-acceptance event, buyer quote-authorization evidence, immutable financial snapshot ID, commission policy version or database transaction boundary. A pure event sequence can therefore project a redemption without proving that the seller accepted the order. The reducer must remain a projection prototype; do not connect it directly to an API or treat it as proof of acceptance.
+
+**Current-main order integration gap:** src/api/rinovyx-order-router.ts still uses the legacy draft-to-confirmed transition. Storefront-originated confirmation requires the legacy deposit-verification path when a deposit snapshot exists, requires confirmSubtotalOnly: true, writes a legacy-subtotal-only-v1 financial snapshot with zero discount/tax/shipping, and does not perform buyer-global wallet capture or the approved seller-paid 7% assessment. The public storefront still creates legacy deposit-v1 order intents. The existing buyer identity path does not yet bind the order to a verified global users.id suitable for wallet ownership. These are cutover blockers, not safe places to add a partial debit.
+
+**Implementation gate:** Before runtime code is connected, add a versioned acceptance service/port that validates buyer quote consent, verified global buyer identity, tenant/order binding, reservation, complete immutable net-merchandise snapshot, commission policy version and rounding rule. Persist the capture, seller payable, commission receivable/revenue and order transition in one database transaction with balanced per-currency journal entries, unique constraints, concurrency locks, RLS and an outbox. No migration has been selected because the repository contains conflicting migration histories across open branches.
+
+The approved seller settlement cap is 2,000,000 toman (20,000,000 IRR); its scope (per settlement or total outstanding/eligible receivable) remains unresolved. Commission minor-unit rounding, credit expiry and post-acceptance cancellation/refund/reversal rules also remain unresolved.
