@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — WITHDRAWN LEGAL DRAFT.** This buyer-deposit terms draft is based on the superseded December 2026 buyer-paid deposit / 93% seller remainder model. It is not a current buyer contract, must not be published or presented for acceptance, and does not govern the new seller-paid commission or RINOVYX-funded buyer-credit model. Preserve as historical legal drafting evidence only. A replacement buyer/order/payment/credit contract requires fresh legal and accounting review before publication. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # پیش‌نویس شرایط ثبت سفارش و بیعانه خریدار — RINOVYX V1
 
 > مرجع: `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`. این متن پیش‌نویس داخلی است و پیش از انتشار باید توسط مشاور حقوقی و حسابداری بررسی شود.
