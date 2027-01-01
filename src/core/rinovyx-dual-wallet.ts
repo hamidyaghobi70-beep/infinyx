@@ -71,7 +71,7 @@ function validate(event: RinovyxWalletEvent): void {
   if ("buyerUserId" in event && (typeof event.buyerUserId !== "string" || !IDENTIFIER.test(event.buyerUserId))) fail();
   if ("sellerTenantId" in event && (typeof event.sellerTenantId !== "string" || !IDENTIFIER.test(event.sellerTenantId))) fail();
   if ("orderId" in event && (typeof event.orderId !== "string" || !IDENTIFIER.test(event.orderId))) fail();
-  if (event.type === "buyer_credit_granted" && (typeof event.sourceReference !== "string" || !IDENTIFIER.test(event.sourceReference))) fail();
+  if (event.type === "buyer_credit_granted" && (event.source !== "rinovyx" || typeof event.sourceReference !== "string" || !IDENTIFIER.test(event.sourceReference))) fail();
   if (event.type === "buyer_credit_reserved" || event.type === "buyer_credit_redeemed" ||
       event.type === "buyer_credit_released") {
     if (typeof event.reservationId !== "string" || !IDENTIFIER.test(event.reservationId)) fail();
