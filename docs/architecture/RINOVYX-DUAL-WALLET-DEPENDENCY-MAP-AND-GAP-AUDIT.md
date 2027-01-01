@@ -1261,7 +1261,7 @@ A fresh catalog query on the same populated staging database reconfirmed the rol
 **Disposition:** keep `rinovyx_app` migration-only and never place it in the deployed app's runtime database URL. Do not apply migrations with it as a workaround. Provisioning a dedicated migration identity, granting only reviewed migration privileges, aligning the workflow secret and independently verifying the actual runtime connection are separate operator tasks. No roles, grants, secrets or database objects were changed by this inspection.
 
 
-## 51. Migration 049 commission validator has a buyer-payment-receipt prerequisite incompatible with acceptance-time seller commission
+## 55. Migration 049 commission validator has a buyer-payment-receipt prerequisite incompatible with acceptance-time seller commission
 
 A direct source review of `migrations/049_rinovyx_order_financial_consumer_provenance.cjs` found that `validate_rinovyx_commission_assessment_snapshot()` requires a matching `rinovyx_order_payment_receipts` row for **both**:
 - `legacy-subtotal-only-v1` snapshots (matching full order payable, currency and exponent); and
