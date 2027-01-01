@@ -313,3 +313,17 @@ The intended restricted runtime role `rinovyx_runtime` lacks the web-session and
 Render's live backend preview deploy is on a branch whose deployed commit contains migrations only through 110; the Neon staging DB is at 199. The service's environment-group/database mapping is not visible, so the two must not be assumed connected.
 
 **Implementation consequence:** Do not design a new migration number, reuse the legacy buyer-fee wallet tables, apply current-main migration 132/201, or switch the Render service to the staging database yet. First reconcile the applied migration lineage and source hashes, verify deployment/database mapping, provision least-privilege migration/runtime identities, and approve the forward-only migration plan. This section records read-only environment findings; no database, deployment or secret was changed. Only the documentation on the Draft PR #429 branch was updated.
+
+
+## 14. Founder scope update — seller commission wallet only (2027-01-02)
+
+The current RM10 release excludes the buyer wallet entirely. Do not create buyer-global credit accounts, buyer balance/reservation/capture flows, buyer debt, or seller redemption payable for buyer credit. The only wallet in scope is the seller-tenant commission wallet.
+
+- Assess the seller's fixed 7% commission exactly once at seller acceptance using an immutable final discounted-merchandise snapshot; exclude separately stated tax and shipping.
+- Record seller commission obligation independently from any later payment confirmation. A balance marked outstanding is not cash held by RINOVYX.
+- Do not mark commission paid without an approved and evidenced payment-confirmation workflow. Payment method, verification authority, evidence, reconciliation, partial/duplicate/overpayment handling and reversal policy remain open decisions.
+- Seller account reads/writes remain tenant-isolated. Use append-only postings, unique source-event idempotency and atomic order-acceptance/commission assessment.
+- Buyer credit, buyer debt, seller credit-redemption payable, automated payout, bank integration and netting are excluded from RM10.
+- The previously approved 2,000,000-toman cap is not automatically a commission-wallet limit; its scope remains unresolved.
+
+This section supersedes the buyer-credit and seller-redemption portions of the earlier persistence plan for RM10. Preserve earlier material as historical evidence; do not delete old migrations or data. Documentation only; no runtime/schema/database change is authorized by this update.
