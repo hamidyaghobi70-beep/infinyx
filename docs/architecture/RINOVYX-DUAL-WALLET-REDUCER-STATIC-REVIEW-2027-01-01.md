@@ -117,3 +117,19 @@ The remaining issues are primarily domain idempotency, exact reservation identit
 6. Re-review the exact branch head and rerun all CI checks after code changes.
 
 **Disposition:** Keep PR #428 Draft. Do not merge, connect to live orders, or treat this reducer as a financial source of truth until the remaining findings and full persistence/identity/commission acceptance gates pass.
+
+
+## Follow-up implementation status — exact-head refresh
+
+A corrective pass was committed to PR #428 after the initial review. The current PR #428 head is `924b48bb39b8b9f1468f2010c1ec0098d7980122`.
+
+- Added composite reservation identity binding across buyer, seller tenant and order, using collision-safe JSON tuple keys.
+- Added seller/order uniqueness for commission assessment.
+- Added exact seller/order matching between commission reversals and their original assessment.
+- Required a matching reservation before redemption is accepted, including seller-side projection processing for buyers outside the selected buyer view.
+- Added a defensive rejection for decreasing event timestamps.
+- Added adversarial tests for tenant mismatch, duplicate commission assessment, cross-order reversal, orphan redemption and out-of-order timestamps.
+
+This pass addresses the earlier static-review items corresponding to reservation tenant binding, duplicate commission assessment, reversal attribution and orphan seller redemption. It does **not** close the remaining domain idempotency, reservation-ID, grant-source, authoritative ledger sequence, trusted commission event, or independently reviewed buyer-debt requirements listed above.
+
+**Validation status:** No GitHub Actions run was visible for exact head `924b48bb39b8b9f1468f2010c1ec0098d7980122` at the time of this update. The previous run `53155596453` succeeded on the earlier head `f8ed51e4dd93d937df7484f5d5a41b3ddd669426`; it does not validate these latest changes. Do not mark the new tests or corrective pass as passing until exact-head CI completes.
