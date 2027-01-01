@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — HISTORICAL SECURITY AUDIT.** This document records the earlier mediated buyer-deposit checkout and its security gates as inspected in December 2026. Those findings remain historical evidence about legacy code and must not be treated as authorization for the current product model. The current V1 buyer pays the seller directly; RINOVYX's 7% is seller-paid at seller acceptance, and RINOVYX-funded buyer credit is separate. Revalidate all routes and permissions against current main before reuse; preserve fail-closed and tenant-isolation safeguards. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX V1 mediated checkout: security implementation gate
 
 Status: design gate only. This document does not enable checkout, apply a migration, or authorize deployment.
