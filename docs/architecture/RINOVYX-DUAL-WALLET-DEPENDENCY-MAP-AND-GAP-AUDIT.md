@@ -996,3 +996,12 @@ Current order-entry routes have different actors and identities:
 - The public order-status and legacy receipt-token routes are separate historical capabilities and are not substitutes for a buyer identity claim. Current main deliberately fail-closes the legacy receipt/token read family.
 
 **Finding:** There is no current-main route where a verified global buyer identity is established and then atomically checked against an independently reviewed buyer-debt position before a new order is created. Do not insert buyer-debt checks into seller-authorized `/store/orders` using `customerId`, phone text or seller-provided identity. The future buyer order path must first bind the buyer to a canonical global user through verified mobile and order-specific proof, then check available credit/debt in the same transaction as the new buyer-owned order intent. If identity is ambiguous or not verified, fail closed for debt enforcement without auto-merging accounts; keep login and existing order/case access available.
+
+
+## 42. Buyer-debt reducer field does not approve automatic credit application
+
+PR #428's pure reducer accepts `buyer_debt_assessed.creditAppliedMinorUnits`. When nonzero, the projection subtracts that amount from the buyer's available credit and records only the remaining assessed debt. The reducer validates that the amount does not exceed the debt or available credit, but it cannot establish that a separately reviewed debt decision authorized the credit application.
+
+The current approved buyer-debt rule says RINOVYX independently verifies responsibility and blocks only new order creation when confirmed debt exceeds usable credit. It does **not**, by itself, approve automatic seizure, debit or application of buyer purchase credit against debt. Treating `creditAppliedMinorUnits` as a routine/default offset would therefore add an unapproved financial action.
+
+**Disposition:** keep this reducer field as an explicit projection input only; do not emit nonzero values or wire automatic application until the Founder separately approves the legal/product rule, buyer notice/consent, evidence and accounting treatment. Default debt assessment must preserve buyer credit and record the full independently established debt separately. The order gate may compare the resulting debt with usable credit without mutating either balance. Any later approved credit application must be a distinct, authorized, immutable event with its own idempotency and accounting posting.
