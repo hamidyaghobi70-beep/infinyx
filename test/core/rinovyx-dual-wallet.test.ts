@@ -324,6 +324,28 @@ describe("RINOVYX dual-wallet projection core", () => {
     }
   });
 
+  it("keeps same order IDs isolated across seller tenants", () => {
+    const events: RinovyxWalletEvent[] = [
+      grant("grant-tenant-isolation", "200"),
+      reserve("reserve-tenant-a", "reservation-tenant-a", "shared-order-id", "100", seller),
+      reserve("reserve-tenant-b", "reservation-tenant-b", "shared-order-id", "100", otherSeller),
+      redeem("redeem-tenant-a", "reservation-tenant-a", "shared-order-id", "100", seller),
+      redeem("redeem-tenant-b", "reservation-tenant-b", "shared-order-id", "100", otherSeller),
+      event({ type: "seller_redemption_settled", eventId: "settle-tenant-b", idempotencyKey: "settle-tenant-b",
+        sellerTenantId: otherSeller, orderId: "shared-order-id", currencyCode: currency,
+        amountMinorUnits: "100", settlementReference: "tenant-b-proof", occurredAt: at }),
+      event({ type: "seller_redemption_settled", eventId: "settle-tenant-a", idempotencyKey: "settle-tenant-a",
+        sellerTenantId: seller, orderId: "shared-order-id", currencyCode: currency,
+        amountMinorUnits: "100", settlementReference: "tenant-a-proof", occurredAt: at })
+    ];
+    expect(rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency)).toMatchObject({
+      sellerCreditRedemptionReceivableMinorUnits: "0"
+    });
+    expect(rebuildRinovyxDualWalletSnapshot(events, buyer, otherSeller, currency)).toMatchObject({
+      sellerCreditRedemptionReceivableMinorUnits: "0"
+    });
+  });
+
   it("rejects a decreasing event timestamp", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-14", "100"),
