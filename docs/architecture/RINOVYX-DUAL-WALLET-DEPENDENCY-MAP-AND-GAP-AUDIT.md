@@ -1318,3 +1318,19 @@ If the seller rejects or the offer expires before acceptance, the reservation is
 Historical branch evidence remains distinct: migration 184's old buyer-paid platform-fee checkout capture and migration 185's seller-acceptance bridge concern the former buyer-paid platform-fee product, not the new RINOVYX-funded merchandise credit. They are not implementation evidence for the new lifecycle and must not be reused as its financial contract.
 
 **Correction recorded:** the earlier intermediate ADR's trigger/cap wording was not yet validated as a founder decision at that time. The founder has since explicitly confirmed seller-acceptance capture and the 2,000,000-toman cap, with only the cap's scope still unresolved. PR #430's updated head must be used as the current target document.
+
+
+## Founder scope supersession — 2027-01-02: seller commission wallet only
+
+The founder has removed the buyer wallet from current RM10 scope. Earlier audit findings about buyer-global identity, buyer credit grant/reservation/capture, buyer debt, and seller credit-redemption payable remain historical findings only; they are not current-release implementation requirements. The only current wallet target is a tenant-scoped seller commission wallet recording the seller's 7% obligation to RINOVYX.
+
+Current target invariants:
+- Assess once at seller acceptance on final discounted merchandise value; exclude separately stated tax and shipping.
+- Use immutable quote/snapshot and policy-version evidence.
+- Keep seller accounts tenant-isolated; append-only and idempotent financial events.
+- Distinguish commission assessed/outstanding from commission payment confirmed. No payment is marked settled without an approved evidence and verification workflow.
+- Buyer payment stays direct between buyer and seller; RINOVYX does not verify bank transfers or custody merchandise funds.
+- Buyer wallet, buyer credit, buyer debt, seller redemption payable, bank integration, automatic debit/payout and netting are excluded from RM10.
+- The 2,000,000-toman cap scope is unresolved and must not be assumed to limit commission balance.
+
+Do not delete the historical buyer-wallet/deposit source or migrations. Mark the relevant product paths superseded/retired only after exact caller/dependency and data-retention mapping. The seller commission wallet must not depend on legacy deposit verification or buyer-credit code.
