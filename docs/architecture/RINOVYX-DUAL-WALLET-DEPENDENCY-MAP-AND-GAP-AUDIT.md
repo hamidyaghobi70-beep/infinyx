@@ -788,3 +788,41 @@ The storefront UI has a quote request and an order-intent request. It does not c
 Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-intent functions, but no public router caller was found on current main. `src/core/rinovyx-business-readiness-modules.ts` only checks their presence through `to_regprocedure`; its own comment explicitly says this is a schema-presence check, not runtime grant/RLS/tenant authorization proof. The current public storefront route calls the deposit-v1 writer instead.
 
 These direct-settlement functions also depend on the older `pilot-2026-12-v3` seller policy acceptance and historical category-rate snapshots. They are not a safe drop-in replacement for the approved seller-paid flat 7% commission at acceptance. Preserve them as REVIEW-REQUIRED dormant compatibility code until their callers, data and replacement contract are fully reconciled.
+
+
+## 31. Staging migration lineage is a separate draft integration branch, not current main
+
+A full normalized comparison of Neon `public.pgmigrations` against repository migration trees established:
+- The populated Neon staging database has 195 applied migration names through `199_rinovyx_bind_seller_referral_to_authenticated_context`.
+- All 195 applied names match exactly the migration files in `fix/rinovyx-v1-integration-candidate-20261226` / its draft documentation PR #388 head `docs/rinovyx-neon-staging-audit-20261226`.
+- That integration candidate branch has 200 migration files; its migrations 200–204 are present in source but not applied to Neon.
+- The integration candidate is not current main. PR #388 is Draft/open and is based on `fix/rinovyx-v1-integration-candidate-20261226`, not main.
+- Current main at `8daf345e48ca09194e50719efedc57856a30e4d0` has 129 migration files. It contains `132_rinovyx_retire_delivery_deadline_workflow.cjs` and `201_session_revocation_executor_least_privilege.cjs`, while the staging lineage has `132_rinovyx_unknown_attribution_order_intents.cjs` and `201_rinovyx_runtime_oidc_session_acl.cjs`.
+- Staging has the branch's migration 132 already applied, but it has not applied either branch migration 200 or 201. Current main's migration 201 is a different migration with the same numeric prefix as the integration branch's pending 201.
+- The integration candidate branch and main are diverged; the candidate is 14 commits ahead of its merge base, while main is 2,157 commits ahead of that same merge base.
+
+**Finding:** Neon staging is not merely behind current main by a few migrations. It is a database built from a separate, unmerged migration lineage with same-prefix collisions and 68 migration files (132–199) absent from current main. Do not run current-main migrations 132/201 against this database, do not cherry-pick/re-number applied migrations, and do not treat the staging schema as current-main runtime evidence. A dedicated migration-lineage reconciliation is required before any further DB migration or branch switch.
+
+## 32. Actual Neon wallet/fee schema is the older buyer-fee wallet, not the approved dual-wallet model
+
+The populated staging branch has migrations 172–186 applied. Read-only database inspection found:
+- Tables exist for `rinovyx_buyer_wallets`, buyer wallet ledger entries, reservations/events, credit approvals, remedy elections, buyer fee checkouts/events, and platform wallet journal batches/lines.
+- The four seeded platform wallet accounts are `BUYER_WALLET_CREDIT_LIABILITY` (liability), `PLATFORM_FEE_CASH_CLEARING` (asset), `PLATFORM_FEE_REMEDY_EXPENSE` (expense), and `PLATFORM_FEE_REVENUE` (revenue).
+- Exact row counts: buyer wallets 0; buyer wallet ledger 0; reservations 0; fee checkouts 0; fee checkout events 0; platform journal batches 0; platform journal lines 0; buyer credit approvals 0; remedy elections 0.
+- No seller wallet, seller receivable, seller redemption payable or seller credit-ledger table was found; no seller receivable account exists in the four seeded platform accounts.
+- Seller policy acceptances and seller deposit-term acceptances are both 0. The policy-version table contains ten historical versions, including buyer-paid 7% service-fee/deposit policies and V5 immediate platform-revenue/seller-controlled-delivery wording.
+- The staging branch's buyer wallet design explicitly limits credit to RINOVYX platform-fee offsets and excludes seller balances/payouts. The fee-checkout split-tender flow collects the buyer's platform fee (wallet credit + manually verified cash remainder), not buyer credit against merchandise with seller receivable recognition.
+
+**Finding:** These are real persisted schema objects but currently empty. They are not the newly approved RINOVYX dual-wallet accounting model. The new target requires RINOVYX-funded buyer credit to reduce buyer merchandise payable while the seller receives full merchandise value and records a separate tenant-scoped receivable from RINOVYX. The old staging schema instead treats credit as a platform-fee-only liability and has no seller receivable. Do not reuse its tables/functions as if they implemented the approved target. Preserve the empty historical schema until migration-lineage and data/ACL reconciliation determines whether to retire or migrate it.
+
+## 33. Delivery deadline state in the staging lineage — partial restriction, not full retirement
+
+The staging lineage's migrations 159 and 198 do not equal current main migration 132:
+- Migration 159 revokes application execution of seller delivery-deadline extension and overdue-scan functions; it does not retire the buyer two-hour response function.
+- Migration 198 revokes PUBLIC, `infinyx_app` and `rinovyx_runtime` access to the two-hour auto-confirm worker function. In the live staging DB, both `infinyx_app` and `rinovyx_financial_worker` lack EXECUTE on that worker, and the legacy settlement worker function is not executable by those roles.
+- The buyer response function remains executable by `infinyx_app`; it still checks `workflow.deadline_at` and converts a late confirmation into `auto_confirmed` or a late objection into `late_objection`.
+- The public storefront code in the integration candidate still renders a two-hour buyer response panel and calls `/api/public/storefront/orders/delivery-response`.
+- The `rinovyx_delivery_commission_settlement` trigger remains enabled in the staging DB. Its trigger function calls `rinovyx_try_settle_commission`, whose current body only checks whether a commission journal batch already exists; it does not create a new settlement journal.
+- The stronger current-main migration 132 (revoke delivery endpoints, remove the trigger and replace auto-confirm/settlement routines with fail-closed no-ops) is absent from the staging lineage and has not been applied.
+
+**Finding:** The staging lineage has partially disabled automatic deadline processing but retains the buyer two-hour response policy and related DB/API/UI objects. This conflicts with the current approved direction that RINOVYX does not manage delivery deadlines or delivery disputes. The worker restriction is not equivalent to retiring the workflow. Preserve historical rows/events, but do not expose or re-enable the old buyer response path. Resolve the migration-prefix collision through a reviewed new migration on the reconciled lineage; never apply current-main migration 132 blindly.
