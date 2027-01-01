@@ -275,8 +275,8 @@ GitHub Actions run `53158458763` is the exact-head run. It completed successfull
 
 ## 26. Buyer debt assessment remains separate from buyer purchase credit
 
-**Latest PR #428 head reviewed:** `ca34d032aee400f54884f5ce4aaa2ba17e788d15`  
-**Source blob:** `4c41368cb6e4d94d3d5353a9a10a7b0384a69584`  
+**Latest PR #428 head reviewed:** `281284806cc0ad2ef2028c0d15c1a4f5be5909df`  
+**Source blob:** `ade456315acfcd4cc7405364643cee561ac05385`  
 **Test blob:** `9f00adb656ba85ff5783edf54c2a795047d78ec1`
 
 The latest reducer source has removed `creditAppliedMinorUnits` from `buyer_debt_assessed`. Debt assessment now adds the full assessed amount to buyer debt and leaves buyer available credit untouched. The tests explicitly verify that a 250,000-unit debt assessment leaves 100,000 units of buyer credit available while setting `newOrdersBlocked: true`, and that debt assessment can occur without any buyer credit balance. This is aligned with the current product boundary: the debt gate compares assessed debt with usable credit without silently consuming that credit.
