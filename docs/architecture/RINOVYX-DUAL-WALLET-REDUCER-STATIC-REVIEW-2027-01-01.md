@@ -2,7 +2,7 @@
 
 **Review date:** 2027-01-01  
 **Reviewed branch:** `feat/rinovyx-dual-wallet-ledger-core-20270101`  
-**Reviewed head:** `ecdb5493aae7bdbba26066571f72b9210f42a61e`  
+**Reviewed head:** `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`  
 **Files:** `src/core/rinovyx-dual-wallet.ts`, `test/core/rinovyx-dual-wallet.test.ts`  
 **Review type:** Static source review only. No local runtime execution or database persistence test was performed in this review.
 
@@ -105,7 +105,7 @@ The latest reducer hardening adds source-reference uniqueness, durable reservati
 5. Cut over the active legacy buyer-paid deposit checkout and commission path to the approved seller-paid model before wallet integration.
 6. Re-review the exact branch head and rerun all CI checks after code changes.
 
-**Validation status:** Current reducer source head `ecdb5493aae7bdbba26066571f72b9210f42a61e` contains the added hardening. Exact-head CI has not yet been observed; the prior nine-job success applies only to the earlier head.
+**Validation status:** Current reducer source head `adf7cdacf1b192ecd064f8922a87bb4d5c86157c` contains the added hardening. Exact-head CI has not yet been observed; the prior nine-job success applies only to the earlier head.
 
 **Disposition:** Keep PR #428 Draft. Do not merge, connect to live orders, or treat this reducer as a financial source of truth until the remaining findings and full persistence/identity/commission acceptance gates pass.
 
@@ -128,7 +128,7 @@ This pass addresses the earlier static-review items corresponding to reservation
 
 ## 13. Re-review of the later PR #428 head
 
-**Re-reviewed head:** `ecdb5493aae7bdbba26066571f72b9210f42a61e`  
+**Re-reviewed head:** `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`  
 **Source blob:** `a0850fb4ccbb4a743cc6e1d596c5ac1521e983cd`  
 **Test blob:** `f8b5d37d02aafe0fdd778d377f0e094dad561c41`  
 **Review type:** Static review of the exact GitHub branch content; runtime validation is delegated to the exact-head CI run.
@@ -142,8 +142,8 @@ The reducer has since closed several findings from the earlier review:
 - **WALLET-REDUCER-011 — Open integration gate:** commission amount, 7% basis, policy version and seller-acceptance provenance are not derived or verified by this pure reducer.
 - **WALLET-REDUCER-012 — Partially closed at reducer level:** duplicate buyer/case assessment is rejected. Independent RINOVYX review, reviewer/evidence provenance, service authorization and DB enforcement are not implemented.
 
-New adversarial tests cover duplicate grant source, duplicate buyer debt case, duplicate buyer/seller settlement reference, multiple independent reservations for one order, cross-reservation identity mismatch, missing reservation and the earlier commission/reversal cases.
+New adversarial tests cover duplicate grant source, duplicate buyer debt case, duplicate buyer/seller settlement reference, multiple independent reservations for one order, duplicate reservation IDs, cross-reservation redeem/release identity mismatch, missing reservation and the earlier commission/reversal cases.
 
-**Current validation:** GitHub Actions run `53157397533` is associated with the exact PR head `ecdb5493aae7bdbba26066571f72b9210f42a61e`. At the time of this update the run is still in progress; do not call the latest head passed until every required job completes successfully.
+**Current validation:** GitHub Actions run `53157397533` tested the preceding head `ecdb5493aae7bdbba26066571f72b9210f42a61e`; eight jobs had succeeded and macOS verification was still queued at last check. The current head `adf7cdacf1b192ecd064f8922a87bb4d5c86157c` adds duplicate-reservation and mismatched-release tests; exact-head CI has not yet been observed. Do not call the current head passed.
 
 The earlier sections above remain as the original review record. This section is the current remediation status and supersedes the earlier open/closed labels where they conflict.
