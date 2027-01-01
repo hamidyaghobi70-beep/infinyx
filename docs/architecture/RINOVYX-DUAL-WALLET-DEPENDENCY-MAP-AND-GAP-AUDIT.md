@@ -461,3 +461,38 @@ PR #428 head at this check: `7aaaf7db3313e33b166d0ab60c184fa7ab459578`. Workflow
 - verify (ubuntu-latest, 22): completed (success)
 
 PR #429 documentation branch head at this check: `0b2dd7646bcc31c5a1cd6fd0048ca3d7d97ab5b0`. Its dependency-map file was updated by the present documentation commit; this is documentation-only and does not alter runtime behavior.
+
+
+## 21. Exact-head validation and OFG-02 implementation reality — 2027-01-01 refresh
+
+**Repository baseline:** `main` remains at `8daf345e48ca09194e50719efedc57856a30e4d0`. The following status observations supersede older pending/queued CI notes in Sections 19–20.
+
+### 21.1 Current pull-request validation
+
+- **PR #428**, head `7aaaf7db3313e33b166d0ab60c184fa7ab459578`, exact-head CI run `53158458763`: completed successfully; all nine jobs passed, including macOS Node 24, PostgreSQL RLS, historical migration upgrade, dependency audit, Keycloak/PostgreSQL BFF interoperability, Ubuntu and Windows Node verification. The reducer remains an in-memory projection, not persistent wallet infrastructure.
+- **PR #429**, head `27b9eb4bbc9fb6be5d1a94fbe1699b99e04cdebb`, exact-head CI run `53158734288`: completed successfully; all nine jobs passed. The PR remains documentation-only and changes five architecture documents.
+- **PR #431**, head `ae8e7a617c784a2e0071adeb6cfa8e3bfb3b6145`, exact-head CI run `53158769811`: completed successfully; all nine jobs passed. A separate Cloudflare preview comment reported a failed, not-deployed preview for this commit; this is distinct from the GitHub CI workflow and does not change the comment-only scope.
+- All three PRs remain open, Draft and unmerged. `main` has not advanced as a result of these PRs.
+
+### 21.2 OFG-02 ports exist; production adapters and persistence do not
+
+A fresh source-level search and read of current `main` confirms these existing foundations:
+- `src/domain/rinovyx-order-financial-evidence-ports.ts`: interfaces for transaction-scoped evidence reads and policy-version selection.
+- `src/domain/rinovyx-order-financial-evidence-orchestrator.ts`: authenticated tenant-transaction orchestration that locks a draft order, loads evidence through injected ports and calculates only.
+- `src/domain/rinovyx-order-financial-input-adapter.ts` and `src/domain/rinovyx-order-financial-evidence-mapper.ts`: trusted-input validation and fail-closed mapping into the deterministic calculation kernel.
+
+The orchestrator explicitly does **not** persist a snapshot, confirm an order, mutate status or create a ledger entry. Repository-wide code search found the repository/policy interfaces only at their declarations, the orchestrator and tests; no production implementation of `OrderFinancialEvidenceRepository` or `OrderFinancialPolicyVersionProvider` was found. Searches also found no production consumer of `calculateDraftOrderFromEvidence` outside its definition and tests, and no `persistOrderFinancialSnapshot` implementation. Therefore this is a real calculation foundation, but not an integrated order-financial service.
+
+Required implementation work remains: production transaction-scoped repository adapters, trusted discount and payable-component evidence sources, policy-version provider, persistence mapper/writer, immutable snapshot transaction, and route-level integration/E2E tests. No client-supplied financial values may be promoted to trusted evidence.
+
+### 21.3 Legacy deposit checkout is still an active compatibility path
+
+The current public storefront order route `POST /api/public/storefront/orders` still validates `storefront-deposit-v1` terms and invokes `rinovyx_submit_encrypted_deposit_order_intent`. Its response says `payment_not_enabled` while also returning `depositPaymentRequiredThroughRinovyx: true`; the route can still create the legacy order-intent/deposit-snapshot workflow. The payment declaration endpoint remains present. This is not equivalent to a fully disabled or retired checkout.
+
+The current seller order-confirmation route still checks deposit ledger evidence for storefront orders when a deposit snapshot exists, requires seller receiving details and `confirmSubtotalOnly: true`, and writes `legacy-subtotal-only-v1` header/item evidence with zero discount, tax, shipping and other charges. These are active restricted compatibility behaviors, not dead code.
+
+**Cutover boundary:** do not bypass these checks or relabel legacy snapshots. Replace the full storefront order-intent, deposit, seller-confirmation and financial-evidence contract in one reviewed, tested migration path; preserve all historic deposit declarations, events, snapshots and acceptances. Until then, keep the approved seller-paid 7% commission-at-acceptance and dual-wallet redemption inactive.
+
+### 21.4 Migration and merge boundary
+
+No wallet migration prefix is reserved. The known branch-local migration collisions, applied-database history and migration checker still require reconciliation. Passing CI on these three draft PRs does not authorize merge, migration creation, checkout cutover, payout, netting or financial activation.
