@@ -1,8 +1,10 @@
-> **JANUARY 2027 SUPERSESSION NOTICE — NO CURRENT SUSPENSION AUTHORIZATION.** This is a historical runtime design based on overdue seller commission statements and a legacy 24-hour clock. The January 2027 commission model is assessed at seller acceptance, but seller collection, due date, notices, arrears enforcement and suspension policy are not fully approved. No automatic or arrears-based store suspension is authorized. Do not activate this runtime; preserve restoration/security safeguards as historical design only. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+> **JANUARY 2027 SUPERSESSION NOTICE — LEGACY SUSPENSION RUNTIME NOT REUSABLE.** This document describes the former overdue-daily-statement / 24-hour suspension design and its broad marketing restrictions. That model is superseded for RM10. The current founder-approved policy is a seller commission wallet only, with a maximum cumulative outstanding commission of 2,000,000 toman (20,000,000 IRR). Reaching the cap suspends acceptance of new orders only; login, seller panel, wallet/history, existing orders and follow-up remain accessible. The old statement-linked suspension table, minimum 24-hour period, routes and broad commercial-write guard must not be reused as the new cap suspension. The new policy is documented in the seller-only work package in draft PR #429 and is not yet implemented or activated.
+
+
 
 # RINOVYX — Merchant Suspension Runtime R0.1
 
-> **NOT IN CURRENT V1 — HISTORICAL RUNTIME DESIGN (2026-12-20).** This runtime is based on overdue seller commission statements. Current V1 settles the flat 7% commission from the buyer's refundable deposit only after buyer confirmation or expiry of the seller-notice 2-hour objection window without timely objection; a timely objection holds settlement. There is no 24-hour seller-remittance timer or automatic suspension process in current V1. Do not activate this runtime for V1.
+> **HISTORICAL IMPLEMENTATION DETAIL — DO NOT ACTIVATE FOR RM10.** The old buyer-paid deposit, fulfilled/delivery-gated commission and 24-hour overdue-statement rules described below are retired/superseded. Preserve their code and data for historical evidence only; do not treat them as the seller-acceptance 7% commission or the new 2,000,000-toman new-order-only cap suspension.
 
 
 - Document ID: RINOVYX-SUSPENSION-RUNTIME-001
