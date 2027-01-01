@@ -1246,3 +1246,15 @@ A direct review of the current PR #428 reducer event union confirms the followin
 - The latest PR #428 change correctly removed automatic credit application from debt assessment. Debt assessment now leaves buyer credit unchanged; the order-blocking projection remains a separate calculation and does not authorize using credit to settle debt.
 
 **Required before production use:** enrich the trusted assessment/reversal event envelope with immutable source references and policy/calculation provenance; define how seller commission payments reduce outstanding commission debt (or explicitly source that balance from the existing commission ledger); add an independently authorized reversal/adjudication reference; and persist these relationships with database uniqueness, balanced journal postings, authoritative event ordering and RLS. Until then, PR #428 remains a projection prototype, not a financial source of truth.
+
+
+## 54. Neon runtime and migration role ACL recheck — read-only
+
+A fresh catalog query on the same populated staging database reconfirmed the role split:
+- `rinovyx_app` is a LOGIN role with `CREATEDB`, `CREATEROLE`, `REPLICATION` and `BYPASSRLS`; it is a member of `neon_superuser` and has 34 role-membership rows, including multiple platform executor/worker roles and administrative membership options. It is not a safe application runtime identity.
+- `infinyx_app` is a NOLOGIN, non-superuser privilege group.
+- `rinovyx_runtime` is a restricted LOGIN role with no superuser/createdb/createrole/replication/BYPASSRLS attributes and inherits `infinyx_app`.
+- `rinovyx_runtime` has no SELECT/INSERT/UPDATE/DELETE privilege on `public.web_sessions`; the `infinyx_app` group also has none. The required OIDC/session ACL migration remains unapplied.
+- No `rinovyx_migrator` role exists.
+
+**Disposition:** keep `rinovyx_app` migration-only and never place it in the deployed app's runtime database URL. Do not apply migrations with it as a workaround. Provisioning a dedicated migration identity, granting only reviewed migration privileges, aligning the workflow secret and independently verifying the actual runtime connection are separate operator tasks. No roles, grants, secrets or database objects were changed by this inspection.
