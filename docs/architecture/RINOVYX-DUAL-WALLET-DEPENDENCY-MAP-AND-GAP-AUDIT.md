@@ -1014,3 +1014,38 @@ Current-main `src/core/rinovyx-commission-policy.ts` calculates integer minor-un
 The January 1 product decision fixes the rate at 700 basis points and the basis at final discounted merchandise value, excluding tax/shipping, but the founder-approved decision record does not yet specify minor-unit rounding. The accounting posting matrix correctly keeps this as an open accounting/policy input.
 
 **Disposition:** treat half-up once per order as the existing code behavior and a candidate for reuse, not as an approved target rule. Before implementing the new acceptance-time assessment, record an explicit versioned rounding rule and edge-case test vectors, including sub-minor fractions and item allocation. Do not accidentally inherit legacy category-allocation semantics where they do not apply to the flat-rate V1 model.
+
+
+## 45. December 26 staged integration candidate is a historical, incompatible buyer-paid fee model
+
+A source-level comparison of `fix/rinovyx-v1-integration-candidate-20261226` (the base of PR #388) against the January 1 approved product decisions found that the candidate is not a safe implementation base for the current V1 money flow.
+
+### 45.1 Its fee and recognition model is different
+
+- Migration 161 publishes `rinovyx-flat-7-percent-universal-categories-v5` with eight enumerated category rates.
+- Migration 202 publishes the historical V6/V7 family for the same eight categories.
+- The candidate's wallet and split-tender architecture describes a 7% **buyer-paid RINOVYX fee**, with the seller receiving the remaining 93% directly from the buyer.
+- Migrations 181–186 create a buyer fee-checkout aggregate, reserve buyer fee credits, verify a manual buyer cash remainder and bridge a completed buyer fee checkout into seller acceptance.
+- Migration 156 recognizes platform revenue after a manually verified buyer deposit. It explicitly states delivery/two-hour confirmation remains operational and not a revenue-recognition gate.
+- Migration 185's seller-acceptance bridge is therefore downstream of the old buyer-paid fee checkout; it does not implement the approved seller-paid commission assessment at seller acceptance.
+
+The current approved model is materially different: the seller owes a flat 7% commission on final discounted merchandise value, excluding tax and shipping, assessed once at seller acceptance. The buyer pays the seller directly under their agreement; there is no buyer-paid 7% platform fee checkout. Buyer RINOVYX-funded credit is a separate platform liability/payment method, not a buyer payment of the platform fee.
+
+### 45.2 Its wallet cannot be repurposed as the new seller-commission ledger
+
+The December candidate wallet is specifically a buyer-owned, non-cash credit against the buyer-paid RINOVYX platform fee. Its credit grant is linked to reversal/remedy of an already recognized buyer-paid fee. That does not implement:
+- seller commission payable/receivable;
+- a seller tenant-scoped obligation created at seller acceptance;
+- buyer RINOVYX-funded purchase credit with corresponding seller receivable;
+- separation of seller commission debt from redemption payable; or
+- the current discounted-merchandise commission basis.
+
+Do not relabel or reuse the old buyer-fee wallet tables, checkout aggregate, accounting journals or API as the current dual-wallet design. Preserve their historical evidence and treat the candidate as a separate legacy architecture.
+
+### 45.3 Candidate migration chain is not mainline current truth
+
+The December candidate contains migrations 201–204 and 172–198 that are absent from the current mainline migration history. Its migration 198 only revokes the automatic two-hour worker from application roles; it does not retire every delivery-response function or remove the existing delivery settlement trigger. The candidate's migration 204 makes buyer contact disclosure depend on the verified legacy deposit path, not the current proposed buyer-to-seller direct-payment proof.
+
+PR #388 is a Draft documentation/audit PR whose base is this candidate branch; it is not a mainline integration approval. Do not merge PR #388 or its base branch into main as a shortcut. Any selected security, infrastructure or product behavior must be independently reconciled, reimplemented against current approved architecture, and rehearsed against the actual deployed migration history.
+
+**Disposition:** HISTORICAL / INCOMPATIBLE INTEGRATION CANDIDATE — PRESERVE FOR AUDIT; DO NOT PROMOTE TO MAINLINE. No migration renumbering, cherry-pick, schema activation or live database change is authorized by this finding.
