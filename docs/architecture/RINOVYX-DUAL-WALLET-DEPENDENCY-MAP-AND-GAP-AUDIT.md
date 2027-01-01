@@ -1144,3 +1144,18 @@ A focused current-main search of product schema, seller product APIs, order-draf
 **Finding:** the currently active seller product/order path has a single list-price source and no verified transactional discount source of truth. The approved 7% commission basis is the final discounted merchandise amount, but that amount cannot yet be calculated from production order evidence. Do not accept a client-supplied “discounted total”, infer no discount from a missing record, or implement commission against an unverified price.
 
 **Required decision and implementation sequence:** define seller discount authoring (whether price replacement, item discount, order discount, campaign, coupon or manual override), who may authorize each type, eligibility and stacking, effective period, currency/rounding, allocation to items, immutable provenance and buyer-visible price display. Then persist the trusted discount evaluation in the same tenant transaction as the draft order/confirmation and integrate OFG-02 snapshot persistence. Keep historical product price and order snapshots immutable; do not retroactively reinterpret existing line totals.
+
+
+## 47. Current seller-confirmation route does not assess the approved seller-paid commission
+
+Current-main source inspection of `src/api/rinovyx-order-router.ts` and `src/api/rinovyx-commission-router.ts` confirms another release blocker:
+
+- The active seller `confirm` transition locks the draft order and validates the seller tenant/order. If a legacy deposit snapshot exists, it requires the latest relevant deposit ledger event to be `deposit_verified`.
+- It then validates seller receiving details and the `confirmSubtotalOnly: true` acknowledgement, reserves inventory and writes the legacy subtotal-only financial snapshot.
+- The confirmation path does not call a commission assessment service, does not create a seller commission payable, and does not post a seller-side 7% obligation at acceptance.
+- The commission router still imports historical V6 terms and legacy commission eligibility based on fulfilled status/receipt evidence. Middleware returns 410 for policy routes and blocks the assessment, remittance, settlement and receivable routes. The runtime assessment handler is therefore not an available V1 acceptance-time service.
+- The active order router's seller payment-receipt endpoint also returns 410; its source comments still describe the superseded buyer-paid 7% fee model. PR #431 contains comment-only corrections, but that PR is unmerged and does not alter behavior.
+
+**Finding:** there is currently no active seller-acceptance commission assessment, no seller payable/receivable posting, and no trusted discounted-net snapshot to supply the approved basis. The current seller confirmation route is a legacy deposit-gated order acceptance path, not the new commission-at-acceptance flow.
+
+**Required vertical slice:** replace the legacy deposit gate only through a reviewed, versioned cutover; connect authoritative order financial evidence and immutable discounted-merchandise snapshot; calculate the approved 700 bps seller commission using a separately approved rounding policy; assess exactly once inside the same seller-acceptance transaction; persist idempotent seller obligation and balanced platform/tenant accounting entries; and test rollback, duplicate acceptance, retries, RLS, tenant isolation and historical order compatibility. Do not activate a partial route that confirms an order without a complete financial assessment or double-recognizes old deposit revenue.
