@@ -673,3 +673,66 @@ describe("ENG-002 child capability boundary", () => {
     await engine.stop();
   });
 });
+
+
+describe("ENG-002 registered child activity drain", () => {
+  it("keeps module cleanup blocked until a detached child activity settles", async () => {
+    const engine = new CoreEngine({
+      policy: { evaluate: async () => allow },
+      protectedOperationShutdown: { drainDeadlineMs: 5 }
+    });
+    let childSignal: AbortSignal | undefined;
+    let releaseChild!: () => void;
+    let signalChildStarted!: () => void;
+    const childStarted = new Promise<void>((resolve) => { signalChildStarted = resolve; });
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
+    let childWork!: Promise<string>;
+    const moduleStop = vi.fn();
+
+    engine.register({
+      id: "child-drain-probe",
+      version: "1.0.0",
+      stop: moduleStop
+    });
+    const operation = engine.registerProtectedOperation({
+      id: "records.detached-child-drain",
+      action: "record.write",
+      resource: "record:child-drain",
+      validateInput: (value: unknown): value is string => typeof value === "string",
+      handler: (_input, context) => {
+        childWork = context.runChildActivity(async (signal) => {
+          childSignal = signal;
+          signalChildStarted();
+          await childGate;
+          return "child-settled";
+        });
+        return "parent-settled";
+      }
+    });
+
+    await ensureStarted(engine);
+    const parentResult = await engine.protectedOperations.execute(
+      operation,
+      { actorId: "child-drain-test" },
+      "input"
+    );
+    await childStarted;
+
+    expect(parentResult).toEqual({ status: "executed", value: "parent-settled" });
+    expect(moduleStop).not.toHaveBeenCalled();
+
+    const stopping = engine.stop();
+    expect(childSignal?.aborted).toBe(true);
+    await expect(stopping).rejects.toMatchObject({
+      code: "PROTECTED_OPERATION_DRAIN_TIMEOUT"
+    });
+    expect(moduleStop).not.toHaveBeenCalled();
+
+    releaseChild();
+    await expect(childWork).resolves.toBe("child-settled");
+    await engine.stop();
+
+    expect(moduleStop).toHaveBeenCalledTimes(1);
+    expect(engine.state).toBe("stopped");
+  });
+});

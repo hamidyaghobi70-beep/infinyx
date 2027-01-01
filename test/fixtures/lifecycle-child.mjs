@@ -14,6 +14,10 @@ core.register({
       process.stdout.write("INITIALIZING\n");
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    if (mode === "startup-hang") {
+      process.stdout.write("STARTUP_HANG\n");
+      await new Promise(() => undefined);
+    }
   },
   start: () => {
     process.stdout.write("STARTED\n");
@@ -36,12 +40,13 @@ core.register({
   }
 });
 
-const runtime = await startServerRuntime({
+const runtimePromise = startServerRuntime({
   app: express(),
   core,
   process,
   exit: (code) => {
-    process.stdout.write(`EXIT:${code}\n`, () => process.exit(code));
+    process.stdout.write(`EXIT:${code}\n`);
+    process.exit(code);
   },
   logger: {
     info: (fields) => {
@@ -54,8 +59,17 @@ const runtime = await startServerRuntime({
   host: "127.0.0.1",
   port: 0,
   environment: "process-signal-test",
-  drainTimeoutMs: 1_000
+  shutdownBudgetMs: mode === "startup-hang" ? 75 : 1_000
 });
+
+let runtime;
+if (mode === "startup-hang") {
+  // Keep the child alive without top-level-await so the real signal deadline
+  // can be observed instead of Node exiting with unsettled-await code 13.
+  setInterval(() => undefined, 1_000);
+} else {
+  runtime = await runtimePromise;
+}
 
 if (mode === "ipc") {
   process.stdin.setEncoding("utf8");
@@ -64,7 +78,9 @@ if (mode === "ipc") {
   });
 }
 
-if (mode === "startup" && !runtime.server.listening) {
+if (mode === "startup-hang") {
+  // Deliberately no server handle: initialization has not settled.
+} else if (mode === "startup" && !runtime.server.listening) {
   // The real signal interrupted startup; shutdown owns the eventual process exit.
   await new Promise(() => undefined);
 } else {

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuditPersistenceError, type AuditEvent } from "../../src/core/audit-persistence.js";
 import { SQLiteAuditPersistence } from "../../src/core/sqlite-audit-persistence.js";
 
@@ -26,6 +26,7 @@ function createStore() {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -99,6 +100,39 @@ describe("SQLiteAuditPersistence", () => {
     }
   });
 
+  it("reconciles a COMMIT that became durable before the acknowledgement failed", async () => {
+    const { store } = createStore();
+    const originalExec = DatabaseSync.prototype.exec;
+    let injected = false;
+    const execSpy = vi.spyOn(DatabaseSync.prototype, "exec").mockImplementation(
+      function (this: DatabaseSync, sql: string): void {
+        originalExec.call(this, sql);
+        if (!injected && sql.trim().toUpperCase() === "COMMIT;") {
+          injected = true;
+          throw new Error("injected lost COMMIT acknowledgement");
+        }
+      }
+    );
+
+    try {
+      const receipt = await store.append(event);
+      expect(injected).toBe(true);
+      expect(receipt).toMatchObject({
+        status: "already_committed",
+        eventId: event.eventId,
+        sequence: 1
+      });
+      await expect(store.readByEventId(event.eventId)).resolves.toMatchObject({
+        eventId: event.eventId,
+        operationId: event.operationId,
+        sequence: 1
+      });
+    } finally {
+      execSpy.mockRestore();
+      await store.close();
+    }
+  });
+
   it("rolls back a failed insert and returns no acknowledgement", async () => {
     const { path, store } = createStore();
     await store.close();
@@ -158,7 +192,6 @@ describe("SQLiteAuditPersistence", () => {
       await store.close();
     }
   });
-
 
   it("can be reopened and read by a separate Node process", async () => {
     const { path, store } = createStore();
@@ -285,5 +318,4 @@ describe("SQLiteAuditPersistence", () => {
       await restoredStore.close();
     }
   });
-
 });

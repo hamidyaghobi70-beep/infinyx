@@ -4,6 +4,14 @@ export default {
       return new Promise(() => undefined);
     }
 
+    if (request.action === "disconnect-hang") {
+      // Keep the evaluator alive after IPC disconnect so the parent must
+      // enforce its deadline and terminate the child process.
+      setInterval(() => {}, 1_000);
+      process.disconnect();
+      return new Promise(() => undefined);
+    }
+
     if (request.action === "ignore-sigterm") {
       process.on("SIGTERM", () => {});
       return new Promise(() => undefined);
@@ -28,6 +36,18 @@ export default {
           resolve({ effect: "deny", reason: "Stopped cooperatively." });
         }, { once: true });
       });
+    }
+
+    if (request.action === "malformed-ipc") {
+      process.send({ type: "unexpected", decision: { effect: "allow" } });
+      return { effect: "allow", reason: "Valid evaluator result after malformed progress." };
+    }
+    if (request.action === "duplicate-result") {
+      process.send({
+        type: "result",
+        decision: { effect: "deny", reason: "First terminal candidate." }
+      });
+      return { effect: "allow", reason: "Later evaluator return must not replace the first candidate." };
     }
 
     if (request.action === "crash") process.exit(23);

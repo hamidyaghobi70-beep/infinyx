@@ -476,3 +476,41 @@ describe("ENG-002 policy child capability boundary", () => {
     expect(optionKeys).toEqual(["getCancellationProvenance", "runChildActivity", "signal"]);
   });
 });
+
+
+describe("ENG-002 policy child activity drain", () => {
+  it("cancels and drains registered child work even after its delegate has settled", async () => {
+    let childSignal: AbortSignal | undefined;
+    let releaseChild!: () => void;
+    let signalChildStarted!: () => void;
+    const childStarted = new Promise<void>((resolve) => { signalChildStarted = resolve; });
+    const childGate = new Promise<void>((resolve) => { releaseChild = resolve; });
+    let childWork!: Promise<string>;
+    const policy = new FailClosedPolicyEngine({
+      evaluate: async (_request, options) => {
+        childWork = options!.runChildActivity!(async (signal) => {
+          childSignal = signal;
+          signalChildStarted();
+          await childGate;
+          return "child-settled";
+        });
+        return { effect: "allow", reason: "explicit test grant" };
+      }
+    });
+
+    await expect(policy.evaluate(request)).resolves.toMatchObject({ effect: "allow" });
+    await childStarted;
+
+    const shutdown = policy.shutdown();
+    expect(childSignal?.aborted).toBe(true);
+    let shutdownSettled = false;
+    void shutdown.then(() => { shutdownSettled = true; });
+    await Promise.resolve();
+    expect(shutdownSettled).toBe(false);
+
+    releaseChild();
+    await expect(childWork).resolves.toBe("child-settled");
+    await shutdown;
+    expect(policy.pendingChildActivityCount).toBe(0);
+  });
+});
