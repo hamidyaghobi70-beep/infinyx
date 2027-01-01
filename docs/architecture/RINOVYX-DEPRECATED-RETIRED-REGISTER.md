@@ -1,0 +1,68 @@
+# RINOVYX Deprecated / Retired Register
+
+**Status:** Initial evidence-backed register  
+**Baseline:** `main` at `8daf345e48ca09194e50719efedc57856a30e4d0`  
+**Prepared:** 2027-01-01  
+**Scope:** Product, order, commission, payment, delivery and financial-ledger paths relevant to the current V1 direction.
+
+This register separates the current product contract from historical implementation. A migration being present in the repository does not mean its product behavior is still active. Conversely, a retired entry point does not imply that historical rows, evidence, or accounting records may be deleted.
+
+## Status vocabulary
+
+- **ACTIVE:** Current supported behavior or dependency.
+- **RETIRED:** Runtime entry point or workflow explicitly disabled by a migration or code-level guard.
+- **SUPERSEDED:** Historical product/design contract replaced by a newer approved decision; retain as history, do not implement as current behavior.
+- **HISTORICAL-DEPENDENCY:** Old schema/data still referenced for audit, reconciliation, or compatibility; do not remove without a dedicated data/dependency plan.
+- **REVIEW-REQUIRED:** Evidence suggests conflict or staleness, but retirement is not proven. Do not delete or disable based on this register alone.
+
+## Current authoritative direction
+
+1. Seller store/panel remains free; RINOVYX revenue is seller commission, not a buyer-paid platform service fee.
+2. Commission is 7% of discounted merchandise value, excluding tax and shipping, assessed once at seller acceptance. The authoritative source must be reconciled with the current commission implementation before activation.
+3. Buyer cash is paid directly to the seller under the current no-gateway V1 model. No automatic bank transfer, payout, or custody is authorized.
+4. RINOVYX-funded buyer credit is a separate non-cash tender: it cannot be withdrawn or transferred to a bank. When redeemed, the seller's full sale value remains due; the credit-funded portion creates a separate seller receivable from RINOVYX.
+5. Buyer credit, seller redemption receivable, and seller commission debt are separate balances and must not be automatically netted.
+6. Buyer identity is global to RINOVYX; seller wallet and seller accounting are tenant-scoped. Current order-local customer IDs are not a substitute for verified global buyer identity.
+7. RINOVYX does not impose delivery deadlines or manage the buyer/seller delivery arrangement in V1.
+
+The current dual-wallet ADR is a draft design reference on PR #423, not merged or an implementation contract. The dual-wallet reducer on PR #428 is partial and not a persistent financial ledger. Neither PR is approved for production use.
+
+## Register
+
+| Item / evidence | Status | Current replacement or rule | Why | Dependencies / historical data | Removal decision |
+|---|---|---|---|---|---|
+| Migration 078: `rinovyx_retire_buyer_payment_review_queue_for_direct_settlement` | RETIRED (specific queue behavior) | Direct seller settlement flow and current buyer/seller order contract | Buyer payment review queue was retired for direct settlement | Migration history and any legacy rows may remain; inspect references before cleanup | Keep migration immutable; do not re-enable old queue |
+| Migration 080: `rinovyx_retire_legacy_buyer_receipt_functions` | RETIRED (legacy functions) | Direct seller payment model | Legacy buyer receipt functions were explicitly retired | Historical receipt evidence and schema may still be referenced | Keep history; remove objects only after dependency and data audit |
+| Migrations 108–111: deposit-ledger and deposit-before-seller-confirmation path | SUPERSEDED / HISTORICAL-DEPENDENCY | Current direct seller payment plus seller commission model; new dual-wallet ledger must be additive and separate | Old deposit-first checkout is not the current V1 commercial contract | Deposit event table, order references, evidence, and security functions remain part of historical schema | Do not reuse as buyer wallet; do not drop historical tables or events |
+| Migrations 112–114: flat 7% / buyer-paid service-fee policy sequence | SUPERSEDED (buyer-paid fee aspect); REVIEW-REQUIRED (shared rate artifacts) | Seller-paid 7% commission on discounted merchandise total, excluding tax and shipping | Buyer-paid 7% service fee conflicts with approved seller commission model | Some rate/policy structures may still be consumed by active seller commission code; inspect exact call graph before classifying individual objects | Do not remove whole migrations; isolate and retire only proven buyer-fee behavior |
+| Migrations 115–131: delivery confirmation, two-hour window, legacy settlement and manual deposit review | SUPERSEDED / HISTORICAL-DEPENDENCY | Direct buyer/seller delivery arrangement; commission assessment is not delivery-triggered | Current product direction has no RINOVYX delivery deadline or delivery-managed settlement | Workflow tables, immutable events, financial journal batches, refund/reversal history and order references may remain | Retain historical data; no broad table deletion |
+| Migration 132: `rinovyx_retire_delivery_deadline_workflow` | ACTIVE RETIREMENT MIGRATION; targeted runtime paths RETIRED | No platform-managed two-hour delivery response, auto-confirmation, or delivery-triggered commission settlement | Explicit forward-only retirement | Migration intentionally preserves workflow rows and immutable events; selected functions are revoked, replaced with fail-closed no-ops, or dropped | Keep migration; do not reverse. Do not label every object from 115–131 deleted |
+| Migration 121: `rinovyx_automated_double_entry_accounting` | HISTORICAL-DEPENDENCY / NOT A GLOBAL WALLET | New independently designed global buyer-credit and seller-receivable ledger | Existing journal is tenant/order/deposit-era and does not model global buyer ownership or cross-tenant buyer credit | Journal batches, lines, account rows, constraints, RLS and migrations 122/124/127/131 reference it | Do not repurpose or drop. New wallet ledger must have explicit migration and compatibility plan |
+| `rinovyx_financial_ledger` from migration 030 and adjustments from 033 | ACTIVE/HISTORICAL COMMISSION DOMAIN; NOT A DUAL WALLET | Keep commission accounting distinct; design buyer-credit accounting separately | Existing ledger is commission/tenant oriented | Append-only records, adjustments, tenant RLS and reconciliation dependencies | Preserve; extend only after call-graph and accounting review |
+| `docs/architecture/FIN-007-RINOVYX-FINANCIAL-LEDGER-AUDIT.md` and `FIN-010-RINOVYX-FINANCIAL-ACCEPTANCE-VERIFICATION.md` | REVIEW-REQUIRED / RELEASE-HOLD evidence | Current verified source audit plus approved wallet ADR and implementation gates | These documents describe unresolved financial activation and ledger gaps; they are not proof of a live wallet | Their findings remain valuable until re-audited against current main | Retain as audit history; add dated superseding findings rather than silently rewriting history |
+| PR #420 and #421 buyer-paid 7% fee drafts | SUPERSEDED / DO NOT MERGE AS-IS | Seller-paid commission model | Conflict with approved commission payer and checkout economics | Open draft PR artifacts only | Keep unmerged; close or annotate after final review |
+| PR #423 global identity / dual-wallet ADR | DRAFT DESIGN ONLY | Becomes authoritative only after current-main reconciliation and approval | Not merged; base may be stale | Docs-only draft; source findings need refresh | Do not treat as implementation or merge without base update and review |
+| PR #428 pure dual-wallet reducer | PARTIAL / NOT PRODUCTION READY | Persistent balanced ledger, verified identity, atomic order integration, APIs and RLS still required | Pure reducer is not durable accounting or secure multi-tenant persistence | Vitest coverage has not been fully confirmed by completed CI; business edge cases remain | Keep draft; do not merge until full acceptance gates pass |
+
+## Mandatory checks before changing or removing a registered item
+
+- Search all source, migration, test, worker, API, documentation and deployment references.
+- Identify whether the object is called by active runtime, a database trigger, scheduled job, worker, policy, or external integration.
+- Classify associated rows as live, historical, financial, security/audit, or orphaned. Never infer that no data exists from a missing code reference.
+- Preserve append-only financial and security evidence. Any archival or deletion needs a separately reviewed retention and legal policy.
+- Verify tenant isolation, RLS, grants, function ownership, SECURITY DEFINER search paths, and rollback behavior.
+- Add regression tests proving retired entry points fail closed and active replacements still work.
+- Update this register and the canonical architecture index in the same change as any future retirement.
+
+## Open verification items
+
+1. Build a complete call graph for migrations 030, 033, 108–132 and all current consumers of their tables/functions.
+2. Verify the exact current commission assessment trigger and its amount basis; the approved basis is discounted merchandise total, excluding tax and shipping, assessed once at seller acceptance.
+3. Inspect migration 201 and the current migration runner's ordering/compatibility rules before choosing the next migration number.
+4. Map global user identity, phone verification, guest checkout linking, order ownership snapshots, authentication and RLS. No buyer identity table should be assumed until verified.
+5. Specify the seller redemption receivable's settlement mechanism and timing only after founder decision; do not infer cash payout, credit conversion, or commission netting.
+6. Specify credit expiry and mixed-tender refund routing before implementing those paths.
+
+## Change control
+
+This register is evidence-based and conservative. A status may be promoted from REVIEW-REQUIRED only with code, schema, dependency and test evidence. A historical migration is never rewritten to make old behavior appear not to have existed. New retirement work must be forward-only and must preserve required financial and security history.
