@@ -56,25 +56,34 @@ function nonNegativeAmount(value: string): bigint {
   return BigInt(value);
 }
 function validate(event: RinovyxWalletEvent): void {
-  if (!IDENTIFIER.test(event.eventId) || !IDENTIFIER.test(event.idempotencyKey) ||
+  if (event === null || typeof event !== "object" || Array.isArray(event)) fail();
+  const eventTypes = new Set([
+    "buyer_credit_granted", "buyer_credit_reserved", "buyer_credit_redeemed",
+    "buyer_credit_released", "buyer_debt_assessed", "buyer_debt_settled",
+    "seller_commission_assessed", "seller_commission_reversed", "seller_redemption_settled"
+  ]);
+  if (typeof event.type !== "string" || !eventTypes.has(event.type)) fail();
+  if (typeof event.eventId !== "string" || typeof event.idempotencyKey !== "string" ||
+      typeof event.currencyCode !== "string" || typeof event.occurredAt !== "string" ||
+      !IDENTIFIER.test(event.eventId) || !IDENTIFIER.test(event.idempotencyKey) ||
       !CURRENCY.test(event.currencyCode) || !Number.isFinite(Date.parse(event.occurredAt))) fail();
   amount(event.amountMinorUnits);
-  if ("buyerUserId" in event && !IDENTIFIER.test(event.buyerUserId)) fail();
-  if ("sellerTenantId" in event && !IDENTIFIER.test(event.sellerTenantId)) fail();
-  if ("orderId" in event && !IDENTIFIER.test(event.orderId)) fail();
-  if (event.type === "buyer_credit_granted" && !IDENTIFIER.test(event.sourceReference)) fail();
+  if ("buyerUserId" in event && (typeof event.buyerUserId !== "string" || !IDENTIFIER.test(event.buyerUserId))) fail();
+  if ("sellerTenantId" in event && (typeof event.sellerTenantId !== "string" || !IDENTIFIER.test(event.sellerTenantId))) fail();
+  if ("orderId" in event && (typeof event.orderId !== "string" || !IDENTIFIER.test(event.orderId))) fail();
+  if (event.type === "buyer_credit_granted" && (typeof event.sourceReference !== "string" || !IDENTIFIER.test(event.sourceReference))) fail();
   if (event.type === "buyer_credit_reserved" || event.type === "buyer_credit_redeemed" ||
       event.type === "buyer_credit_released") {
-    if (!IDENTIFIER.test(event.reservationId)) fail();
+    if (typeof event.reservationId !== "string" || !IDENTIFIER.test(event.reservationId)) fail();
   }
   if (event.type === "buyer_debt_assessed") {
-    if (!IDENTIFIER.test(event.caseId)) fail();
+    if (typeof event.caseId !== "string" || !IDENTIFIER.test(event.caseId)) fail();
     nonNegativeAmount(event.creditAppliedMinorUnits);
   }
-  if (event.type === "buyer_debt_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
-  if (event.type === "seller_redemption_settled" && !IDENTIFIER.test(event.settlementReference)) fail();
+  if (event.type === "buyer_debt_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
+  if (event.type === "seller_redemption_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
   if (event.type === "seller_commission_reversed" &&
-      (!IDENTIFIER.test(event.originalAssessmentEventId) || !IDENTIFIER.test(event.reversalReference))) fail();
+      (typeof event.originalAssessmentEventId !== "string" || typeof event.reversalReference !== "string" ||\n       !IDENTIFIER.test(event.originalAssessmentEventId) || !IDENTIFIER.test(event.reversalReference))) fail();
 }
 
 interface ReservationState {
