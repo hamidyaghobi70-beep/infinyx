@@ -244,3 +244,12 @@ Read-only ACL inspection confirms `infinyx_app` and `rinovyx_runtime` can execut
 7. Seller-funded discounts/credits remain a separate source and must not be conflated with RINOVYX-funded credit. Their full product/accounting lifecycle is not yet approved.
 
 **Engineering disposition:** Do not reactivate the old buyer-paid fee/deposit checkout, fee-only wallet redemption, old V5/V6 terms, old pre-discount commission logic, or fee-checkout split-tender flow. Do not repurpose migrations 172–186 as the new dual-wallet persistence layer. Preserve old schemas, policy versions, accepted terms, journal history and migration files until a complete migration-lineage, data, ACL and retention review supports a forward-only transition. The replacement needs its own buyer global-wallet ledger, tenant-scoped seller receivable ledger, balanced platform accounting, immutable source references and tested atomic posting. No payout automation, automatic netting, bank transfer or custody is authorized.
+
+
+## 28. Existing seller commission arrears/dispute routes are not buyer-debt infrastructure
+
+Current-main `src/api/rinovyx-dispute-router.ts` handles disputes against seller-tenant commission assessments and daily settlement statements. `src/api/rinovyx-suspension-router.ts` is also seller/merchant-scoped: suspension start is disabled with HTTP 404 in V0.1, while reactivation checks seller daily settlement statements and minimum suspension time. These objects do not represent global buyer debt or buyer-credit cases.
+
+No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer order-creation restriction was found. PR #428's in-memory `debt_assessed` reducer event does not implement a persistent or callable buyer-debt service.
+
+**Disposition:** do not reuse seller commission arrears, disputes, statements or merchant suspension for buyer debt. Implement buyer debt as a separate platform-global, independently reviewed and auditable domain bound to verified global buyer identity. The approved access rule is narrow: when confirmed buyer debt exceeds usable credit, block only new order creation; preserve login, wallet/history access and existing case/appeal follow-up.
