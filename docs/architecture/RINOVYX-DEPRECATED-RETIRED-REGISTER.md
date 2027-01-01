@@ -331,3 +331,11 @@ Current seller product create/update routes accept one catalogue `price` value a
 - `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md` — already marked superseded at its header; preserve as decision chronology only.
 
 Do not bulk-rewrite these documents as though all their non-financial content is invalid. Add explicit cross-references or scoped supersession notices in a separately reviewed documentation pass, preserving original dates and historical decision evidence.
+
+## 33. Neon migration/runtime identity split — fresh catalog confirmation
+
+**Status:** SECURITY BLOCKER / NO MUTATION PERFORMED. A fresh catalog read reconfirmed that `rinovyx_app` is a privileged LOGIN role with CREATEDB, CREATEROLE, REPLICATION and BYPASSRLS, is a `neon_superuser` member, and has 34 role-membership rows including platform executor/worker memberships. It must remain migration-only and must not be used as application runtime. `rinovyx_runtime` is restricted and inherits `infinyx_app`, but both roles currently lack the required `web_sessions` table privileges. The dedicated `rinovyx_migrator` role does not exist.
+
+**Replacement:** provision and verify a dedicated least-privilege migration login, reconcile migration workflow secret/preflight, and separately apply reviewed OIDC/session ACLs to the runtime group through a lineage-compatible, rehearsed migration.
+
+**Preservation/safety:** no credentials, role memberships, grants, workflow secrets or database objects were changed. Do not run the migration workflow using the privileged `rinovyx_app` identity as a shortcut.
