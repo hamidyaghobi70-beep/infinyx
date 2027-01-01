@@ -147,8 +147,9 @@ export interface RinovyxSellerStoreCapabilityPort {
   readProducts(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
-    includeArchived: boolean
-  ): Promise<readonly RinovyxSellerProductRecord[]>;
+    includeArchived: boolean,
+    page: { readonly limit: number; readonly cursor: { readonly createdAt: string; readonly productId: string } | null }
+  ): Promise<{ readonly products: readonly RinovyxSellerProductRecord[]; readonly nextCursor: { readonly createdAt: string; readonly productId: string } | null }>;
   readInventory(
     transaction: TenantTransaction,
     principal: AuthenticatedPrincipal,
@@ -363,14 +364,27 @@ export function createRinovyxSellerStoreCapability(): {
     async readProducts(
       transaction: TenantTransaction,
       principal: AuthenticatedPrincipal,
-      includeArchived: boolean
+      includeArchived: boolean,
+      page: { readonly limit: number; readonly cursor: { readonly createdAt: string; readonly productId: string } | null }
     ) {
       if (!active) throw new RinovyxSellerStoreCapabilityUnavailableError();
       if (typeof includeArchived !== "boolean") {
         throw new TypeError("includeArchived must be a boolean.");
       }
+      if (!page || !Number.isSafeInteger(page.limit) || page.limit < 1 || page.limit > 100) {
+        throw new TypeError("Catalogue page limit is invalid.");
+      }
+      if (page.cursor !== null && (
+        !page.cursor ||
+        typeof page.cursor.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(page.cursor.createdAt)) ||
+        typeof page.cursor.productId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(page.cursor.productId)
+      )) {
+        throw new TypeError("Catalogue page cursor is invalid.");
+      }
       const context = getTenantTransactionContext(transaction, principal);
-      return transaction.query<RinovyxSellerProductRecord>(
+      const rows = await transaction.query<RinovyxSellerProductRecord>(
         `SELECT p.product_id::text AS product_id, p.name, p.description, p.sku, p.category_code,
                 p.price_minor_units::text AS price_minor_units, p.stock_quantity, p.availability_status,
                 p.archived_at, p.created_at, p.updated_at, t.currency_code,
@@ -379,10 +393,21 @@ export function createRinovyxSellerStoreCapability(): {
            JOIN tenants t ON t.id = p.tenant_id
           WHERE p.tenant_id = $1
             AND ($2::boolean OR p.archived_at IS NULL)
+            AND ($3::timestamptz IS NULL OR (p.created_at, p.product_id) < ($3::timestamptz, $4::uuid))
           ORDER BY p.created_at DESC, p.product_id DESC
-
-        [context.tenantId, includeArchived]
+          LIMIT $5`,
+        [context.tenantId, includeArchived, page.cursor?.createdAt ?? null, page.cursor?.productId ?? null, page.limit + 1]
       );
+      const hasMore = rows.length > page.limit;
+      const products = hasMore ? rows.slice(0, page.limit) : rows;
+      const last = products.at(-1);
+      return {
+        products,
+        nextCursor: hasMore && last ? {
+          createdAt: new Date(last.created_at).toISOString(),
+          productId: last.product_id
+        } : null
+      };
     },
     async readInventory(
       transaction: TenantTransaction,
