@@ -222,3 +222,16 @@ A further exact-source pass confirms the old buyer-paid policy is still exposed 
 - The current storefront public order-intent route still writes the buyer-paid deposit intent described in section 11.
 
 **Result:** current main does not implement the approved seller-paid commission-at-acceptance contract. It still exposes buyer-paid V6 policy acceptance and buyer-deposit checkout, while seller commission assessment is disabled. The future cutover must be a coordinated, versioned change across policy terms/acceptance, public checkout, order acceptance, immutable discounted-merchandise financial snapshots, commission assessment and ledger posting. Do not merely enable the existing 410-gated assessment route.
+
+
+## 13. Financial snapshot capability versus active order-confirmation consumer
+
+A targeted source check distinguished the available OFG-02 schema from the path currently used by seller confirmation:
+
+- Migration 047 defines immutable order financial snapshots with merchandise subtotal, discount, tax, shipping, other charges and payable total.
+- Migration 048 adds per-item gross, discount and net-merchandise allocations, discount evaluation evidence and discount-allocation evidence. Its validation logic can reconcile item-level gross less discount to net merchandise and header-level totals for the OFG-02 calculation version.
+- Migration 049 binds payment receipts and commission assessment provenance to immutable snapshot/calculation versions and validates payable amounts against the snapshot.
+- Product schema migration 023 exposes a stored price_minor_units; the current order item model snapshots line totals. A separate, complete seller-discount application path was not established by this source check.
+- The current seller confirmation handler in src/api/rinovyx-order-router.ts does not invoke the OFG-02 deterministic calculation path. It creates item allocations with gross_minor_units equal to line_total_minor_units, discount_minor_units equal to zero, net_merchandise_minor_units equal to line_total_minor_units, then inserts a legacy-subtotal-only-v1 header with discount, tax, shipping and other charges all zero.
+
+**Consequence:** OFG-02 is useful infrastructure, but its presence does not prove the active order-confirmation path is discount-aware. Before the approved 7% discounted-merchandise commission can be assessed at seller acceptance, the active path must invoke a validated, versioned calculation and persist the exact per-item discount allocations and completeness evidence. Unknown discount/tax/shipping values must not be silently converted to zero. The commission service must consume the trusted immutable net_merchandise_minor_units allocation, not a client-provided amount or a gross-before-discount policy snapshot.
