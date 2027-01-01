@@ -66,7 +66,7 @@ A manual transfer is still a financial operation; describing it as manual does n
 
 ### B2 — Order and quote authority
 
-Current main's seller-confirmation path creates `legacy-subtotal-only-v1` snapshots with zero discount, tax and shipping. The current storefront path also retains legacy deposit-v1 order-intent behavior. Neither is sufficient proof of the approved final quote or commission basis.
+Current main's seller-confirmation path creates `legacy-subtotal-only-v1` snapshots with zero discount, tax and shipping. For storefront orders with a legacy deposit snapshot, the same confirmation path still requires a `deposit_verified` event; it also requires seller receiving details and `confirmSubtotalOnly: true`. The public storefront still creates legacy deposit-v1 order intents while returning `payment_not_enabled`. These are old-flow cutover blockers, not evidence of the approved direct-to-seller quote or commission basis.
 
 Do not attach wallet capture to the current confirmation route. First implement and test a versioned quote/acceptance contract while preserving historical snapshots.
 
