@@ -75,9 +75,9 @@ No automatic offset between commission debt and redemption payable is allowed. N
 - Commission basis is final net merchandise after seller discounts; exclude tax and shipping. Buyer credit is tender and is not subtracted from the commission basis.
 - Seller acceptance is the approved commission assessment trigger. The order transition, immutable commission calculation, unique assessment and balanced journal posting must commit atomically.
 - Fulfillment, delivery confirmation and seller payment receipt are not commission triggers.
-- Buyer credit is reserved against a server-generated order quote. **The founder-approved capture trigger is seller acceptance:** at the atomic seller-acceptance transition, the reserved amount becomes captured buyer credit and an equal seller-redemption receivable/payable is recorded. The same transaction must enforce idempotency and prevent capture beyond the reservation.
-- This rule is intended to reduce buyer/seller circumvention: once the seller accepts, the seller has a platform obligation to fulfill the accepted order. Seller non-performance, cancellation, return or dispute must not silently erase the captured-credit and seller-payable evidence; each requires an explicit, authorized compensating workflow. The detailed refund/reversal policy remains unresolved and must not be invented.
-- A rejected or cancelled order before seller acceptance releases its unredeemed reservation. Post-acceptance cancellation or reversal is not an automatic reservation release; it requires a separately authorized, auditable compensating event.
+- Buyer credit is reserved against a server-generated order quote. The exact capture trigger in the order lifecycle remains a founder decision; seller acceptance may be evaluated as a candidate, but it is not locked by this ADR. Once credit is validly captured, an equal seller-redemption payable must be recorded atomically, with idempotency and a hard check that capture cannot exceed the reservation.
+- Do not infer that seller acceptance as the commission-assessment trigger also decides buyer-credit capture. These are separate financial events: seller commission debt is assessed at acceptance; buyer-credit capture remains unresolved.
+- Rejected/cancelled orders, post-acceptance cancellation, seller non-performance, returns and disputes require explicitly approved release/reversal semantics. No automatic reservation release, captured-credit reversal or refund behavior is defined here; the detailed refund/reversal policy remains unresolved.
 
 ## 7. Source and currency separation
 
@@ -98,13 +98,14 @@ No automatic offset between commission debt and redemption payable is allowed. N
 
 ## 9. Explicitly unresolved — do not infer
 
-1. Seller redemption receivable settlement method and timing. The approved seller settlement cap is **2,000,000 toman per settlement** (20,000,000 IRR); the cap is a limit, not a promise of automatic payout. Any amount above the cap remains outstanding for a later separately authorized settlement.
+1. Seller redemption receivable settlement method and timing. No seller settlement cap or per-settlement limit has been approved; do not encode an amount or promise payout timing.
 2. Buyer credit expiry and expiry treatment.
 3. Mixed-tender refund routing, including partial returns.
 4. Buyer mobile verification provider, account recovery, multiple contact points and number-reassignment disputes.
-5. Detailed post-acceptance cancellation, seller non-performance, return and mixed-tender refund routing. The capture trigger itself is decided: seller acceptance.
-6. Detailed commission rounding/allocation for discounted totals, if no controlling accounting decision exists.
-7. Buyer-debt evidence, appeal, settlement and write-off accounting. The approved order gate compares independently confirmed debt with usable buyer credit; debt assessment itself must leave buyer credit unchanged. Automatic application/seizure of purchase credit to settle debt is not approved.
+5. Exact buyer-credit capture trigger in the order lifecycle. This is distinct from the approved seller-acceptance commission-assessment trigger and remains unresolved.
+6. Post-acceptance cancellation, seller non-performance, returns, disputes and their release/reversal/refund evidence.
+7. Detailed commission rounding/allocation for discounted totals, if no controlling accounting decision exists.
+8. Buyer-debt evidence, appeal, settlement and write-off accounting. The approved order gate compares independently confirmed debt with usable buyer credit; debt assessment itself must leave buyer credit unchanged. Automatic application/seizure of purchase credit to settle debt is not approved.
 
 No migration or API should implement behavior that depends on one of these unresolved decisions until it is explicitly approved.
 
