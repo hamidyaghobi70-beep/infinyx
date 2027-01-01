@@ -2554,12 +2554,11 @@ postgresDescribe("PostgreSQL tenant RLS integration", () => {
     app.use("/api", createAuthenticatedApiRouter());
 
     const policy = await request(app).get("/api/commission/policy").query({ tenantId: tenantA });
-    expect(policy.status, JSON.stringify(policy.body)).toBe(410);
-    expect(policy.body).toEqual({ error: "commission_policy_superseded" });
-    const retiredPolicyAcceptance = await request(app).post("/api/commission/policy/accept")
-      .query({ tenantId: tenantA }).send({ policyVersion: "rinovyx-flat-7-percent-eight-categories-v1" });
-    expect(retiredPolicyAcceptance.status).toBe(410);
-    expect(retiredPolicyAcceptance.body).toEqual({ error: "commission_policy_superseded" });
+    expect(policy.status, JSON.stringify(policy.body)).toBe(200);
+    expect(policy.body.policy.version).toBe("rinovyx-platform-service-fee-7-percent-v1");
+    expect(policy.body.policy.termsDigest).toBe("4d407a8d52c51daa1da2f46faef8f528c0b647d55931a3b67f4611b8aedee1c9");
+    expect(policy.body.policy.rates).toEqual([{ categoryCode: "*", ratePercent: 7 }]);
+    expect(policy.body.policy.acceptedAt).toBeNull();
 
     const orderId = randomUUID();
     const statementId = randomUUID();
