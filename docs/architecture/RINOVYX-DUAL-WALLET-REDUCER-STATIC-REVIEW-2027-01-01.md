@@ -275,7 +275,7 @@ GitHub Actions run `53158458763` is the exact-head run. It completed successfull
 
 ## 26. Buyer debt assessment must not silently consume buyer purchase credit
 
-The current reducer event `buyer_debt_assessed` includes `creditAppliedMinorUnits`. A nonzero value immediately decreases the buyer's available-credit projection and reduces the outstanding debt by that amount. The pure reducer can validate arithmetic, but it cannot verify that a separate RINOVYX debt review approved this application or that the buyer was notified/consented.
+The current reducer event `buyer_debt_assessed` includes `creditAppliedMinorUnits`. A nonzero value immediately decreases the buyer's available-credit projection and reduces the outstanding debt by that amount. The pure reducer can validate arithmetic, but it cannot verify that a separate RINOVYX debt review approved this application or that the buyer was notified/consented. The current test title says “applies only explicitly authorized credit”, but the event has no authorization/evidence field and the reducer does not perform that check; the test proves only the projection of a caller-supplied nonzero amount.
 
 The approved product rule establishes a separately reviewed buyer debt and a narrow order-creation gate when confirmed debt exceeds usable credit. It does not yet approve automatic application of purchase credit to settle debt. Therefore the reducer's nonzero `creditAppliedMinorUnits` is not a permission to use that behavior.
 
