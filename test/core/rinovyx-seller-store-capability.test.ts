@@ -317,7 +317,7 @@ describe("RINOVYX Core seller-store capability", () => {
     });
     const query = db.calls.find(call => call.sql.includes("FROM products p"));
     expect(query?.values).toEqual(["tenant-a", false]);
-    expect(query?.sql).toContain("LIMIT 100");
+    expect(query?.sql).not.toContain("LIMIT");
     expect(query?.sql).toContain("ORDER BY p.created_at DESC, p.product_id DESC");
     expect(db.releaseCount).toBe(1);
 
