@@ -207,3 +207,12 @@ The reducer now rejects non-object/null event payloads, unknown event types, non
 This closes a runtime-shape validation gap for the pure reducer. It does not make the reducer a trusted service boundary: callers must still validate authentication, authorization, tenant/order relationships, persisted evidence, database idempotency and transactional journal invariants. The reducer must not be exposed directly as a financial API.
 
 **CI note:** the GitHub Actions run associated with this head (`53158067596`) was cancelled across all jobs. It is not a pass or a test failure; the latest code still requires a fresh successful exact-head CI run before acceptance.
+
+
+## 15. Grant source validation follow-up
+
+**Latest reducer head:** `4713479029bdd929963adf7939ba120b6f38cb11`.
+
+Grant source validation is now performed for every grant event during runtime shape validation, not only when the event belongs to the buyer projection currently being rebuilt. Only `rinovyx` is accepted as the source in this reducer slice. A test now includes a non-target buyer grant with a seller source and expects rejection.
+
+This does not implement seller-funded benefits. It deliberately prevents an unimplemented source from being silently accepted or ignored. A future seller-funded benefit domain requires its own account ownership, funding, refund and posting rules before it can be introduced.
