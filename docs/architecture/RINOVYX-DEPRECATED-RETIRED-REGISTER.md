@@ -370,3 +370,18 @@ Do not bulk-rewrite these documents as though all their non-financial content is
 - `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`, `docs/finance/RINOVYX-V1-BUYER-PAID-ORDER-SERVICE-FEE-DECISION-2026-12-20.md`, `docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md` and `docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md` — the December 20 “current model” and its buyer/seller deposit legal drafts are superseded by January 2027 decisions. Preserve their historical approval/withdrawal chronology; do not present deposit terms for acceptance or use the buyer-paid fee/deposit model as current. Draft PR #433 adds explicit supersession notices.
 
 - `docs/product/RINOVYX-PRICING-AND-QUOTA-POLICY-001.md`, `docs/architecture/FIN-002-RINOVYX-SUBSCRIPTION-BILLING-ARCHITECTURE.md`, `docs/architecture/RINOVYX-HYBRID-REVENUE-ARCH-001.md` and `docs/architecture/FIN-001-RINOVYX-FINANCIAL-DOMAIN-ARCHITECTURE.md` — preserve future subscription/AI billing and general financial-domain concepts, but their December 20 commission funding/trigger and three-assistant policy statements are superseded. Seller panel remains free; paid seller plan catalog is not approved; any RINA Marketing Plus/B2B billing requires separate product and financial review. Draft PR #433 adds scoped notices.
+
+
+## 36. Legacy deposit/delivery pure-core modules — HISTORICAL TEST-ONLY / RETAIN
+
+**Modules:**
+- `src/core/rinovyx-deposit-calculation.ts` — calculates the superseded buyer-paid 7% deposit using its historical half-up rule.
+- `src/core/rinovyx-delivery-confirmation-policy.ts` — models the retired two-hour seller-notice/buyer-response state machine.
+- `src/core/rinovyx-deposit-order-state.ts` — models the old deposit verification, seller acceptance, delivery and refund state machine.
+- `src/core/rinovyx-deposit-ledger.ts` — projects the historical buyer-paid deposit and platform-share/refund events.
+
+**Status:** HISTORICAL TEST-ONLY / NO CURRENT-MAIN PRODUCTION CALLER FOUND. Repository call-site search found only the corresponding unit tests importing these modules; no current production command, router or worker imports them. Migration 132 retires the current-main two-hour database workflow. The deposit calculator's half-up rounding is technical history, not an approved rule for the new seller-paid commission.
+
+**Replacement:** the January 2027 target is seller-paid flat 7% commission at seller acceptance on final discounted merchandise value, plus separate RINOVYX-funded buyer credit / seller-redemption receivable accounting. Buyer and seller arrange delivery directly; no RINOVYX-managed two-hour deadline. The replacement production domains are not yet implemented.
+
+**Preservation:** keep these pure modules and their tests as historical evidence until a separately reviewed removal decision confirms no required test/compatibility value. Do not wire them into active order, commission, wallet, delivery, refund or settlement paths. Preserve database migrations, historical event rows and immutable financial records regardless of any future source-file retirement.
