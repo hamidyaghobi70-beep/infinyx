@@ -570,9 +570,10 @@ export function createRinovyxOrderRouter(
    * for commission accounting only; it does not create a 24-hour finance-review
    * job, platform receivable, payment confirmation, or suspension.
    */
-  // Seller payment attestations belong to the superseded direct-settlement model.
-  // V1's 7% buyer-paid RINOVYX service fee is reconciled independently;
-  // the seller must not submit a second commission/payment receipt for storefront orders.
+  // Seller payment attestations belong to the superseded direct-settlement
+  // commission model. The approved V1 target is seller-paid 7% commission on
+  // final discounted merchandise value, assessed at seller acceptance. This
+  // endpoint remains disabled; no replacement assessment is wired here yet.
   router.post("/store/orders/:orderId/payment-receipt", (request: Request, response: Response): void => {
     if (!getAuthenticatedPrincipal(request)) { response.status(401).json({ error: "unauthorized" }); return; }
     response.status(410).json({ error: "seller_payment_receipt_not_in_v1" });

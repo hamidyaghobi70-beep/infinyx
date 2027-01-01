@@ -48,8 +48,10 @@ export class RinovyxInvalidDepositOrderTransitionError extends Error {
 }
 
 /**
- * Pure domain transition guard for the V1 deposit journey.
- * A buyer-reported transfer never confirms an order: only verified funds do.
+ * Historical buyer-paid deposit order-state projection retained for unit tests.
+ * It does not define the January 2027 order, seller-commission, buyer-credit or
+ * dual-wallet state machine and has no current-main production caller. Preserve
+ * for historical compatibility evidence; do not wire into active order routes.
  */
 export function transitionRinovyxDepositOrder(
   state: RinovyxDepositOrderState,

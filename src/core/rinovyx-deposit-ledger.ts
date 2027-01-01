@@ -1,9 +1,10 @@
 /**
- * Legacy deposit event names are retained for database compatibility. Under the
- * current V1 decision, the buyer-paid 7% deposit remains a refundable liability
- * until successful completion, then offsets the seller's 7% commission. The
- * platform-share recognition event records that commission set-off; receiving
- * the deposit alone never recognizes platform revenue.
+ * Historical buyer-deposit reducer retained for database/event compatibility.
+ * It models the superseded December 2026 buyer-paid 7% refundable deposit and
+ * its legacy commission-settlement/refund events. It is not the current V1
+ * seller-paid 7% commission-at-acceptance contract and is not the RINOVYX-funded
+ * buyer-credit / seller-redemption-receivable ledger. Do not reuse this reducer
+ * for current dual-wallet, commission assessment or refund operations.
  */
 export type RinovyxDepositLedgerEvent =
   | {

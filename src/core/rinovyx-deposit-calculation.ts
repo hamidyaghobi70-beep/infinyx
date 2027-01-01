@@ -2,14 +2,11 @@ const BASIS_POINTS_DENOMINATOR = 10_000n;
 const V1_RATE_BASIS_POINTS = 700;
 
 /**
- * Calculate the buyer-paid RINOVYX order-service fee using integer minor currency units.
- *
- * The legacy function name is retained for compatibility with the current database/API
- * snapshot fields; buyer-facing terms call this amount a RINOVYX service fee, never a deposit.
- * V1 uses one immutable rate: 700 basis points (7%). The amount is rounded
- * half-up to the nearest minor currency unit. Multi-line orders must calculate
- * the rate once on the aggregate merchandise subtotal and allocate the result
- * cumulatively in the database; this helper is for a single amount only.
+ * Historical buyer-paid deposit/service-fee calculation retained for unit tests.
+ * The December 2026 700-bps buyer-paid model is superseded by the January 2027
+ * seller-paid 7% commission on final discounted merchandise value. Current main
+ * has no production caller for this helper. Its half-up rounding is technical
+ * history, not an approved rounding rule for the new seller commission.
  */
 export function calculateRinovyxDeposit(
   productPriceMinorUnits: string,

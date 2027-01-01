@@ -1,10 +1,9 @@
 /**
- * Pure policy for the RINOVYX seller delivery-notice and buyer response window.
- *
- * The database remains authoritative for timestamps and concurrency. This
- * module defines the exact boundary semantics shared by commands and workers.
- * Statutory withdrawal, return and warranty rights are intentionally outside
- * this operational two-hour state machine.
+ * Historical two-hour seller-notice/buyer-response policy retained for unit
+ * tests only. The January 2027 product decision removes the RINOVYX-managed
+ * two-hour delivery deadline; migration 132 retires the current-main database
+ * workflow. No production command or worker imports this pure policy module.
+ * Statutory consumer rights remain independent and are not represented here.
  */
 export const RINOVYX_BUYER_DELIVERY_RESPONSE_WINDOW_MS = 2 * 60 * 60 * 1000;
 

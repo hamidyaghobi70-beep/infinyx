@@ -75,22 +75,23 @@ function validDate(value: string): boolean {
 }
 
 /**
- * RINOVYX commission runtime foundation.
- * Assessment requires a persisted seller-submitted payment receipt event.
- * Campaign attribution is optional: seller-originated storefront orders are
- * eligible on the same terms as marketing-attributed orders. Current order
- * schema has no separate tax/shipping fields, so legacy total_minor_units is
- * used only under its explicit legacy calculation version. No buyer funds are
- * held or transferred here.
+ * Legacy RINOVYX commission runtime retained for compatibility and historical
+ * evidence. Its assessment path requires fulfillment and a seller-submitted
+ * payment receipt; it does not implement the approved V1 seller-acceptance
+ * trigger or the approved 7% final-discounted-merchandise basis. Policy read /
+ * acceptance and seller-remittance routes are explicitly fail-closed below.
+ * Do not treat this router as the active V1 commission collection workflow.
+ * No buyer funds are held or transferred here.
  */
 export function createRinovyxCommissionRouter(pool: Pool): Router {
   if (!pool || typeof pool.connect !== "function" || typeof pool.query !== "function") {
     throw new TypeError("A PostgreSQL pool is required.");
   }
   const router = Router();
-  // V1 collects a refundable 7% buyer deposit; after successful delivery it offsets the seller's 7% RINOVYX commission. The remaining 93% is settled directly with the seller.
-  // Legacy seller-remittance, daily settlement and manual payment-review routes
-  // must not create a second seller-paid commission obligation.
+  // Historical buyer-deposit and 93% direct-settlement wording is superseded.
+  // The approved V1 target is a seller-paid 7% commission on final discounted
+  // merchandise value, assessed once at seller acceptance. This legacy router
+  // does not yet implement that target; keep its old routes fail-closed.
   router.use((request: Request, response: Response, next) => {
     const path = request.path;
     const supersededPolicy =
