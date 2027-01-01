@@ -496,3 +496,39 @@ The current seller order-confirmation route still checks deposit ledger evidence
 ### 21.4 Migration and merge boundary
 
 No wallet migration prefix is reserved. The known branch-local migration collisions, applied-database history and migration checker still require reconciliation. Passing CI on these three draft PRs does not authorize merge, migration creation, checkout cutover, payout, netting or financial activation.
+
+
+## 22. Commission policy source-of-truth conflict — exact source audit (2027-01-01)
+
+### 22.1 V6 is still the runtime source constant, despite fail-closed routes
+
+- `src/core/rinovyx-commission-terms.ts` defines `RINOVYX_COMMISSION_POLICY_V6_TERMS` with version `rinovyx-flat-7-percent-eight-categories-v1`.
+- The V6 terms still describe the buyer paying a 7% deposit to RINOVYX, a 2-hour buyer confirmation/objection window after seller delivery declaration, and commission recognition after successful delivery/receipt confirmation. Its stated basis is the recorded product price with no separate discount fields enabled.
+- `src/api/rinovyx-commission-router.ts` still imports V6 constants and contains handlers for policy read/acceptance. However, its earlier middleware returns HTTP 410 for both `GET /commission/policy` and `POST /commission/policy/accept`; the handlers are unreachable through those routes at present.
+- The same middleware returns HTTP 410 for seller commission assessment/remittance endpoints. This is fail-closed behavior, not a live policy acceptance path. The import and handler code are residual legacy implementation and must not be treated as the approved current policy.
+
+### 22.2 Migration 112 and 114 are immutable historical seeds, not a current policy activation
+
+- Migration 112 seeds `rinovyx-flat-7-percent-v1` and 700-bps category rates across its legacy category set.
+- Migration 114 seeds `rinovyx-flat-7-percent-eight-categories-v1`, changes category compatibility rules, normalizes product category values, and publishes the eight-category catalogue allow-list. Its policy title and source comment explicitly describe buyer-deposit / seller-commission terms.
+- These migrations do not implement the approved seller-paid 7% commission at seller acceptance on discounted merchandise net. Do not rewrite their immutable history or assume that the presence of a database policy row means a current acceptance route is active.
+- A direct lookup for the guessed filename `migrations/113_rinovyx_commission_policy_acceptance.cjs` returned 404. This does **not** establish that no migration with prefix 113 exists under another filename; prefix inventory must use the complete repository tree and migration checker.
+
+### 22.3 Explicit incompatibilities with the current approved product contract
+
+The residual V6 text conflicts with the currently approved decisions on at least four points:
+1. **Commission trigger:** V6 waits for successful delivery/receipt; current policy assesses once when the seller accepts the order.
+2. **Commission basis:** V6 uses the recorded pre-discount product price and says discounts are not separately enabled; current basis is final merchandise amount after seller discount, excluding separately charged tax and shipping.
+3. **Buyer charge:** V6 uses a buyer-paid 7% deposit; current commission is seller-paid. The buyer's RINOVYX-funded wallet credit is a separate tender/liability mechanism, not a commission deposit or seller discount.
+4. **Delivery timing:** V6 contains a two-hour buyer response window. That timing must not be reintroduced as an active RINOVYX delivery/return/dispute deadline.
+
+### 22.4 Required source-of-truth cutover
+
+Before implementing the new commission acceptance path:
+- author a new immutable policy version and digest from the approved seller terms; do not edit V6/V4/V3 text or old acceptance records;
+- define the seller acceptance event as the single idempotent assessment trigger;
+- bind the calculation to trusted persisted item-level post-discount merchandise values and exclude tax/shipping from the commission base;
+- preserve V6 deposit, delivery, acceptance and financial history as legacy records;
+- keep the 410 guards until the replacement policy presentation/acceptance and assessment path has security, tenant, audit, migration-upgrade and integration tests.
+
+No policy API, commission assessment, deposit checkout, wallet posting, refund, payout or netting has been activated by this audit.
