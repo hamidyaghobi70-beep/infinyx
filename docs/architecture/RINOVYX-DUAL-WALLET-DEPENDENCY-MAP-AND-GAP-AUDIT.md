@@ -1049,3 +1049,14 @@ The December candidate contains migrations 201–204 and 172–198 that are abse
 PR #388 is a Draft documentation/audit PR whose base is this candidate branch; it is not a mainline integration approval. Do not merge PR #388 or its base branch into main as a shortcut. Any selected security, infrastructure or product behavior must be independently reconciled, reimplemented against current approved architecture, and rehearsed against the actual deployed migration history.
 
 **Disposition:** HISTORICAL / INCOMPATIBLE INTEGRATION CANDIDATE — PRESERVE FOR AUDIT; DO NOT PROMOTE TO MAINLINE. No migration renumbering, cherry-pick, schema activation or live database change is authorized by this finding.
+
+
+### 45.4 Migration prefix 201 is already occupied differently on current main
+
+A direct migration-tree comparison confirms a hard integration collision:
+- Current main has `201_session_revocation_executor_least_privilege.cjs`.
+- The December candidate has `201_rinovyx_runtime_oidc_session_acl.cjs`.
+- These are different migration files with the same numeric prefix. The candidate's subsequent 202–204 files are not current-main migrations and cannot simply be copied over using their existing numbers.
+- The staging database's recorded history currently ends at 199; its pending migration state must be reconciled against the exact target branch, not inferred from candidate numbering.
+
+**Disposition:** do not merge, cherry-pick, rename or renumber the candidate migrations. First reconcile the deployed database history, current-main migration tree, and each candidate migration's schema effects. Any genuinely required behavior must be re-authored as a new forward-only migration using the next valid current-main prefix after a full inventory and preflight.
