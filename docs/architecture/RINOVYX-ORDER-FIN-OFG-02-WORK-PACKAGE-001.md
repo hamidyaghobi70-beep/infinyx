@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — SCOPE BOUNDARY.** This draft work package says to leave receipt and commission behavior unchanged. That boundary is no longer sufficient for the current product model: the approved commission is assessed at seller acceptance, and the existing migration-049 validator's buyer-payment-receipt prerequisite is incompatible. Treat this work package as a historical OFG-02 planning artifact; do not implement its downstream consumer boundary without reconciling the January commission contract and current source audit. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX OFG-02 — Implementation Work Package and Authorization Gates
 
 - Document ID: `RINOVYX-ORDER-FIN-OFG-02-WORK-PACKAGE-001`
