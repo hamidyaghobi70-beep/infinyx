@@ -27,7 +27,7 @@ The December 2026 buyer-paid 7% deposit/fee, 93% seller remainder, eight-categor
 - The only active V1 AI assistant is the marketing assistant **RINA**. Buyer and seller companion assistants are outside V1.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
 - There is no RINOVYX-managed two-hour delivery deadline or automatic no-objection settlement workflow. Buyer/seller delivery arrangements remain between them, subject to applicable legal rights.
-- No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
+- No live seller-commission collection, buyer-credit redemption settlement, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
 
 ## Engineering baseline
 
