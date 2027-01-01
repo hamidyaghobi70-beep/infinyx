@@ -1197,3 +1197,20 @@ Create and separately review a platform-finance/customer-case adjudication contr
 - emits a signed/trusted internal decision reference consumed by the wallet/ledger layer, with no client-supplied reviewer or decision fields.
 
 Until that prerequisite exists, PR #428's debt projection remains a pure arithmetic model only. No buyer-debt event may be persisted or used to block new orders based solely on a case ID.
+
+
+## 48. OFG-02 contract quality versus production integration — verified source boundary
+
+The OFG-02 foundation is materially stronger than the current order path:
+- Migration 047 creates a tenant/order-bound immutable financial header with separate merchandise subtotal, discount, tax, shipping, other charges, payable total and calculation version. It enforces arithmetic reconciliation and requires a snapshot before order confirmation.
+- Migration 048 adds immutable per-item gross/discount/net allocations, explicit discount evaluation records (including a positively evidenced `evaluated_none` state), discount stacking/allocation provenance, explicit tax/shipping/other component states and calculation audit records. Missing evidence is not equivalent to zero.
+- The deterministic calculation kernel has tests for fixed discount allocation, eligibility, ordered stacking, exact minor-unit arithmetic, stable largest-remainder allocation, overflow, currency mismatch and missing/conflicted charge evidence.
+- The mapper rejects unavailable/conflicted discount evidence and incomplete/conflicted tax/shipping/other evidence. The orchestrator locks a tenant-scoped draft and passes one genuine tenant transaction through the evidence/version ports.
+
+However, these are not yet a production calculation-and-persistence path:
+- Repository code search finds `OrderFinancialEvidenceRepository`, `OrderFinancialPolicyVersionProvider` and `calculateDraftOrderFromEvidence` only in their interface/orchestrator definitions and tests; no production adapter or order-route caller exists.
+- The orchestrator explicitly calculates only. It does not persist evidence/header, confirm the order, mutate status or create a ledger.
+- The active seller confirmation route still writes item allocations with gross=line total, discount=0, net=line total, and an immutable `legacy-subtotal-only-v1` header with discount/tax/shipping/other all zero. The seller must acknowledge `confirmSubtotalOnly: true`. This is a compatibility snapshot, not proof that the order has been evaluated under the approved financial model.
+- The payment-receipt and commission consumer schemas can bind a record to a snapshot/version, but the legacy receipt consumer still reconciles the order payable and the legacy commission path requires a full-payment receipt. The current commission assessment routes remain fail-closed; no seller-acceptance assessment is wired.
+
+**Disposition:** retain OFG-02 as a valid deterministic contract and persistence schema foundation, but do not mark it operational. The remaining blockers are trusted discount/component source adapters, version provider, same-transaction evidence persistence, a deliberate compatibility/cutover plan for existing order snapshots, and downstream receipt/commission/refund/report consumers. No client-provided total or missing evidence may be silently converted to an approved zero-discount result.
