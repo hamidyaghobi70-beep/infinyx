@@ -9,7 +9,10 @@ import {
   RINOVYX_COMMISSION_POLICY_V4_VERSION,
   RINOVYX_COMMISSION_POLICY_V6_TERMS,
   RINOVYX_COMMISSION_POLICY_V6_TERMS_DIGEST,
-  RINOVYX_COMMISSION_POLICY_V6_VERSION
+  RINOVYX_COMMISSION_POLICY_V6_VERSION,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS,
+  RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST,
+  RINOVYX_COMMISSION_POLICY_V7_VERSION
 } from "../../src/core/rinovyx-commission-terms.js";
 
 describe("RINOVYX direct-settlement V1 commission policy", () => {
@@ -81,5 +84,25 @@ describe("RINOVYX V1 eight-category buyer deposit policy", () => {
       "صنایع‌دستی و محصولات هنری", "زیبایی و مراقبت شخصی", "خوراکی و محصولات غذایی",
       "کودک، اسباب‌بازی و سرگرمی", "کتاب، نوشت‌افزار و لوازم تحریر"
     ]) expect(RINOVYX_COMMISSION_POLICY_V6_TERMS).toContain(label);
+  });
+});
+
+describe("RINOVYX V1 buyer-paid universal platform service fee", () => {
+  it("binds the current terms to their exact SHA-256 fingerprint", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_VERSION).toBe("rinovyx-platform-service-fee-7-percent-v1");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      createHash("sha256").update(RINOVYX_COMMISSION_POLICY_V7_TERMS, "utf8").digest("hex")
+    );
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS_DIGEST).toBe(
+      "4d407a8d52c51daa1da2f46faef8f528c0b647d55931a3b67f4611b8aedee1c9"
+    );
+  });
+
+  it("locks the 7% buyer-paid fee, direct 93% seller payment, immediate revenue and platform-only refund", () => {
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("همه دسته‌بندی‌های فعلی و دسته‌بندی‌های آینده دقیقاً ۷٪");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("۹۳٪ مانده قابل پرداخت مستقیم به فروشنده است");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("این مبلغ درآمد رینوویکس محسوب می‌شود");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("فقط همان کارمزد دریافتی خودش را به خریدار بازمی‌گرداند");
+    expect(RINOVYX_COMMISSION_POLICY_V7_TERMS).toContain("رینوویکس مهلت تحویل، مهلت اعتراض دو ساعته یا تأیید خودکار تحویل تعیین نمی‌کند");
   });
 });

@@ -272,6 +272,96 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(result.rows).toEqual([]);
   });
 
+  it("posts immediate platform-fee revenue and refunds only that fee with balanced idempotent journals", async () => {
+    const tenantId = `platform-fee-${randomUUID()}`;
+    const orderId = randomUUID();
+    await admin.query(
+      `INSERT INTO public.tenants
+         (id, name, currency_code, currency_minor_unit_exponent)
+       VALUES ($1, 'Platform service-fee fixture', 'USD', 2)`,
+      [tenantId]
+    );
+    await admin.query(
+      `INSERT INTO public.orders
+         (order_id, tenant_id, currency_code, currency_minor_unit_exponent,
+          subtotal_minor_units, total_minor_units)
+       VALUES ($1::uuid, $2, 'USD', 2, 0, 0)`,
+      [orderId, tenantId]
+    );
+
+    const events = [randomUUID(), randomUUID(), randomUUID()];
+    const operations = [
+      { operation: "platform_fee_recognition", debit: "1100", debitType: "asset", credit: "4110", creditType: "revenue" },
+      { operation: "platform_fee_refund_obligation", debit: "4191", debitType: "contra_revenue", credit: "2200", creditType: "liability" },
+      { operation: "platform_fee_refund_completed", debit: "2200", debitType: "liability", credit: "1100", creditType: "asset" }
+    ];
+    const batches: string[] = [];
+    for (let index = 0; index < operations.length; index += 1) {
+      const item = operations[index]!;
+      const result = await admin.query<{ batch_id: string | null }>(
+        `SELECT public.rinovyx_post_financial_batch(
+           $1::text, $2::uuid, $3::uuid, $4::text,
+           'USD', 'rinovyx-platform-service-fee-7-percent-v1',
+           $5::text, 'Platform fee debit', $6::text,
+           $7::text, 'Platform fee credit', $8::text,
+           700, NULL::uuid
+         )::text AS batch_id`,
+        [tenantId, orderId, events[index], item.operation, item.debit, item.debitType, item.credit, item.creditType]
+      );
+      expect(result.rows[0]?.batch_id).toMatch(/^[0-9a-f-]{36}$/i);
+      batches.push(result.rows[0]!.batch_id!);
+    }
+
+    const replay = await admin.query<{ batch_id: string | null }>(
+      `SELECT public.rinovyx_post_financial_batch(
+         $1::text, $2::uuid, $3::uuid, 'platform_fee_recognition',
+         'USD', 'rinovyx-platform-service-fee-7-percent-v1',
+         '1100', 'Bank and payment clearing', 'asset',
+         '4110', 'RINOVYX platform service fee revenue', 'revenue',
+         700, NULL::uuid
+       )::text AS batch_id`,
+      [tenantId, orderId, randomUUID()]
+    );
+    expect(replay.rows[0]?.batch_id).toBeNull();
+
+    const journal = await admin.query<{
+      source_operation: string;
+      account_code: string;
+      side: string;
+      amount: string;
+    }>(
+      `SELECT batch.source_operation, account.account_code, line.side,
+              line.amount_minor_units::text AS amount
+         FROM public.rinovyx_financial_journal_batches batch
+         JOIN public.rinovyx_financial_journal_lines line
+           ON line.tenant_id = batch.tenant_id AND line.batch_id = batch.batch_id
+         JOIN public.rinovyx_financial_accounts account
+           ON account.tenant_id = line.tenant_id AND account.account_id = line.account_id
+        WHERE batch.tenant_id = $1 AND batch.order_id = $2::uuid
+        ORDER BY batch.source_operation, line.side`,
+      [tenantId, orderId]
+    );
+    expect(journal.rows).toHaveLength(6);
+    expect(journal.rows.map(row => row.account_code).sort()).toEqual(["1100", "1100", "2200", "2200", "4110", "4191"]);
+    expect(journal.rows.every(row => row.amount === "700")).toBe(true);
+    expect(journal.rows.some(row => row.account_code === "2100")).toBe(false);
+    expect(journal.rows.some(row => row.amount === "9300")).toBe(false);
+  });
+
+  it("installs serialized platform-fee refund transition guards in PostgreSQL", async () => {
+    const result = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.rinovyx_post_deposit_ledger_accounting()'::regprocedure) AS definition"
+    );
+    const sql = result.rows[0]?.definition.replace(/\\s+/gu, " ").toLowerCase() ?? "";
+    expect(sql).toContain("from public.orders");
+    expect(sql).toContain("for update");
+    expect(sql).toContain("new.amount_minor_units <> snapshot_row.deposit_minor_units");
+    expect(sql).toContain("source_operation = 'platform_fee_recognition'");
+    expect(sql).toContain("source_operation = 'platform_fee_refund_obligation'");
+    expect(sql).toContain("refund_row.refund_reference is distinct from new.refund_reference");
+    expect(sql).toContain("refund completion requires an existing refund payable journal");
+  });
+
   it("fails closed on legacy delivery-based commission settlement", async () => {
     const settlement = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_try_settle_commission(text, uuid)'::regprocedure) AS definition"
@@ -330,6 +420,12 @@ postgresDescribe("RINOVYX automated double-entry accounting", () => {
     expect(journalSql).toContain("commission_reversal");
     expect(journalSql).toContain("refund_completed");
     expect(journalSql).toContain("only supports a full deposit refund");
+    expect(journalSql).toContain("platform_fee_recognition");
+    expect(journalSql).toContain("platform_fee_refund_obligation");
+    expect(journalSql).toContain("platform_fee_refund_completed");
+    expect(journalSql).toContain("rinovyx-platform-service-fee-7-percent-v1");
+    expect(journalSql).toContain("rinovyx platform service fee revenue");
+    expect(journalSql).toContain("rinovyx platform service fee refunds");
 
     const reversal = await admin.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.rinovyx_post_financial_batch(text,uuid,uuid,text,text,text,text,text,text,text,text,text,bigint,uuid)'::regprocedure) AS definition"

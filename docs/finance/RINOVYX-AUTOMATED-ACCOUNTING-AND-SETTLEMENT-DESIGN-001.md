@@ -224,3 +224,18 @@ Implement this as a forward-only migration after 128. Add immutable attestation 
 Required tests: verifier cannot self-approve; inactive or underprivileged staff are denied; stale/missing MFA is denied before mutation; buyer receipt alone cannot verify; exact amount/currency/account/reference mismatch is rejected; pending/reversed bank transactions are rejected; duplicate bank transaction IDs across declarations are rejected; cross-tenant selectors are impossible; replay returns the original result; concurrent approvals create one event, one journal batch and one notification; transaction rollback leaves none of those effects; private evidence references cannot be fetched publicly; and the full historical migration-upgrade suite passes.
 
 This is an implementation specification, not a claim that manual verification is already available. Until migration 129, its API/UI, real MFA provider acceptance, private evidence storage, PostgreSQL concurrency tests and independent review are complete, the V1 deposit must remain unverified and live-money collection/settlement disabled.
+
+## 2026-12-31 founder-approved V1 platform service-fee correction
+
+The previous buyer-deposit / delivery-gated seller-commission model is superseded for new V1 orders. The current immutable policy is `rinovyx-platform-service-fee-7-percent-v1`:
+
+- Buyer pays a 7% RINOVYX service fee directly to RINOVYX when registering the order.
+- Buyer pays the remaining 93% of the merchandise basis directly to the seller under their agreement. RINOVYX never books, holds, transfers or refunds this seller amount.
+- After the 7% receipt is independently verified, the platform fee is recognized immediately as RINOVYX revenue. It is not contingent on delivery or a two-hour confirmation.
+- A valid, platform-approved return reverses only the platform's 7% fee. The current V1 accounting migration accepts full platform-fee refunds only; partial platform-fee refunds fail closed.
+- Delivery method, timing and shipping cost are agreed directly by buyer and seller. RINOVYX sets no delivery deadline or automatic confirmation.
+- A wildcard 700-basis-point category rate applies to current and future categories. Historical order snapshots retain their original policy version and are not rewritten.
+
+Migration 133 adds the new journal operations and preserves the legacy accounting path for historical snapshots. It does not execute a bank transfer or refund. Refund dispatch, independently evidenced approval workflow, reconciliation, payment collection and public checkout activation remain release gates. Seller-facing contract acceptance also remains disabled until the separately required identity and legal-contract workflow is complete.
+
+**Acceptance evidence required:** exact-head unit and Browser E2E CI; PostgreSQL historical migration upgrade; RLS; direct journal balance and idempotency tests; actual ledger-trigger tests for fee recognition and platform-only refund; concurrency/replay tests; independent accounting/legal review. Passing code tests does not establish bank connectivity, live payment readiness or production certification.

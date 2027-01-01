@@ -119,7 +119,7 @@
   depositTermsTitle.id = "seller-deposit-terms-title";
   depositTermsHead.append(depositTermsTitle, create("span", "", "کارمزد خدمات ثبت سفارش ۷٪"));
   const depositTermsPanel = create("article", "panel seller-deposit-terms-panel");
-  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، بازارچه و ابزار بازاریابی RINA را در اختیار فروشنده می‌گذارد. خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. پس از تأیید دستی دریافت وجه، کارمزد درآمد رینوویکس است. زمان و روش تحویل با توافق مستقیم طرفین تعیین می‌شود و رینوویکس مهلت خودکار ندارد. نسخهٔ حقوقی و مالی منطبق با این مدل هنوز منتشر نشده؛ پذیرش شرایط تا انتشار آن غیرفعال است.");
+  const depositTermsIntro = create("p", "panel-sub", "رینوویکس پنل فروشندگی، ویترین، بازارچه و ابزار بازاریابی RINA را در اختیار فروشنده می‌گذارد. خریدار ۷٪ مبلغ مبنا را به‌عنوان کارمزد خدمات ثبت سفارش به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیم با فروشنده تسویه می‌کند. پس از تأیید دستی دریافت وجه، کارمزد درآمد رینوویکس است. زمان و روش تحویل با توافق مستقیم طرفین تعیین می‌شود و رینوویکس مهلت خودکار ندارد. نسخه جاری سیاست کارمزد ۷٪ بارگذاری شد. پذیرش الکترونیکی قرارداد تا تکمیل احراز هویت معتبر و انتشار قرارداد نهایی غیرفعال است.");
   const depositTermsStatus = create("p", "form-status", "برای مشاهده نسخه قرارداد، ابتدا یک فروشگاه انتخاب کنید.");
   depositTermsStatus.id = "seller-deposit-terms-status";
   depositTermsStatus.setAttribute("role", "status");
@@ -149,7 +149,7 @@
   receivingHead.append(receivingTitle, create("span", "", "پرداخت مستقیم ۹۳٪ هنگام تحویل"));
   const receivingPanel = create("article", "panel");
   receivingPanel.append(create("p", "panel-sub",
-    "در نسخه اول، خریدار ۷٪ بیعانه را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً هنگام تحویل به فروشنده پرداخت می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
+    "در نسخه اول، خریدار ۷٪ کارمزد خدمات را به رینوویکس می‌پردازد و ۹۳٪ باقی‌مانده را مستقیماً طبق توافق با فروشنده تسویه می‌کند. این بخش فقط روش دریافت مستقیم فروشنده را ثبت می‌کند؛ کیف پول یا انتقال بانکی خودکار وجود ندارد."));
   const receivingSettingsForm = create("form", "mvp-form");
   receivingSettingsForm.id = "seller-receiving-details-form";
   const methodLabel = create("label", "", "روش دریافت");
@@ -375,13 +375,13 @@
     void settingsRequest(tenantPath("/commission/policy")).then(result => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       const policy = result?.policy;
-      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-flat-7-percent-universal-categories-v6") {
+      if (!policy || typeof policy.termsText !== "string" || policy.version !== "rinovyx-platform-service-fee-7-percent-v1") {
         throw new Error("commission_policy_unavailable");
       }
       depositTermsBody.textContent = policy.termsText;
       setStatus(depositTermsStatus, policy.acceptedAt
         ? "پذیرش سیاست کارمزد خدمات ۷٪ برای این فروشگاه ثبت شده است."
-        : "نسخهٔ منطبق شرایط کارمزد خدمات هنوز منتشر نشده است؛ پذیرش فعلاً غیرفعال است.");
+        : "متن نسخه جاری کارمزد خدمات بارگذاری شد؛ پذیرش قرارداد مستقل پس از تکمیل احراز هویت فعال می‌شود.");
     }).catch(error => {
       if (generation !== settingsGeneration || activeTenantId !== tenantId) return;
       setStatus(depositTermsStatus, error?.message === "session_required"
