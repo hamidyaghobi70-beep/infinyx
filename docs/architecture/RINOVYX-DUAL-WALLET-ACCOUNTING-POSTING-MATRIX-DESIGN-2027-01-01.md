@@ -103,7 +103,7 @@ The exact credit account depends on the approved settlement mechanism and eviden
 
 Commission is calculated as:
 
-`commission = round(final_discounted_merchandise_minor_units × 7 / 100)`
+`commission = approved_rounding_policy(final_discounted_merchandise_minor_units × 7 / 100)`
 
 Tax and shipping are excluded. The calculation input must be the immutable, complete OFG-02 item-level net merchandise evidence, not client-submitted totals, gross merchandise or legacy subtotal-only snapshots.
 
@@ -114,7 +114,7 @@ A conceptual assessment posting is:
 | `seller_commission_receivable` | 140,000 | — |
 | `commission_assessment_counterpart` | — | 140,000 |
 
-**Open accounting decision:** the credit counterpart and revenue recognition point must be approved by finance/accounting. The product trigger is approved as seller acceptance; the accounting recognition treatment must still be aligned to the applicable accounting policy. The event must be assessed once per seller tenant/order.
+**Open accounting decisions:** the credit counterpart, revenue recognition point and exact minor-unit rounding rule must be approved by finance/accounting. The product commission rate and base are approved; the rounding mode is not specified in this design. The product trigger is approved as seller acceptance; the accounting recognition treatment must still be aligned to the applicable accounting policy. The event must be assessed once per seller tenant/order.
 
 ### 4.7 Commission reversal
 
@@ -179,6 +179,7 @@ Every future journal batch must enforce:
 ## 8. Approval checklist before migration
 
 - [ ] Approve exact credit-grant funding counterpart/account classification.
+- [ ] Approve commission rounding mode and test vectors for fractional minor-unit results.
 - [ ] Choose subledger-only versus GL-subaccount reservation representation.
 - [ ] Approve seller commission assessment counterpart and revenue-recognition treatment.
 - [ ] Approve buyer-debt recognition, credit application and write-off accounting.
