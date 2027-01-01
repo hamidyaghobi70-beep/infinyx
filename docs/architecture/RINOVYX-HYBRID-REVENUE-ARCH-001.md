@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — COMMISSION FUNDING/TRIGGER.** This future-release hybrid subscription architecture is not an approved V1 subscription offer. Its opening statement that the 7% marketplace commission is funded by a refundable buyer deposit after delivery is superseded. Current marketplace commission target is seller-paid at seller acceptance on final discounted merchandise value, excluding tax/shipping. Preserve the separation of subscription, AI usage and commission domains as a design principle, but do not reuse the old deposit funding or fulfillment/receipt trigger.
+
 > **FUTURE-RELEASE ARCHITECTURE — NOT THE CURRENT RINOVYX V1 REVENUE MODEL (2026-12-20).** Current V1 is commission-only: no mandatory seller subscription or paid entitlement plan. The only approved V1 marketplace revenue is the flat 7% commission settled from the refundable buyer deposit after successful delivery. This hybrid subscription architecture is retained for possible later evaluation; it does not authorize subscriptions, prices, paid features, billing, checkout or production activation.
 
 # RINOVYX — Hybrid Revenue & Subscription Architecture
