@@ -1,3 +1,5 @@
+> **JANUARY 2027 SUPERSESSION NOTICE — NO CURRENT SUSPENSION AUTHORIZATION.** This is a historical runtime design based on overdue seller commission statements and a legacy 24-hour clock. The January 2027 commission model is assessed at seller acceptance, but seller collection, due date, notices, arrears enforcement and suspension policy are not fully approved. No automatic or arrears-based store suspension is authorized. Do not activate this runtime; preserve restoration/security safeguards as historical design only. See draft [PR #429](https://github.com/hamidyaghobi70-beep/infinyx/pull/429).
+
 # RINOVYX — Merchant Suspension Runtime R0.1
 
 > **NOT IN CURRENT V1 — HISTORICAL RUNTIME DESIGN (2026-12-20).** This runtime is based on overdue seller commission statements. Current V1 settles the flat 7% commission from the buyer's refundable deposit only after buyer confirmation or expiry of the seller-notice 2-hour objection window without timely objection; a timely objection holds settlement. There is no 24-hour seller-remittance timer or automatic suspension process in current V1. Do not activate this runtime for V1.
