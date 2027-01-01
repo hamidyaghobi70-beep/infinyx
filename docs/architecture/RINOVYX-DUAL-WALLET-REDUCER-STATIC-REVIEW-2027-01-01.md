@@ -189,3 +189,10 @@ The latest source change tightens two reducer-level uniqueness scopes:
 Two adversarial tests were added for cross-order settlement-reference reuse and cross-assessment reversal-reference reuse. This is a valid strengthening of the pure reducer; persistent database uniqueness and source-reference governance remain required.
 
 Exact-head CI run `53158014402` is in progress at the time of this update. The earlier cancelled runs apply to earlier heads and must not be used to describe this head's result.
+
+
+## 17. Runtime payload validation review and syntax correction
+
+A newer PR #428 head added defensive runtime validation for malformed event payloads and unknown event types, with an adversarial test for null, unknown-type and non-string timestamp inputs. Static review caught a literal escaped newline in the commission-reversal validation expression that would have made the TypeScript source syntactically invalid.
+
+The malformed source line was corrected on the branch in commit `b4bd49eb415dd941de6f3591614b1e4fe6c75e2b`. The exact source line was re-fetched after the correction and now contains a normal line break. This correction must still be validated by CI on the new exact head; no runtime success is claimed from static inspection alone.
