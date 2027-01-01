@@ -227,7 +227,7 @@ A further exact-source pass confirms the old buyer-paid policy is still exposed 
 **Result:** current main does not implement the approved seller-paid commission-at-acceptance contract. It still exposes buyer-paid V6 policy acceptance and buyer-deposit checkout, while seller commission assessment is disabled. The future cutover must be a coordinated, versioned change across policy terms/acceptance, public checkout, order acceptance, immutable discounted-merchandise financial snapshots, commission assessment and ledger posting. Do not merely enable the existing 410-gated assessment route.
 
 
-## 13. Financial snapshot capability versus active order-confirmation consumer
+## 14. Financial snapshot capability versus active order-confirmation consumer
 
 A targeted source check distinguished the available OFG-02 schema from the path currently used by seller confirmation:
 
@@ -240,17 +240,17 @@ A targeted source check distinguished the available OFG-02 schema from the path 
 **Consequence:** OFG-02 is useful infrastructure, but its presence does not prove the active order-confirmation path is discount-aware. Before the approved 7% discounted-merchandise commission can be assessed at seller acceptance, the active path must invoke a validated, versioned calculation and persist the exact per-item discount allocations and completeness evidence. Unknown discount/tax/shipping values must not be silently converted to zero. The commission service must consume the trusted immutable net_merchandise_minor_units allocation, not a client-provided amount or a gross-before-discount policy snapshot.
 
 
-## 14. Identity provisioning and migration-runner confirmation
+## 15. Identity provisioning and migration-runner confirmation
 
 A follow-up source check closed two previously broad questions:
 
-### 14.1 OIDC login does not provision an unknown user
+### 15.1 OIDC login does not provision an unknown user
 
 The active OIDC BFF callback in `src/web/oidc-bff.ts` resolves the verified `(issuer, subject)` pair by querying an already-existing active `user_external_identities` row, active identity lifecycle and active account-security state. If no matching active internal user is found, authentication fails with `401 authentication_failed`. The callback does not create a new `users` row or auto-link a buyer.
 
 This is a safe existing-account authentication boundary, not a buyer onboarding or phone-verification flow. Buyer registration/provisioning and verified mobile linking need a separately governed workflow; do not weaken the OIDC callback into implicit account creation.
 
-### 14.2 Migration runner numbering contract
+### 15.2 Migration runner numbering contract
 
 The current `scripts/check-migrations.mjs`:
 - accepts migration filenames matching exactly three numeric prefix digits followed by an underscore and lowercase alphanumeric/underscore name;
@@ -263,7 +263,7 @@ The current main migration inventory contains prefix 201 as the highest numeric 
 The migration checker validates filename syntax/order and JavaScript syntax; it does not prove database semantic compatibility, data safety, migration idempotency or successful historical upgrade. Those remain separate CI and review gates.
 
 
-## 15. Exact active order-confirmation and commission source recheck
+## 16. Exact active order-confirmation and commission source recheck
 
 **Source refs on main at this audit:**  
 - `src/api/rinovyx-order-router.ts` blob `7f6252fdf856742ccd95aaf3cd9947363697b4ef`  
@@ -271,7 +271,7 @@ The migration checker validates filename syntax/order and JavaScript syntax; it 
 - `src/api/rinovyx-commission-router.ts` blob `d71e480993f9d927be6af656f3b59c8ff0ddd41c`  
 - `src/core/rinovyx-commission-terms.ts` blob `ee82353fa34216e3121ca719de839b94427f069d`
 
-### 15.1 Seller confirmation is still coupled to legacy deposit and subtotal-only scope
+### 16.1 Seller confirmation is still coupled to legacy deposit and subtotal-only scope
 
 For storefront orders, the active `POST /store/orders/:orderId/confirm` path in `rinovyx-order-router.ts`:
 - locks the draft order and checks legacy deposit snapshot/ledger events; if a deposit snapshot exists, confirmation requires the latest relevant deposit event to be `deposit_verified`;
@@ -285,7 +285,7 @@ The confirmation path does not call an OFG-02 discount evaluation/calculation se
 
 **Required cutover:** replace the legacy deposit gate and `confirmSubtotalOnly` acknowledgement only as part of an explicit checkout/order migration; resolve real discount, tax and shipping components from trusted server-side evidence; insert complete OFG-02 item/discount/charge evidence and immutable snapshot; then assess seller commission exactly once at seller acceptance. Unknown charge components must not be silently set to zero. Do not simply remove the deposit guard or change the version string.
 
-### 15.2 Existing policy V6 conflicts with the current approved commercial contract
+### 16.2 Existing policy V6 conflicts with the current approved commercial contract
 
 The current source text for `RINOVYX_COMMISSION_POLICY_V6_TERMS` is still a buyer-deposit / gross-before-discount policy:
 - its stated basis is merchandise price before separately recorded shipping and tax, and it says separate seller discounts are not active;
@@ -296,7 +296,7 @@ These clauses conflict with the current approved contract: seller-paid 7% commis
 
 The commission router's middleware returns 410 for commission policy read/accept and for commission assessment/remittance routes. Thus the V6 text and handlers remain in source but are not an active policy/assessment API. They must be marked superseded and reconciled before a replacement policy is exposed. Do not edit historical accepted policy evidence or rewrite old orders/assessments; introduce a new version with prospective effective date and explicit acceptance where legally/product-wise required.
 
-### 15.3 OFG-02 database evidence is stronger than its current consumer
+### 16.3 OFG-02 database evidence is stronger than its current consumer
 
 - Migration 047 defines immutable snapshot header and legacy compatibility validation.
 - Migration 048 adds item-level gross/discount/net allocations, discount evaluation and allocation evidence, charge components with known-zero/known-nonzero/not-applicable states, and calculation audit.
@@ -306,14 +306,14 @@ The commission router's middleware returns 410 for commission policy read/accept
 
 **Acceptance rule:** the new 7% assessment must consume a complete, immutable OFG-02 snapshot and sum `net_merchandise_minor_units` only; it must exclude tax, shipping and other charges and must not use gross-before-discount values or client-provided amounts. Seller acceptance, assessment, source event and outbox must be atomic and idempotent.
 
-### 15.4 Deprecated register action
+### 16.4 Deprecated register action
 
 The old buyer-paid deposit policy, deposit-gated storefront checkout, subtotal-only confirmation contract and fulfilled/receipt-based commission assessment must be tracked as **superseded / migration-required**, not deleted or described as current behavior. Historical deposits, snapshots, receipt records, policy acceptance evidence and commission assessments remain preserved until a separately reviewed data-retention and compatibility plan authorizes any cleanup.
 
 
-## 16. Historical wallet candidate and migration-lineage collision map
+## 17. Historical wallet candidate and migration-lineage collision map
 
-### 16.1 PR #365 is a different wallet product
+### 17.1 PR #365 is a different wallet product
 
 PR #365 (`integration/rinovyx-v1-staged-finance-20261222`, head `211f4c0b2891f70bec7773ce818c9a802f7a4098`) is a stale, divergent draft based on main SHA `3f22c5d04c765bb25bc2022ca0d6a71af4d10971`; current-main comparison reports 14 commits behind and a divergent history.
 
@@ -323,7 +323,7 @@ The old branch also defines NOLOGIN wallet/order-claim executor roles with `BYPA
 
 Its order-claim mechanism uses an order-specific public receipt-confirmation credential to bind an order to an authenticated buyer. That is not a buyer-owned verified-mobile registry and does not by itself settle mobile ownership, account recovery, recycled-number or multiple-identity disputes.
 
-### 16.2 Migration prefixes are branch-local and conflict
+### 17.2 Migration prefixes are branch-local and conflict
 
 Current main's migration inventory has 201 as the highest numeric prefix, but the inventory has a large gap after 132; absence of a prefix in main does not make a stale branch's proposal safe to adopt.
 
@@ -339,16 +339,16 @@ PR #365 and #381 both propose a different migration numbered 202. PR #365 and #4
 
 **Migration decision:** no wallet migration prefix is reserved yet. Before assigning one, reconcile the complete current-main migration inventory, all candidate migrations in PR #365/#381/#420/#421, the migration history in any target database, and the current migration checker. Never renumber already-applied migrations and never merge a stale branch just to inherit its sequence.
 
-### 16.3 Additional architecture document
+### 17.3 Additional architecture document
 
 PR #430 (`docs/rinovyx-dual-wallet-target-architecture-20270101`, head `6db5bc800c79bf5bb60a8290fbdedb6bc64819f2`) adds a concise target architecture ADR and implementation plan. It is draft and based on current main. It is complementary to this source-level dependency map, not evidence of implementation. Its unresolved buyer-credit capture trigger is retained as an explicit product decision; seller acceptance is already the commission assessment trigger, but must not be assumed to settle the separate credit-capture question.
 
 
-## 15. Order confirmation and OFG-02 active-path recheck
+## 18. Order confirmation and OFG-02 active-path recheck
 
 The current `main` source was re-opened after the initial wallet gap audit. The distinction is important: OFG-02 is not wholly absent; its calculation and immutable evidence foundations exist, but the active order-confirmation API does not use the complete calculation path.
 
-### 15.1 Existing OFG-02 foundations
+### 18.1 Existing OFG-02 foundations
 
 - `src/domain/rinovyx-order-financial-calculation.ts` contains a pure deterministic calculation kernel using integer `bigint` arithmetic, explicit calculation/discount policy versions, largest-remainder discount allocation, and explicit tax/shipping/other component evidence states. Unknown or conflicted components fail closed.
 - Migration 047 adds immutable order financial snapshot headers and a pre-confirmation requirement.
@@ -356,7 +356,7 @@ The current `main` source was re-opened after the initial wallet gap audit. The 
 - Migration 049 binds newly recorded receipts and commission assessments to snapshot/calculation provenance and validates OFG-02 commission basis against item-level net-merchandise allocations.
 - The historical OFG-02 implementation progress record reports successful typecheck/build and disposable PostgreSQL migration/integration runs for its bounded persistence work. It explicitly does not establish authenticated order-confirmation E2E integration, trusted production evidence sources, or live commission activation.
 
-### 15.2 Active confirmation route still writes legacy snapshots
+### 18.2 Active confirmation route still writes legacy snapshots
 
 The current `src/api/rinovyx-order-router.ts` confirmation transaction:
 - locks a draft order and checks the existing state-transition and inventory capabilities;
@@ -370,11 +370,11 @@ It does **not** call the OFG-02 deterministic calculation kernel or trusted evid
 
 Therefore, the active API's legacy snapshot must not be described as a complete OFG-02 snapshot. The kernel and migrations are foundations, not evidence that the live order flow uses them.
 
-### 15.3 Commercial comment drift
+### 18.3 Commercial comment drift
 
 The route's disabled `/payment-receipt` endpoint returns HTTP 410 with `seller_payment_receipt_not_in_v1`, which is fail-closed. Its adjacent source comment nevertheless says the V1 7% RINOVYX service fee is buyer-paid. That wording conflicts with the current approved seller-paid 7% commission contract and should be corrected in a dedicated source-cleanup change. This is a stale comment, not evidence that the disabled endpoint is active.
 
-### 15.4 Required cutover sequence
+### 18.4 Required cutover sequence
 
 1. Remove the storefront deposit verification dependency only as part of an authorized, tested checkout cutover; do not simply bypass the guard.
 2. Establish trusted, versioned discount and charge evidence sources and wire the pure calculation kernel through the trusted input adapter.
@@ -576,7 +576,7 @@ Before the approved 7% post-discount commission basis can be activated:
 No trusted production discount adapter or active OFG-02 persistence writer was found in this audit. Do not treat client-supplied discount/tax/shipping values as evidence and do not activate discounted-net commission until these gates pass.
 
 
-### 22.6 Migration 132 already retires the two-hour delivery automation on current main
+### 23.5 Migration 132 already retires the two-hour delivery automation on current main
 
 A follow-up inspection of the actual main-tree filename `migrations/132_rinovyx_retire_delivery_deadline_workflow.cjs` materially narrows the previous finding:
 
@@ -644,9 +644,9 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 **Disposition:** classify the worker source as REVIEW-REQUIRED / RETIRED-BEHAVIOR RESIDUAL, not as an active commission worker. Keep it and its tests until deployment manifests, environment process definitions and operational logs are checked. Then remove or explicitly mark the module deprecated in a separately reviewed code change, preserving historical migration and settlement evidence. Do not reconnect it to the new seller-acceptance commission flow.
 
 
-## 25. Buyer identity, guest order-intent and legacy deposit route — verified source trace (2027-01-01)
+## 26. Buyer identity, guest order-intent and legacy deposit route — verified source trace (2027-01-01)
 
-### 25.1 Canonical identity exists, but public guest buyers are tenant-local customers
+### 26.1 Canonical identity exists, but public guest buyers are tenant-local customers
 
 - Migration 004 creates global `users(id)` and immutable `user_external_identities(user_id, issuer, subject)`, unique by OIDC issuer + subject.
 - The OIDC BFF callback resolves an already-existing active external identity and active account. It does not create a buyer user or link a storefront phone number to an account.
@@ -659,7 +659,7 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 
 **Finding:** Guest storefront orders currently have a tenant-local customer identity and encrypted contact data, not a verified global buyer identity. The current OIDC login path requires an existing identity record; no production buyer-phone-to-global-account linking workflow was found. Do not auto-merge customer records or enforce global buyer debt against an unverified phone.
 
-### 25.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
+### 26.2 The old buyer-paid deposit flow is still reachable, although payment is not enabled
 
 - The public storefront page still renders legacy buyer-facing copy that says the buyer pays a 7% RINOVYX deposit/fee and pays the remaining 93% directly to the seller.
 - The public order-intent API accepts `storefront-deposit-v1` terms, requires a phone and address, encrypts the contact payload, then calls `public.rinovyx_submit_encrypted_deposit_order_intent`.
@@ -670,7 +670,7 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 
 **Finding:** The buyer-paid 7% deposit model is not merely historical text. A legacy public order-intent/deposit declaration workflow and platform-admin manual verification path remain wired and reachable. The storefront order-intent response labels payment `payment_not_enabled`, and there is no automated bank integration; nevertheless, a submitted declaration can be manually marked verified by authorized finance staff under fresh MFA. The new seller-paid commission model is not wired. This is a migration blocker: do not activate public checkout or commission assessment until a coordinated, versioned cutover replaces the legacy UI, order-intent contract, database function/ledger gates, seller confirmation guard and related acceptance records. Preserve existing orders, deposit declarations, ledger events and policy acceptances.
 
-### 25.3 Required global-buyer identity contract before wallet/debt activation
+### 26.3 Required global-buyer identity contract before wallet/debt activation
 
 1. Define a verified buyer phone credential with normalized E.164 value, verification event/provider reference, verified-at timestamp, revocation/change lifecycle and uniqueness policy.
 2. Require guest buyer phone verification before linking the guest order to a global `users.id`; do not trust the raw phone supplied in the order form.
@@ -682,9 +682,9 @@ The module source `src/core/rinovyx-financial-settlement-worker.ts` still polls 
 Until this contract exists, buyer credit, global wallet balance and buyer debt enforcement remain blocked for guest orders.
 
 
-## 26. Commission assessment and receipt call-graph audit — current main (2027-01-01)
+## 27. Commission assessment and receipt call-graph audit — current main (2027-01-01)
 
-### 26.1 Current commission assessment path is legacy and fail-closed
+### 27.1 Current commission assessment path is legacy and fail-closed
 
 - `src/core/rinovyx-commission-eligibility.ts` only marks an order eligible when status is `fulfilled`, `fulfilled_at` exists, and financial snapshot/calculation provenance exists. This is not the approved seller-acceptance trigger.
 - The commission router's middleware returns HTTP 410 for `POST /commission/orders/:orderId/assess` and the related legacy policy/remittance paths. The handler implementation remains below the guard but is unreachable through the guarded API path.
@@ -692,21 +692,21 @@ Until this contract exists, buyer credit, global wallet balance and buyer debt e
 - The seller `/store/orders/:orderId/payment-receipt` route returns HTTP 410. `src/core/rinovyx-order-payment-receipt-capability.ts` remains as a factory plus unit test, but repository-wide code search found no production import/registration; the order router does not accept or wire that capability port.
 - Migration 049's commission-assessment trigger requires immutable financial snapshot provenance and, for the legacy snapshot path, a matching full-payment receipt. For OFG-02 it also requires a receipt for the same snapshot and complete item-level net allocations. This database contract is still tied to the legacy receipt/fulfilled model and does not implement seller acceptance.
 
-### 26.2 Existing ledger is seller-tenant commission accounting, not the new wallet
+### 27.2 Existing ledger is seller-tenant commission accounting, not the new wallet
 
 - Migration 030 creates tenant-scoped commission assessments (unique per tenant/order), daily settlement statements/items, manual settlement payment submissions, suspensions and an append-only commission financial ledger.
 - Migration 033 creates tenant-scoped commission adjustments linked to a dispute and assessment, with approval/posting states and statement allocations. These are commission dispute adjustments, not buyer credit or seller redemption receivables.
 - Migration 121's journal batches are tenant/order scoped and retain the historical deposit/commission/refund operation vocabulary. It explicitly does not enable live payment or bank-transfer execution.
 - No current-main path was found that creates the approved global buyer-credit liability, seller redemption receivable, or the distinct seller commission debt as one integrated financial posting.
 
-### 26.3 Required replacement contract
+### 27.3 Required replacement contract
 
 The replacement must assess the seller-paid flat 7% exactly once in the seller's authenticated order-acceptance transaction, using the approved discounted merchandise net and excluding tax/shipping. It must be idempotent under concurrency and bind the immutable order snapshot, seller tenant, actor, acceptance event and policy version. It must not require a seller-submitted payment receipt, fulfilment, delivery confirmation or buyer receipt. The new dual-wallet ledger and existing tenant commission ledger must remain separate, with no automatic netting.
 
 Until the new assessment service, policy versioning, posting contract, tenant/global identity boundary, persistence and adversarial tests are implemented, do not activate commission collection or wallet posting.
 
 
-## 27. Manual deposit-review path and payment-state precision correction
+## 28. Manual deposit-review path and payment-state precision correction
 
 Migration 128's buyer declaration function explicitly says a declaration is not bank proof. It derives the expected amount and tenant from the immutable deposit snapshot, records `payment_reported`, and does not itself authorize `deposit_verified`.
 
@@ -722,7 +722,7 @@ The verification database function checks active staff/account/role permission, 
 **Cutover consequence:** when replacing the buyer-paid deposit model, explicitly retire or migrate the public declaration endpoint, platform-finance queue/verify/reject routes, permission keys, migration 131 functions, seller-confirmation `deposit_verified` guard and all historical declaration/ledger data. Preserve historical evidence and staff audit events. Do not reuse this deposit verifier as a mechanism to settle seller redemption receivables or buyer wallet liabilities.
 
 
-## 28. Persistent dual-wallet presence check — current main (2027-01-01)
+## 29. Persistent dual-wallet presence check — current main (2027-01-01)
 
 A targeted current-main source and migration search for buyer-wallet, buyer-credit-ledger/balance/grant and seller-redemption-receivable/settlement structures found no matching persistent schema or production posting path. The current main contains the historical tenant-scoped commission ledger (migrations 030/033) and deposit-era double-entry journal (migration 121), neither of which is the approved dual-wallet model.
 
