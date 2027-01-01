@@ -165,6 +165,24 @@ describe("RINOVYX dual-wallet projection core", () => {
       .toThrowError(new RinovyxDualWalletError("reservation_not_found"));
   });
 
+  it("rejects duplicate reservation IDs and release identity mismatches", () => {
+    const duplicateReservation: RinovyxWalletEvent[] = [
+      grant("grant-reservation-duplicate", "100"),
+      reserve("reserve-duplicate-a", "reservation-duplicate", "order-duplicate", "40"),
+      reserve("reserve-duplicate-b", "reservation-duplicate", "order-duplicate", "60")
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(duplicateReservation, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("duplicate_reservation"));
+
+    const wrongRelease: RinovyxWalletEvent[] = [
+      grant("grant-release-mismatch", "100"),
+      reserve("reserve-release-mismatch", "reservation-release-mismatch", "order-release", "100"),
+      release("release-mismatch", "reservation-release-mismatch", "order-release", "100", otherSeller)
+    ];
+    expect(() => rebuildRinovyxDualWalletSnapshot(wrongRelease, buyer, seller, currency))
+      .toThrowError(new RinovyxDualWalletError("reservation_identity_mismatch"));
+  });
+
   it("supports multiple reservations for one order without cross-consuming them", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-12", "100"),
