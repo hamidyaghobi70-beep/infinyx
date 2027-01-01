@@ -33,10 +33,10 @@ Release remains blocked until identity binding, persistence, accounting, authori
 
 - Migration 030 is a tenant-scoped commission and settlement ledger; it is not a cross-domain buyer/seller wallet.
 - Migration 033 provides commission adjustments and allocations, not buyer credit.
-- Migration 121 has append-only double-entry journal batches and lines with tenant/order foreign keys. It is tied to the legacy order/deposit/settlement model and does not represent a global buyer account.
-- Migration 132 retires selected delivery-deadline settlement behavior while preserving historical evidence.
-- Migration 047–049 provide immutable order financial snapshots and per-item gross/discount/net allocations, but the active seller-confirmation path still creates `legacy-subtotal-only-v1` snapshots with zero discount/tax/shipping fields. The existence of OFG-02 tables does not establish an active discount-aware consumer.
-- Current migration inventory includes migration 201. The next migration number must not be selected until the complete ordered inventory and migration runner behavior are rechecked immediately before implementation.
+- Current-main migration 121 defines append-only double-entry journal batches and lines with tenant/order foreign keys. It is tied to the legacy order/deposit/settlement model and does not represent a global buyer account; the staging lineage applied a different content variant under the same filename.
+- Current-main migration 132 retires selected delivery-deadline settlement behavior while preserving historical evidence. The populated Neon staging DB applied a different migration 132 (`unknown_attribution_order_intents`) and still retains a partially restricted buyer two-hour response workflow; do not assume main's retirement is present in staging.
+- Migrations 047–049 provide immutable order financial snapshots and per-item gross/discount/net allocations, but the active seller-confirmation path still creates `legacy-subtotal-only-v1` snapshots with zero discount/tax/shipping fields. The existence of OFG-02 tables does not establish an active discount-aware consumer.
+- Current main contains migration 201, but the staging lineage has multiple pending migration-201 candidates with conflicting names/content. The next migration number must not be selected until the complete migration lineage, file-content variants, database role grants and runner behavior are reconciled.
 
 ## 3. Target domain model
 
@@ -209,8 +209,8 @@ No persistence migration or customer-facing API should ship while any decision n
 | Area | Status |
 |---|---|
 | Global internal user identity | Existing OIDC/session identity; buyer mobile ownership not established |
-| Buyer wallet persistent ledger | Not implemented |
-| Seller wallet persistent receivable | Not implemented as dual wallet |
+| Buyer wallet persistent ledger | An older platform-fee-only buyer wallet schema exists in Neon staging but is empty and is not the approved merchandise-credit dual wallet |
+| Seller wallet persistent receivable | No seller receivable/payable table or account exists in staging; not implemented as dual wallet |
 | Reducer core | Partial pure projection in PR #428; not a ledger |
 | Buyer-to-order canonical binding | Not established in active order model |
 | RINOVYX grant source/idempotency | Reducer-level only; DB constraints absent |
@@ -285,3 +285,25 @@ The grant's debit account and recognition timing require accounting approval. Th
 5. Buyer direct cash payment is outside RINOVYX custody and must not be booked as RINOVYX cash received.
 6. Commission receivable and seller redemption payable remain separate accounts, statements and settlement processes.
 7. Every batch balances per currency; no cross-currency or implicit IRR/toman conversion is permitted.
+
+
+## 15. Live staging schema and migration-lineage blocker — verified read-only
+
+The populated Neon staging database is not on current main's migration lineage. It has 195 applied migration names through 199 and matches the filename sets in two unmerged candidate branches: PR #365's `integration/rinovyx-v1-staged-finance-20261222` and the separate `fix/rinovyx-v1-integration-candidate-20261226` branch. PR #365, PR #381, PR #382 and PR #388 remain Draft/open; none is merged to main.
+
+A full Git tree comparison shows:
+- Current main has 129 migration files; the staging ledger has 195 applied names.
+- 68 applied migration filenames are absent from current main.
+- Of the applied filenames that also exist in main, exactly seven files (039, 074, 078, 119, 121, 123 and 131) have different source blob SHAs; 120 applied files match main by both name and content.
+- The staging migration ledger stores filenames, not source checksums, so it cannot independently attest which SQL content variant was executed for those seven files.
+- Staging already applied `132_rinovyx_unknown_attribution_order_intents`; current main instead has `132_rinovyx_retire_delivery_deadline_workflow`. Pending migration 201 is also ambiguous: PR #365 uses the same filename as main but different content, while the separate `fix` candidate uses `201_rinovyx_runtime_oidc_session_acl`. Do not apply either branch's migrations by prefix assumption.
+
+The staging database contains an older buyer platform-fee-credit wallet and split fee-checkout schema (migrations 172–186), but all buyer wallet, ledger, reservation, checkout, journal, approval, remedy, deposit and seller-policy-acceptance counts are zero. Its four platform accounts are buyer credit liability, platform-fee cash clearing, platform-fee remedy expense and platform-fee revenue. No seller redemption receivable/payable account or seller wallet table exists. This schema is not a reusable implementation of the approved RINOVYX-funded merchandise credit + seller receivable model.
+
+The staging database also retains the buyer two-hour delivery-response function and an enabled delivery-settlement trigger; the automatic expiry worker is not executable by app/worker roles, but the buyer response function remains callable and still applies late-response outcomes. Current-main migration 132 has not been applied to this database.
+
+The intended restricted runtime role `rinovyx_runtime` lacks the web-session and OIDC identity/security table privileges required by `src/web/session-store.ts`. The `rinovyx_app` role is highly privileged (CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS and `neon_superuser` membership); no dedicated `rinovyx_migrator` role exists. Do not use the privileged identity for application traffic or run the migration workflow until a dedicated migration login and exact runtime ACLs are provisioned and verified.
+
+Render's live backend preview deploy is on a branch whose deployed commit contains migrations only through 110; the Neon staging DB is at 199. The service's environment-group/database mapping is not visible, so the two must not be assumed connected.
+
+**Implementation consequence:** Do not design a new migration number, reuse the legacy buyer-fee wallet tables, apply current-main migration 132/201, or switch the Render service to the staging database yet. First reconcile the applied migration lineage and source hashes, verify deployment/database mapping, provision least-privilege migration/runtime identities, and approve the forward-only migration plan. This section records read-only findings only; no database, deployment, branch or secret was changed.
