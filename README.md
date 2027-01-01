@@ -8,7 +8,7 @@ The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MAS
 
 ## Current RINOVYX V1 source of truth
 
-Read the current approved product/financial direction first. The January 2027 financial architecture is being reconciled in two **draft, unmerged** review artifacts: [PR #429 — deprecated register and dependency/gap audit](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430 — dual-wallet target architecture ADR](https://github.com/hamidyaghobi70-beep/infinyx/pull/430). These PRs document the approved target and current implementation gaps; they are not permission to activate financial operations.
+Read the current approved product/financial direction first. The January 2027 seller-commission architecture is being reconciled in two **draft, unmerged** review artifacts: [PR #429 — deprecated register and dependency/gap audit](https://github.com/hamidyaghobi70-beep/infinyx/pull/429) and [PR #430 — seller commission wallet target architecture ADR](https://github.com/hamidyaghobi70-beep/infinyx/pull/430). These PRs document the approved target and current implementation gaps; they are not permission to activate financial operations.
 
 - [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md) — consult only where not superseded by the January 2027 decisions.
 - [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md).
@@ -23,11 +23,13 @@ The December 2026 buyer-paid 7% deposit/fee, 93% seller remainder, eight-categor
 - Marketplace commission target: a flat **7% seller-paid commission**, assessed once when the seller accepts the order.
 - Commission base: final merchandise value after seller discounts; separately stated tax and shipping are excluded. The trusted discount-evidence and complete financial-snapshot integration is not yet implemented on current main, so the approved calculation is not yet live.
 - Buyer pays the seller directly under their agreement. RINOVYX does not collect or hold the buyer's merchandise payment and no payment gateway is enabled.
-- RINOVYX-funded buyer credit is a separate non-cash platform liability that may be used toward eligible merchandise value. The seller remains entitled to the full merchandise value and records a separate receivable from RINOVYX for redeemed credit. Seller settlement method/timing and seller-funded credit lifecycle remain unapproved; no payout automation or automatic netting is authorized.
+- The buyer wallet and buyer-credit feature are outside the current RM10 design and implementation scope. Do not expose buyer balances, credit reservations, redemptions or seller credit-redemption receivables in this release.
+- Each seller has a tenant-isolated commission wallet that only records commission assessed, verified payments/adjustments and outstanding commission owed to RINOVYX. It is not a cash or withdrawable wallet.
+- The maximum cumulative outstanding commission is **2,000,000 toman (20,000,000 IRR)** per seller tenant and currency. Reaching the cap suspends acceptance of new orders; an order that would push the projected balance above the cap cannot be accepted. Login, seller panel, wallet/history and existing-order access remain available. Reinstatement follows authorized payment verification and a balance below the cap.
 - The only active V1 AI assistant is the marketing assistant **RINA**. Buyer and seller companion assistants are outside V1.
 - V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
 - There is no RINOVYX-managed two-hour delivery deadline or automatic no-objection settlement workflow. Buyer/seller delivery arrangements remain between them, subject to applicable legal rights.
-- No live seller-commission collection, buyer-credit redemption settlement, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
+- No live seller-commission collection, payment confirmation without approved evidence, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
 
 ## Engineering baseline
 
