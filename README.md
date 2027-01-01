@@ -1,39 +1,57 @@
 # INFINYX / RINOVYX
 
-INFINYX is the repository and technical platform foundation. **RINOVYX** is the commerce product being built in this repository. The canonical product spelling is always `RINOVYX`; do not create a second repository for it.
+INFINYX is the repository and technical platform foundation. **RINOVYX** is the commerce and business-growth product built in this repository. The canonical product spelling is always `RINOVYX`. This is the single official project repository; do not create a parallel RINOVYX repository.
 
-## RINOVYX long-term ecosystem vision
+## Start here — RINOVYX Project Control Center
 
-The founder-approved [RINOVYX Master Ecosystem Roadmap](docs/product/RINOVYX-MASTER-ECOSYSTEM-ROADMAP.md) defines the ten permanent product pillars and the staged path toward a globally ready business-growth ecosystem. All ten pillars are strategic commitments; staged delivery does not mean any pillar is dropped. This roadmap does not override the current V1 product, finance, security, or release gates.
+**Before doing project work, read the [RINOVYX Project Control Center](docs/governance/RINOVYX-PROJECT-CONTROL-CENTER.md).**
 
-## Current RINOVYX V1 source of truth
+It is the central navigation and governance entry point for:
+- Current founder decisions and document authority.
+- V1 pilot and long-term Intelligence Core delivery tracks.
+- Product capabilities, architecture, security, finance and operations.
+- Branches, pull requests, migrations, tests and exact-head evidence.
+- Work status, dependencies, conflicts, blockers and next actions.
 
-Read these references first for product, finance, category, assistant and fulfilment decisions:
+The [2027-01-01 repository inventory snapshot](docs/governance/RINOVYX-REPOSITORY-INVENTORY-SNAPSHOT-2027-01-01.md) records the observed main tree, all branch names and all pull requests returned at that snapshot. It is not live; refresh it before branch deletion, merge or release decisions.
 
-1. [Canonical decision register and engineering audit](docs/audits/RINOVYX-V1-CANONICAL-DECISION-REGISTER-AND-ENGINEERING-AUDIT-2026-12-20.md)
-2. [Founder-approved current V1 model](docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md)
-3. [Three mandatory assistant contract](docs/product/rinovyx-v1-three-assistants-contract.md)
-4. [Buyer deposit and commission reconciliation engineering contract](docs/architecture/RINOVYX-V1-COMMISSION-REVENUE-RECONCILIATION-CONTRACT.md)
-5. [Buyer deposit terms draft](docs/legal/RINOVYX-V1-BUYER-DEPOSIT-TERMS-DRAFT.md) and [seller deposit terms draft](docs/legal/RINOVYX-V1-SELLER-DEPOSIT-TERMS-DRAFT.md)
-6. [Master requirements and decisions](docs/rinovyx/RINOVYX-MASTER-REQUIREMENTS-AND-DECISIONS.md)
-7. [Official brand/logo standard](docs/rinovyx/RINOVYX-OFFICIAL-LOGO-STANDARD.md)
-8. [Historical integrated execution tracker](docs/audits/RINOVYX-V1-INTEGRATED-EXECUTION-TRACKER.md) — dated 2026-12-13; use only as historical evidence.
-9. [Implementation PR #337](https://github.com/hamidyaghobi70-beep/infinyx/pull/337)
+## Current delivery direction
 
-When an older document conflicts with these current references, treat it as historical only. Do not revive superseded commission, service-fee, category, assistant or fulfilment rules. Preserve historical decision records and mark them clearly as superseded.
+RINOVYX has two coordinated tracks:
 
-Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery objection state machine](https://github.com/hamidyaghobi70-beep/infinyx/issues/338), [Issue #339 — contact disclosure, delivery and shipping terms](https://github.com/hamidyaghobi70-beep/infinyx/issues/339), and [Issue #340 — 30-day attribution vs 30-minute proof token](https://github.com/hamidyaghobi70-beep/infinyx/issues/340).
+1. **V1 pilot — immediate priority:** seller panel, seller-owned storefront, catalogue, marketplace discovery, identity, order lifecycle and essential financial/operational correctness for a ten-store pilot.
+2. **RINOVYX Intelligence Core — long-term architecture:** trusted business data, business context, analytics, opportunity detection, explainable decisions, permissioned actions and measured learning.
 
-## RINOVYX V1 — approved product baseline
+The Intelligence Core must not delay the V1 pilot. Introduce shared foundations incrementally when they improve V1 correctness, security, observability or future integration readiness. The architecture proposal is documented in [RINOVYX Intelligence Core Reference Architecture](docs/architecture/RINOVYX-INTELLIGENCE-CORE-REFERENCE-ARCHITECTURE.md).
 
-- Launch objective: the ten-store pilot (`مسیر ۱۰ فروشگاه`) with small, home-based and online sellers.
-- Seller panel, store creation and basic storefront are free in V1; there is no mandatory seller subscription or paid plan in V1. Marketplace revenue is a flat **7% commission**.
-- Exactly eight top-level product categories are enabled; all use the same 7% rate.
-- Buyer pays a 7% refundable deposit when initiating purchase. It remains a liability until successful completion; after success it settles the seller's 7% commission. The remaining 93% is paid directly to the seller.
-- Seller delivery notice starts a **2-hour buyer confirmation/objection window**. A seller notice alone is not proof of successful delivery. A timely objection pauses deposit release. Statutory consumer rights remain separate.
-- Three assistants are mandatory and separate: seller assistant, buyer assistant and marketing assistant (Rina).
-- V1 is Persian-only and RTL. The initial seller catalogue limit is 50 products; growth to 100 requires review.
-- No live deposit collection, refund execution, bank reconciliation, production migration, merge, release or deployment is authorized by this README or by a green CI run.
+## Current founder-approved decisions — read the Control Center first
+
+The repository contains older V1 documents and PRs with historical buyer-paid fee, deposit, product-cap and assistant-scope assumptions. Some have not yet been reconciled to newer founder decisions. Do not implement a stale rule merely because it appears in a document on `main`.
+
+The current decision direction includes:
+- Free seller panel, seller store and basic marketplace presence.
+- No commercial product-count cap; reasonable technical resource and abuse limits remain.
+- Fixed 7% seller commission on discounted final merchandise value, excluding tax and shipping, assessed as seller debt when the seller accepts the order.
+- Global RINOVYX buyer identity and separate buyer/seller wallets backed by an auditable central double-entry ledger.
+- Buyer debt enforcement only after independent RINOVYX review; debt blocks new orders, not account/history/dispute access.
+- Separate RINA Seller and RINA Marketplace data scopes and product roles.
+
+See the Control Center and the linked current decision/contract PRs for exact scope, status and unresolved implementation work. Documentation approval does not mean code, tests, migration execution or production activation is complete.
+
+## Repository structure
+
+- `src/api/` — HTTP/API routes.
+- `src/core/` — application and domain capabilities.
+- `src/domain/` — domain calculations and models.
+- `src/persistence/`, `src/storage/` — persistence and storage adapters.
+- `src/security/` — security and authorization controls.
+- `src/agent/` — agent-related implementation; verify actual wiring and scope.
+- `migrations/` — forward database migrations.
+- `test/` — unit, API, integration, persistence, security and domain tests.
+- `docs/` — product, architecture, finance, legal, security, operations and governance artifacts.
+- `.github/workflows/` — CI and automation definitions.
+
+The current main-branch inventory snapshot observed 803 tracked files, 129 migration files (highest numbered migration 201) and 11 GitHub Actions workflows. File presence does not prove runtime wiring or database application.
 
 ## Engineering baseline
 
@@ -41,7 +59,8 @@ Open implementation/founder-decision blockers: [Issue #338 — 2-hour delivery o
 - Tests: Vitest, Supertest, PostgreSQL integration/RLS and browser E2E where configured.
 - Database changes are forward-only migrations and must be tested from the supported historical baseline.
 - Financial events must be immutable, auditable and idempotent. Money calculations use integer minor units and server-side snapshots.
-- Public checkout and AI provider activation remain fail-closed until their explicit release gates are satisfied.
+- Authentication, authorization and tenant isolation must be verified for the exact application path and environment.
+- AI provider and agent activation must respect explicit scopes, consent, quotas, cost limits and fail-closed behavior.
 
 ## Local development
 
@@ -60,25 +79,19 @@ Copy `.env.example` to `.env` only for local configuration. Never commit credent
 ## Repository governance
 
 - The sole project repository is `hamidyaghobi70-beep/infinyx`.
-- Work on RINOVYX V1 must stay on the reviewed feature branch/PR path.
+- Before starting work, search existing branches and PRs; avoid duplicate workstreams.
+- Every change must be tied to a reviewed base SHA, a branch/PR and an acceptance criterion.
 - CI success is evidence for the exact tested commit only; it is not permission to merge or deploy.
-- Never run a production migration, enable real-money payment, merge, release or deploy without the founder's explicit approval.
-
-## Architecture and security references
-
-- [Architecture overview](docs/architecture/overview.md)
-- [Module boundaries](docs/architecture/module-boundaries.md)
-- [Security baseline](docs/security/security-baseline.md)
-- [Policy cancellation and runtime containment](docs/security/policy-cancellation-runtime-containment.md)
-- [Private Alpha v0.1.0 scope and restrictions](docs/releases/private-alpha-v0.1.0.md)
+- Preserve historical documents and branches until unique work and dependencies have been reviewed.
+- Never run a production migration, enable real-money payment, merge, release or deploy without the required founder approval and documented evidence gates.
+- Do not claim a capability is implemented or verified from a design document, UI mock or migration file alone.
 
 ## Platform security and deployment limitations
 
-RINOVYX V1 is under active development and is not approved for production financial operations. A successful CI run validates only the tested commit; it does not establish legal, banking, operational or production readiness.
+RINOVYX is under active development. Repository code and successful CI do not, by themselves, establish legal, banking, operational or production readiness.
 
 The repository also contains the INFINYX policy/runtime foundation. Its default policy denies requests and does not configure an evaluator. The in-process `FailClosedPolicyEngine` validates and snapshots requests, but cancellation is cooperative: a delegate that ignores `AbortSignal` may continue running. `ProcessIsolatedPolicyEngine` runs policy code in a separate Node.js child process and can require confirmed process termination before accepting an Allow decision. This is a process boundary, not an operating-system sandbox; filesystem, network, identity and resource restrictions still require deployment-level controls and independent security review.
 
 Do not expose an unreviewed runtime to the public internet or use this starter policy runtime for sensitive/production workloads. Authentication, authorization, tenant isolation, durable audit, secret management and deployment controls must be verified for the exact deployed application and environment.
 
 Financial operations, payment collection, refunds, bank reconciliation, privileged module execution and unrestricted external API access remain fail-closed until their documented gates are met. Never commit credentials, private keys, bank secrets, OTPs, personal identity data or production connection strings.
-
