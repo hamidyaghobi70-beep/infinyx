@@ -3,7 +3,7 @@ export type RinovyxWalletEvent =
   | { readonly type: "buyer_credit_reserved"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
   | { readonly type: "buyer_credit_redeemed"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
   | { readonly type: "buyer_credit_released"; readonly eventId: string; readonly idempotencyKey: string; readonly reservationId: string; readonly buyerUserId: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
-  | { readonly type: "buyer_debt_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly creditAppliedMinorUnits: string; readonly caseId: string; readonly occurredAt: string }
+  | { readonly type: "buyer_debt_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly caseId: string; readonly occurredAt: string }
   | { readonly type: "buyer_debt_settled"; readonly eventId: string; readonly idempotencyKey: string; readonly buyerUserId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly settlementReference: string; readonly occurredAt: string }
   | { readonly type: "seller_commission_assessed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly occurredAt: string }
   | { readonly type: "seller_commission_reversed"; readonly eventId: string; readonly idempotencyKey: string; readonly sellerTenantId: string; readonly orderId: string; readonly currencyCode: string; readonly amountMinorUnits: string; readonly originalAssessmentEventId: string; readonly reversalReference: string; readonly occurredAt: string }
@@ -78,7 +78,6 @@ function validate(event: RinovyxWalletEvent): void {
   }
   if (event.type === "buyer_debt_assessed") {
     if (typeof event.caseId !== "string" || !IDENTIFIER.test(event.caseId)) fail();
-    nonNegativeAmount(event.creditAppliedMinorUnits);
   }
   if (event.type === "buyer_debt_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
   if (event.type === "seller_redemption_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
@@ -203,10 +202,9 @@ export function rebuildRinovyxDualWalletSnapshot(
           const caseKey = JSON.stringify([event.buyerUserId, event.caseId]);
           if (buyerDebtCases.has(caseKey)) throw new RinovyxDualWalletError("duplicate_buyer_debt_case");
           buyerDebtCases.add(caseKey);
-          const applied = nonNegativeAmount(event.creditAppliedMinorUnits);
-          if (applied > value) throw new RinovyxDualWalletError("buyer_debt_credit_application_exceeds_debt");
-          if (available < applied) throw new RinovyxDualWalletError("buyer_credit_insufficient");
-          available -= applied; buyerDebt += value - applied;
+          // Debt assessment never consumes buyer credit. Credit remains available
+          // for the separately governed new-order eligibility calculation.
+          buyerDebt += value;
         }
         break;
       case "buyer_debt_settled":
