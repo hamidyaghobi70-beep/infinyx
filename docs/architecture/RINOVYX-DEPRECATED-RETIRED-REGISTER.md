@@ -15,7 +15,19 @@ This register separates the current product contract from historical implementat
 - **HISTORICAL-DEPENDENCY:** Old schema/data still referenced for audit, reconciliation, or compatibility; do not remove without a dedicated data/dependency plan.
 - **REVIEW-REQUIRED:** Evidence suggests conflict or staleness, but retirement is not proven. Do not delete or disable based on this register alone.
 
-## Current authoritative direction
+## Current authoritative direction — founder update 2027-01-02
+
+1. RM10 contains exactly one wallet: a seller-tenant commission wallet. The buyer wallet, buyer credit, buyer reservations/capture, buyer debt and seller credit-redemption payable are excluded from current design and implementation.
+2. The seller wallet is an auditable commission account, not a cash wallet. It displays commission assessed, verified payments/adjustments and outstanding commission; it does not hold funds or provide withdrawal, transfer or redemption.
+3. Commission is 7% of final discounted merchandise value, excluding separately stated tax and shipping, assessed once when the seller accepts the order.
+4. The maximum cumulative outstanding commission balance is 2,000,000 toman (20,000,000 IRR) per seller tenant and currency. Acceptance must be blocked if the projected balance would exceed the cap; reaching exactly the cap suspends further new-order acceptance.
+5. Suspension blocks new order acceptance only. Login, seller panel, wallet/history, existing orders and order follow-up remain accessible. Reinstatement follows an authorized, evidenced payment confirmation and a balance below the cap.
+6. Buyer merchandise payments remain direct between buyer and seller. RINOVYX does not verify bank transfers, custody buyer merchandise funds, automate seller commission debit or automate payouts.
+7. Payment confirmation workflow, currency rounding, adjustment/waiver authority and post-acceptance cancellation/reversal rules remain release blockers; no payment may be marked settled without authorized evidence.
+
+The seller-only target ADR is PR #430 (Draft, open, unmerged). The detailed source audit and RM10 release boundary are in PR #429. These documents do not authorize runtime financial activation. Earlier dual-wallet statements below are historical/superseded for RM10.
+
+## Historical direction snapshot — superseded for RM10
 
 1. Seller store/panel remains free; RINOVYX revenue is seller commission, not a buyer-paid platform service fee.
 2. Commission is 7% of discounted merchandise value, excluding tax and shipping, assessed once at seller acceptance. The authoritative source must be reconciled with the current commission implementation before activation.
