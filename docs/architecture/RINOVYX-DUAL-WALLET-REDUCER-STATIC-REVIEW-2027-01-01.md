@@ -174,3 +174,18 @@ Two adversarial tests were added:
 This remains reducer-level validation only. The production database must enforce equivalent unique constraints in the correct tenant scope and must bind evidence references to authenticated/authorized finance operations. External evidence authenticity and one-to-many allocation rules are not established by the reducer.
 
 **CI:** the previous workflow run `53157397533` is for an earlier head and does not validate `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`. No new exact-head run had appeared at the time of this update.
+
+
+## 16. Latest source correction: settlement/reversal reference uniqueness
+
+**Latest observed PR #428 head:** `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`  
+**Source blob:** `94614c1d3a4a707d248fe647c18ef956a15d43a4`  
+**Test blob:** `12757f7178c8bcdfb9e7d1fd75a13467003f6ddb`
+
+The latest source change tightens two reducer-level uniqueness scopes:
+- Seller redemption settlement references are unique per seller tenant, not merely per seller/order. Reusing one bank/evidence reference across two orders is rejected.
+- Commission reversal references are unique per seller tenant, not merely per original assessment. Reusing one return/case reference across separate assessments is rejected.
+
+Two adversarial tests were added for cross-order settlement-reference reuse and cross-assessment reversal-reference reuse. This is a valid strengthening of the pure reducer; persistent database uniqueness and source-reference governance remain required.
+
+Exact-head CI run `53158014402` is in progress at the time of this update. The earlier cancelled runs apply to earlier heads and must not be used to describe this head's result.
