@@ -114,7 +114,7 @@ No migration or API should implement behavior that depends on one of these unres
 - The active seller-confirmation path still writes a `legacy-subtotal-only-v1` snapshot with zero discount/tax/shipping fields.
 - No buyer-owned verified-mobile registry or secure guest-order linking flow has been established.
 - PR #365's unmerged wallet is a buyer-platform-fee credit model, not this merchandise-purchase credit / seller-receivable model.
-- Open PRs reuse migration prefixes 202–205 across divergent branches. No next migration number is selected.
+- Open PRs reuse migration prefixes 082, 132, 133, 134, 201, 202, 203, 204 and 205 across divergent branches. No next migration number is selected.
 
 These blockers and source evidence are documented in PR #429. They must be reconciled before persistence implementation.
 
