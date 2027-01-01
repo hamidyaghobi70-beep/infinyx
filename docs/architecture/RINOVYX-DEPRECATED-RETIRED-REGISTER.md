@@ -118,11 +118,11 @@ The current storefront form requires phone and full delivery address at order-in
 
 **Component:** Public storefront `storefront-deposit-v1` order-intent and deposit-declaration routes, backed by migrations 108/109.
 
-**Status:** ACTIVE LEGACY COMPATIBILITY PATH / CUTOVER BLOCKER. Real payment is disabled, but order-intent and declaration endpoints remain reachable.
+**Status:** ACTIVE LEGACY COMPATIBILITY PATH / CUTOVER BLOCKER. The storefront order-intent response says `payment_not_enabled` and no automated bank integration exists, but the declaration endpoint and platform-admin manual verification/rejection routes remain reachable.
 
 **Approved replacement:** Seller-paid flat 7% on discounted merchandise net at seller acceptance; buyer pays seller directly under separately approved order terms.
 
-**Current behavior:** The storefront still accepts legacy deposit terms and returns a 7% deposit quote/order intent. The declaration endpoint records a pending bank-verification state. Seller confirmation still gates on `deposit_verified` when a legacy deposit snapshot exists.
+**Current behavior:** The storefront still accepts legacy deposit terms and returns a 7% deposit quote/order intent. The buyer declaration endpoint records `payment_reported` and returns a pending state; migration 131 plus the mounted platform-finance router let authorized staff manually verify/reject under permission checks and fresh MFA. Manual admin verification appends `deposit_verified` without fabricated bank transaction evidence. Seller confirmation still gates on `deposit_verified` when a legacy deposit snapshot exists.
 
 **Data preservation:** Preserve existing order intents, deposit snapshots, declarations, ledger events and seller acceptances. Do not re-enable real buyer deposits. Retire/replace only through coordinated versioned UI/API/DB/order-confirmation cutover with migration and historical-data reconciliation.
 
@@ -136,3 +136,10 @@ Current-main commission eligibility still requires `fulfilled`, `fulfilled_at` a
 Migrations 030/033 remain tenant-scoped commission assessment, settlement, dispute-adjustment and ledger structures. They are not a global buyer wallet or seller redemption-receivable ledger. Migration 121 is historical deposit/commission/refund journal infrastructure and does not enable live payments.
 
 **Disposition:** no active seller-acceptance commission assessment/posting path exists in current main. Do not activate the approved 7% until the new idempotent acceptance transaction, discounted-net source, immutable provenance and dual-wallet accounting integration are implemented and tested. Keep old receipt/commission history intact.
+
+
+## 16. Manual legacy deposit review — active administrative dependency
+
+Migration 131 and `src/api/platform-finance-router.ts` implement an active manual review queue for buyer deposit declarations. The authenticated router mounts this under `/platform`, and server configuration supplies the finance MFA policy. Read, verify and reject are distinct permissions; verify/reject require fresh finance MFA. Manual verification checks the declared amount against the immutable deposit snapshot and requires a buyer payment-report event, then appends an admin-actor `deposit_verified` event and security audit record without claiming bank-provider evidence.
+
+This is not an automated bank integration, but it is more than a historical schema artifact. Include these routes, permission keys, database functions, seller-confirmation guards and historical events in the coordinated cutover. Do not reuse the legacy deposit review path for the new seller redemption receivable or buyer credit ledger.
