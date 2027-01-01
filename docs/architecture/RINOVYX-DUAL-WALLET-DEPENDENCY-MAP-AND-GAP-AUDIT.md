@@ -574,3 +574,14 @@ Before the approved 7% post-discount commission basis can be activated:
 - reconcile the OFG-02 payable result with order confirmation, payment-receipt, commission, refund and reporting consumers. The current payment-receipt path reads legacy `orders.total_minor_units`; the OFG-02 contract expressly says downstream consumers must not silently switch to the new snapshot values.
 
 No trusted production discount adapter or active OFG-02 persistence writer was found in this audit. Do not treat client-supplied discount/tax/shipping values as evidence and do not activate discounted-net commission until these gates pass.
+
+
+### 22.6 Migration 132 already retires the two-hour delivery automation on current main
+
+A follow-up inspection of the actual main-tree filename `migrations/132_rinovyx_retire_delivery_deadline_workflow.cjs` materially narrows the previous finding:
+
+- Migration 124 introduced the two-hour no-objection workflow and delivery-triggered commission settlement.
+- Migration 132 is present on current `main` and explicitly retires that automation: it revokes application/worker entry points, removes the delivery-settlement trigger, drops the transition trigger function, replaces the old auto-confirm routine with a fail-closed no-op returning zero, and replaces the old settlement routine with a fail-closed no-op returning false.
+- Migration 132 preserves historical workflow rows and immutable events. It explicitly states delivery method/timing are agreed directly by buyer and seller and are outside RINOVYX deadline control.
+- Therefore, do **not** describe the two-hour automation as currently active on a database that has applied migration 132. The V6 terms source still contains the old two-hour text, but the current migration chain has a later retirement migration. Confirm the deployed database's applied migration level before asserting runtime state in any environment.
+- This is a good example of why a deprecation register must distinguish historical migration code, current schema/function state, and deployed environment state. Migration 132 retires the deadline workflow; it does not by itself replace the old buyer-paid deposit/commission financial model with the approved seller-paid-at-acceptance model.
