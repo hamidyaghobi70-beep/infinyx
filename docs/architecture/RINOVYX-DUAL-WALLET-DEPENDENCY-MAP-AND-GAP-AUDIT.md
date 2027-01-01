@@ -987,7 +987,7 @@ A targeted search of current-main API and domain source distinguishes the existi
 **Finding:** Do not reuse seller commission dispute, daily settlement, arrears or merchant suspension objects for buyer debt. The approved buyer-debt process needs its own platform-global buyer identity, independently reviewed case/evidence, immutable debt event, appeal/settlement history and order-creation gate. When a confirmed buyer debt exceeds usable credit, only new order creation should be blocked; account login, wallet, order history and existing case/appeal access remain available. No buyer-debt enforcement is implemented in current main.
 
 
-## 40. Buyer-debt enforcement has no safe current order-entry hook
+## 44. Buyer-debt enforcement has no safe current order-entry hook
 
 Current order-entry routes have different actors and identities:
 
