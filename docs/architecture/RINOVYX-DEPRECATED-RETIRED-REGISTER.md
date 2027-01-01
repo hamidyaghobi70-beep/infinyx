@@ -348,3 +348,12 @@ Migration 049's `validate_rinovyx_commission_assessment_snapshot()` requires a m
 **Status:** LEGACY COMPATIBILITY CONSTRAINT / CUTOVER BLOCKER. It is not an active commission path because seller receipt and commission assessment routes are fail-closed, but it cannot be reused unchanged for the approved seller-acceptance trigger. The buyer may pay the seller after acceptance, and buyer-to-seller receipt evidence is not the seller's commission assessment trigger. Do not fabricate a receipt to pass this guard.
 
 **Replacement:** a separately versioned assessment validator must require the complete immutable discounted-merchandise snapshot, item-level net reconciliation, tenant/order binding, approved 7% policy, unique assessment and atomic balanced journal, without requiring buyer-to-seller payment receipt. Preserve historical receipt/assessment rows and existing migration source; use a forward-only reviewed cutover.
+
+
+## 34. Migration 049 commission assessment receipt prerequisite — incompatible legacy dependency
+
+**Status:** LEGACY CONSUMER CONTRACT / CUTOVER BLOCKER, NOT ACTIVE V1 COMMISSION COLLECTION. The current database validator for new commission assessments requires a matching full buyer-to-seller order-payment receipt, including for complete OFG-02 snapshots. The approved seller-paid 7% commission is assessed once at seller acceptance; it must not wait for buyer payment or fabricate a buyer receipt. Current seller receipt and commission assessment routes are fail-closed, so this is a future compatibility blocker rather than an active posting path.
+
+**Replacement:** a versioned seller-acceptance commission assessment validator requiring complete immutable discounted-merchandise snapshot, per-item net reconciliation, seller tenant/order identity, approved commission policy version, once-only assessment and atomic balanced journal, without buyer-to-seller payment receipt as a prerequisite.
+
+**Preservation:** retain historical receipts and assessment evidence unchanged. Buyer-to-seller payment evidence, if retained, remains a separate operational record and must not be reused as the commission trigger.
