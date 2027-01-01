@@ -159,3 +159,18 @@ Do not label this exact head fully green. A rerun of only the cancelled macOS jo
 ## 15. New PR #428 head observed after the cancelled run
 
 A newer PR #428 head was subsequently observed: `adf7cdacf1b192ecd064f8922a87bb4d5c86157c`. The reducer source blob remains `a0850fb4ccbb4a743cc6e1d596c5ac1521e983cd`; the test blob is now `0d65895520b52caf014b0075a1f95f69e8eed0d7`. This is a newer test-only change relative to the reviewed source snapshot. The exact-head CI run is `53157675585` and is currently in progress; do not apply the prior run's cancelled result to this newer head, and do not claim the new head is green until all jobs finish.
+
+
+## 14. Follow-up review — seller-wide business reference uniqueness
+
+**Reviewed reducer head:** `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`
+
+A further idempotency edge case was identified and corrected: seller redemption settlement references and seller commission reversal references are now scoped to the seller tenant, not to an individual order or assessment. This prevents the same external settlement proof or reversal case reference from being reused on a different order while appearing unique.
+
+Two adversarial tests were added:
+- Reusing one seller settlement reference across two orders is rejected.
+- Reusing one seller reversal reference across two commission assessments is rejected.
+
+This remains reducer-level validation only. The production database must enforce equivalent unique constraints in the correct tenant scope and must bind evidence references to authenticated/authorized finance operations. External evidence authenticity and one-to-many allocation rules are not established by the reducer.
+
+**CI:** the previous workflow run `53157397533` is for an earlier head and does not validate `560c2a8c75a9b8d491a58dab43cd47cfcccd0a34`. No new exact-head run had appeared at the time of this update.
