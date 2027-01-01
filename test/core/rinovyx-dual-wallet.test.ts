@@ -72,25 +72,25 @@ describe("RINOVYX dual-wallet projection core", () => {
       .toMatchObject({ sellerCreditRedemptionReceivableMinorUnits: "100000" });
   });
 
-  it("projects caller-supplied credit application and blocks new orders on residual debt", () => {
+  it("keeps buyer credit untouched when debt is assessed and blocks new orders", () => {
     const events: RinovyxWalletEvent[] = [
       grant("grant-3", "100000"),
       event({ type: "buyer_debt_assessed", eventId: "debt-1", idempotencyKey: "debt-1",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "250000",
-        creditAppliedMinorUnits: "100000", caseId: "case-1", occurredAt: at })
+        caseId: "case-1", occurredAt: at })
     ];
     expect(rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency)).toMatchObject({
-      buyerCreditAvailableMinorUnits: "0",
-      buyerAssessedDebtMinorUnits: "150000",
+      buyerCreditAvailableMinorUnits: "100000",
+      buyerAssessedDebtMinorUnits: "250000",
       newOrdersBlocked: true
     });
   });
 
-  it("allows a zero credit application without converting it into a wallet debit", () => {
+  it("records assessed debt without requiring or applying buyer credit", () => {
     const events: RinovyxWalletEvent[] = [
       event({ type: "buyer_debt_assessed", eventId: "debt-2", idempotencyKey: "debt-2",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10000",
-        creditAppliedMinorUnits: "0", caseId: "case-2", occurredAt: at })
+        caseId: "case-2", occurredAt: at })
     ];
     expect(rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency).buyerAssessedDebtMinorUnits).toBe("10000");
   });
@@ -202,10 +202,10 @@ describe("RINOVYX dual-wallet projection core", () => {
     const duplicateCase: RinovyxWalletEvent[] = [
       event({ type: "buyer_debt_assessed", eventId: "debt-a", idempotencyKey: "debt-a",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10",
-        creditAppliedMinorUnits: "0", caseId: "case-duplicate", occurredAt: at }),
+        caseId: "case-duplicate", occurredAt: at }),
       event({ type: "buyer_debt_assessed", eventId: "debt-b", idempotencyKey: "debt-b",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10",
-        creditAppliedMinorUnits: "0", caseId: "case-duplicate", occurredAt: at })
+        caseId: "case-duplicate", occurredAt: at })
     ];
     expect(() => rebuildRinovyxDualWalletSnapshot(duplicateCase, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("duplicate_buyer_debt_case"));
@@ -213,7 +213,7 @@ describe("RINOVYX dual-wallet projection core", () => {
     const duplicateSettlement: RinovyxWalletEvent[] = [
       event({ type: "buyer_debt_assessed", eventId: "debt-c", idempotencyKey: "debt-c",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "20",
-        creditAppliedMinorUnits: "0", caseId: "case-settle", occurredAt: at }),
+        caseId: "case-settle", occurredAt: at }),
       event({ type: "buyer_debt_settled", eventId: "debt-settle-a", idempotencyKey: "debt-settle-a",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10",
         settlementReference: "buyer-settlement-1", occurredAt: at }),
@@ -351,7 +351,7 @@ describe("RINOVYX dual-wallet projection core", () => {
       grant("grant-14", "100"),
       event({ type: "buyer_debt_assessed", eventId: "debt-early", idempotencyKey: "debt-early",
         buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "10",
-        creditAppliedMinorUnits: "0", caseId: "case-early", occurredAt: "2027-01-01T09:59:59.000Z" })
+        caseId: "case-early", occurredAt: "2027-01-01T09:59:59.000Z" })
     ];
     expect(() => rebuildRinovyxDualWalletSnapshot(events, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("invalid_event"));
