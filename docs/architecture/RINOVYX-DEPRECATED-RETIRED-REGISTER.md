@@ -308,3 +308,14 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 Current seller product create/update routes accept one catalogue `price` value and no discount fields, sale-price pair, coupon or promotion object. Current seller-panel order create/draft-update routes snapshot current product price × quantity; they do not accept a discount instruction. The OFG-02 pure calculation kernel can calculate explicit fixed discounts only when supplied trusted, versioned inputs; no production discount evidence provider or order-route consumer is connected.
 
 **Status:** CURRENT IMPLEMENTATION GAP — NOT A RETIRED FEATURE. A seller changing a catalogue price is a price edit, not evidence of a discount. Do not claim the approved post-discount commission basis is implemented, and do not silently treat absent discount evidence as zero. A future discount mechanism must define source, actor permissions, eligibility/stacking, allocation/rounding, immutable provenance and downstream receipt/refund/commission consumers.
+
+
+## 30. Buyer-debt adjudication source — NOT IMPLEMENTED / FINANCIAL BLOCKER
+
+**Status:** NOT IMPLEMENTED. Current buyer order cases support structured intake and buyer responses; seller case routes support limited seller responses; migration 119 supplies read-only platform case review only. None is an independent RINOVYX adjudication/decision workflow.
+
+**Why it matters:** PR #428's `buyer_debt_assessed` projection event currently binds only a `caseId` and amount plus ordinary event metadata. A case ID is not evidence that RINOVYX independently reviewed the facts and established buyer responsibility. No current case API or migration produces an authorized financial adjudication reference that can safely authorize a persistent buyer-debt entry.
+
+**Replacement:** A separately authorized platform adjudication service and immutable decision/evidence contract, with reviewer identity/permission, evidence-set reference, responsibility finding, policy version, exact amount, audit/correlation reference and buyer response/appeal handling. Only a trusted server-side decision reference may feed a persistent debt posting.
+
+**Safety boundary:** Keep buyer-debt calculation in PR #428 as a pure projection only. Do not persist debt, block new orders, or wire case intake/seller response/read-only review directly to debt assessment until this adjudication gate is implemented and independently tested. Preserve existing case/event records unchanged.
