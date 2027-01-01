@@ -301,3 +301,10 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 **Legacy buyer wallet / buyer fee checkout schema:** HISTORICAL / NOT THE NEW DUAL-WALLET IMPLEMENTATION. Buyer wallet, buyer-fee checkout and platform-wallet journal tables exist in staging but inspected financial row counts are zero. The old buyer-paid fee/cash-remainder checkout sequence is not the approved seller-paid 7% commission-at-acceptance model. No seller-receivable-specific wallet table was found. PR #428's projection remains in-memory; do not repurpose legacy buyer tables as seller receivables or new dual-wallet persistence without a reviewed migration and accounting mapping.
 
 **Historical commission policies:** IMMUTABLE. Staging contains policy versions through `rinovyx-flat-7-percent-universal-categories-v5`; migration 202 is pending. These records must remain historical and must not be reinterpreted as the approved seller-paid net-of-discount basis or seller-acceptance assessment trigger.
+
+
+## 30. Catalogue price editing and order discount basis — current-main capability gap
+
+Current seller product create/update routes accept one catalogue `price` value and no discount fields, sale-price pair, coupon or promotion object. Current seller-panel order create/draft-update routes snapshot current product price × quantity; they do not accept a discount instruction. The OFG-02 pure calculation kernel can calculate explicit fixed discounts only when supplied trusted, versioned inputs; no production discount evidence provider or order-route consumer is connected.
+
+**Status:** CURRENT IMPLEMENTATION GAP — NOT A RETIRED FEATURE. A seller changing a catalogue price is a price edit, not evidence of a discount. Do not claim the approved post-discount commission basis is implemented, and do not silently treat absent discount evidence as zero. A future discount mechanism must define source, actor permissions, eligibility/stacking, allocation/rounding, immutable provenance and downstream receipt/refund/commission consumers.
