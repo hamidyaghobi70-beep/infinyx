@@ -83,7 +83,8 @@ function validate(event: RinovyxWalletEvent): void {
   if (event.type === "buyer_debt_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
   if (event.type === "seller_redemption_settled" && (typeof event.settlementReference !== "string" || !IDENTIFIER.test(event.settlementReference))) fail();
   if (event.type === "seller_commission_reversed" &&
-      (typeof event.originalAssessmentEventId !== "string" || typeof event.reversalReference !== "string" ||\n       !IDENTIFIER.test(event.originalAssessmentEventId) || !IDENTIFIER.test(event.reversalReference))) fail();
+      (typeof event.originalAssessmentEventId !== "string" || typeof event.reversalReference !== "string" ||
+       !IDENTIFIER.test(event.originalAssessmentEventId) || !IDENTIFIER.test(event.reversalReference))) fail();
 }
 
 interface ReservationState {
