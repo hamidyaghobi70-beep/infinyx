@@ -235,3 +235,26 @@ A targeted source check distinguished the available OFG-02 schema from the path 
 - The current seller confirmation handler in src/api/rinovyx-order-router.ts does not invoke the OFG-02 deterministic calculation path. It creates item allocations with gross_minor_units equal to line_total_minor_units, discount_minor_units equal to zero, net_merchandise_minor_units equal to line_total_minor_units, then inserts a legacy-subtotal-only-v1 header with discount, tax, shipping and other charges all zero.
 
 **Consequence:** OFG-02 is useful infrastructure, but its presence does not prove the active order-confirmation path is discount-aware. Before the approved 7% discounted-merchandise commission can be assessed at seller acceptance, the active path must invoke a validated, versioned calculation and persist the exact per-item discount allocations and completeness evidence. Unknown discount/tax/shipping values must not be silently converted to zero. The commission service must consume the trusted immutable net_merchandise_minor_units allocation, not a client-provided amount or a gross-before-discount policy snapshot.
+
+
+## 14. Identity provisioning and migration-runner confirmation
+
+A follow-up source check closed two previously broad questions:
+
+### 14.1 OIDC login does not provision an unknown user
+
+The active OIDC BFF callback in `src/web/oidc-bff.ts` resolves the verified `(issuer, subject)` pair by querying an already-existing active `user_external_identities` row, active identity lifecycle and active account-security state. If no matching active internal user is found, authentication fails with `401 authentication_failed`. The callback does not create a new `users` row or auto-link a buyer.
+
+This is a safe existing-account authentication boundary, not a buyer onboarding or phone-verification flow. Buyer registration/provisioning and verified mobile linking need a separately governed workflow; do not weaken the OIDC callback into implicit account creation.
+
+### 14.2 Migration runner numbering contract
+
+The current `scripts/check-migrations.mjs`:
+- accepts migration filenames matching exactly three numeric prefix digits followed by an underscore and lowercase alphanumeric/underscore name;
+- rejects duplicate prefixes;
+- verifies strictly increasing prefixes after sorting; and
+- runs Node syntax checks against each migration file.
+
+The current main migration inventory contains prefix 201 as the highest numeric migration. However, stale/unmerged PR branches already contain proposed prefixes 202–205 with divergent bases and overlapping numbering. Therefore **202 must not be assigned** to the wallet work until those branches are reconciled and the full current main inventory plus migration history is rechecked. Do not renumber or rewrite applied migrations to resolve a branch collision.
+
+The migration checker validates filename syntax/order and JavaScript syntax; it does not prove database semantic compatibility, data safety, migration idempotency or successful historical upgrade. Those remain separate CI and review gates.
