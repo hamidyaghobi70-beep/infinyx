@@ -354,7 +354,7 @@ Do not bulk-rewrite these documents as though all their non-financial content is
 
 ## 35. Legacy buyer-deposit refund ledger — HISTORICAL / NOT THE DUAL-WALLET REFUND CONTRACT
 
-**Status:** LEGACY BUYER-DEPOSIT REFUND/REVERSAL ONLY. The current-main rinovyx-deposit-ledger core and migrations 108/121/122 model refunds of the old verified buyer-paid 7% deposit. Migration 122 permits post-settlement reversal only as a full-deposit refund; partial post-settlement refunds remain blocked. The linked journal reversal is for the old platform-share/commission-settlement accounting.
+**Status:** LEGACY BUYER-DEPOSIT REFUND/REVERSAL ONLY. Migrations 108/121/122 model refunds of the old verified buyer-paid 7% deposit. The pure reducer in `src/core/rinovyx-deposit-ledger.ts` has no production caller on current main (only its unit test imports it); it is a test-only historical projection, not an active runtime service. Migration 122 permits post-settlement reversal only as a full-deposit refund; partial post-settlement refunds remain blocked. The linked journal reversal is for the old platform-share/commission-settlement accounting.
 
 **Why it is not the replacement:** the approved January dual-wallet model separates buyer-to-seller merchandise payment, RINOVYX-funded buyer-credit liability, seller redemption receivable and seller-paid commission receivable. The legacy deposit refund stream does not define mixed-tender credit restoration, seller redemption receivable reversal, or the approved narrow seller commission reversal exception. The current seller order-case router does not perform refunds/order cancellation, and the PR #428 reducer has no buyer-credit refund or verified seller-redemption reversal event.
 
