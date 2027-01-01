@@ -114,7 +114,7 @@ The current storefront form requires phone and full delivery address at order-in
 **Disposition:** global buyer identity and verified mobile linking remain implementation blockers for buyer debt/credit enforcement. Never enforce debt using tenant-local customer IDs or raw phone; no auto-merge. The public checkout remains on buyer-paid deposit-v1 and must be replaced before the seller-paid 7% commission model is activated.
 
 
-## 15. Active legacy checkout path — explicit cutover register
+## 14. Active legacy checkout path — explicit cutover register
 
 **Component:** Public storefront `storefront-deposit-v1` order-intent and deposit-declaration routes, backed by migrations 108/109.
 
@@ -129,7 +129,7 @@ The current storefront form requires phone and full delivery address at order-in
 Guest storefront customer records are tenant-local `customer_id` records, not verified global buyer identities. OIDC login resolves pre-existing external identities; production security BFF does not expose identity-link routes. Seller phone verification stored by migration 108 proves seller acceptance context only, not buyer phone ownership. Preserve these distinctions until the global buyer identity workflow is implemented and reviewed.
 
 
-## 14. 2027-01-01 commission assessment call-graph correction
+## 15. 2027-01-01 commission assessment call-graph correction
 
 Current-main commission eligibility still requires `fulfilled`, `fulfilled_at` and financial snapshot provenance. The commission assessment API is blocked by HTTP 410 middleware; seller payment receipt submission is also 410. The payment-receipt capability factory has no production registration found. Migration 049's trigger still requires a matching receipt for commission assessment. The active order-confirmation route creates only the legacy financial snapshot and does not assess commission at seller acceptance.
 
@@ -143,3 +143,10 @@ Migrations 030/033 remain tenant-scoped commission assessment, settlement, dispu
 Migration 131 and `src/api/platform-finance-router.ts` implement an active manual review queue for buyer deposit declarations. The authenticated router mounts this under `/platform`, and server configuration supplies the finance MFA policy. Read, verify and reject are distinct permissions; verify/reject require fresh finance MFA. Manual verification checks the declared amount against the immutable deposit snapshot and requires a buyer payment-report event, then appends an admin-actor `deposit_verified` event and security audit record without claiming bank-provider evidence.
 
 This is not an automated bank integration, but it is more than a historical schema artifact. Include these routes, permission keys, database functions, seller-confirmation guards and historical events in the coordinated cutover. Do not reuse the legacy deposit review path for the new seller redemption receivable or buyer credit ledger.
+
+
+## 17. 2027-01-01 persistent dual-wallet absence
+
+Current-main source/migration search found no persistent buyer-credit wallet schema or seller-redemption-receivable posting path. Migrations 030/033 remain tenant-scoped commission accounting; migration 121 remains deposit-era tenant/order journal infrastructure. PR #428 is a pure in-memory reducer and is not a persistent wallet implementation.
+
+No wallet migration prefix is reserved. Existing main history and unmerged branches conflict across 202–205; select a new prefix only after full migration-lineage and deployed-schema checks. Do not renumber applied migrations.
