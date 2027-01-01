@@ -1289,3 +1289,16 @@ Current-main refund-related source is confined to the historical buyer-paid depo
 **Finding:** the repository contains legacy deposit refund and accounting-reversal logic, but no production refund contract for the approved dual-wallet model. Do not reuse migration 122's full-deposit reversal as the new seller commission reversal rule, and do not infer that a buyer merchandise refund, RINOVYX-funded credit restoration, seller redemption receivable reversal and seller commission reversal are one event.
 
 **Required replacement:** define separately, with versioned evidence and exact actor/authority boundaries, (1) buyer-to-seller merchandise refund responsibility and evidence, (2) restoration/reversal of RINOVYX-funded buyer credit when it was redeemed, (3) reversal of the seller's RINOVYX redemption receivable, and (4) seller commission reversal only under the approved narrow exception/adjudication rule. Preserve original order, wallet and journal events; use idempotent, immutable linked reversal entries and balanced postings. No automatic refund, credit restoration, payout or netting is activated by this audit.
+
+
+## 57. Legacy deposit/delivery pure-core modules are test-only, not current production services
+
+A current-main call-site audit found these historical modules have no production caller; only their matching unit tests import them:
+- `src/core/rinovyx-deposit-calculation.ts` — buyer-paid 7% deposit helper with historical half-up rounding.
+- `src/core/rinovyx-delivery-confirmation-policy.ts` — two-hour seller notice/buyer response policy.
+- `src/core/rinovyx-deposit-order-state.ts` — buyer deposit verification, seller acceptance, delivery and refund state machine.
+- `src/core/rinovyx-deposit-ledger.ts` — old deposit/refund/platform-share event projection.
+
+Migration 132 retires the current-main database delivery-deadline workflow; these pure modules do not keep that workflow active. The public storefront still has a separate legacy deposit-v1 order-intent compatibility path, but it does not import these pure modules and returns `payment_not_enabled`.
+
+**Disposition:** classify the four modules as HISTORICAL TEST-ONLY / RETAIN, not as active current V1 services and not as safe deletion candidates. Their tests preserve historical semantics; do not wire them into the new order, commission, wallet, delivery or refund paths. The new seller-paid commission-at-acceptance and dual-wallet services are not implemented yet. Preserve all migration files and historical DB evidence.
