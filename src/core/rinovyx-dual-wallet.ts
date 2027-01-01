@@ -25,7 +25,7 @@ export interface RinovyxDualWalletSnapshot {
 export type RinovyxDualWalletErrorCode =
   | "invalid_event" | "duplicate_event_id" | "duplicate_idempotency_key"
   | "currency_mismatch" | "buyer_credit_insufficient"
-  | "buyer_credit_reservation_insufficient" | "buyer_debt_credit_application_exceeds_debt"
+  | "buyer_credit_reservation_insufficient"
   | "buyer_debt_settlement_exceeds_balance" | "seller_commission_reversal_exceeds_assessment"
   | "seller_redemption_settlement_exceeds_receivable" | "original_commission_assessment_not_found"
   | "seller_commission_assessment_duplicate" | "seller_commission_reversal_identity_mismatch"
