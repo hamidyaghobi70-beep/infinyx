@@ -255,7 +255,7 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 **Disposition:** do not reuse seller commission arrears, disputes, statements or merchant suspension for buyer debt. Implement buyer debt as a separate platform-global, independently reviewed and auditable domain bound to verified global buyer identity. The approved access rule is narrow: when confirmed buyer debt exceeds usable credit, block only new order creation; preserve login, wallet/history access and existing case/appeal follow-up.
 
 
-## 20. December 26 staged integration candidate — historical buyer-paid fee architecture
+## 29. December 26 staged integration candidate — historical buyer-paid fee architecture
 
 **Status:** HISTORICAL / INCOMPATIBLE INTEGRATION CANDIDATE — PRESERVE FOR AUDIT; DO NOT PROMOTE TO MAINLINE.
 
@@ -271,3 +271,6 @@ No current-main buyer debt ledger, buyer wallet, buyer-debt review API or buyer 
 
 
 **Migration-number collision:** Current main already uses `201_session_revocation_executor_least_privilege.cjs`, while this candidate uses `201_rinovyx_runtime_oidc_session_acl.cjs`. Candidate migrations 201–204 must not be cherry-picked, copied, renamed or renumbered into main. Reconcile deployed migration history and re-author any still-required behavior under a newly inventoried forward-only mainline migration prefix.
+
+
+**Additional branch-only artifacts:** The same unmerged candidate tree also contains `public/buyer-wallet.html`, `public/buyer-wallet.js`, `src/api/rinovyx-buyer-wallet-router.ts`, `src/wallet/buyer-wallet-ledger.ts`, and their API/security/unit tests. These files are not present on current main as an approved current-model wallet surface. They implement the older buyer-fee-credit experience and must remain classified with this candidate lineage, not copied or relabelled as the new RINOVYX-funded merchandise credit / seller receivable implementation. If any reusable pure logic or UI pattern is selected later, extract it only after an independent source review and rewrite its contract/tests against the current model.
