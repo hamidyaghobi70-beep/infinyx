@@ -220,3 +220,26 @@ Migration 080 revokes application/public EXECUTE access to the legacy buyer rece
 Read-only ACL inspection confirms `infinyx_app` and `rinovyx_runtime` can execute the staging database's encrypted buyer-deposit order-intent writer, buyer deposit-payment declaration function, seller receiving-instructions reader and buyer contact/shipping readers. The same roles cannot execute any inspected overload of the old direct-settlement order-intent function.
 
 **Disposition:** buyer-deposit functions remain callable compatibility behavior in the staging lineage, but the public UI says payment is disabled and does not call the deposit-declaration endpoint. Manual finance review is still required. This path encodes the superseded buyer-paid 7% fee/deposit model and must not be treated as the approved seller-paid commission-at-acceptance architecture. Replace it only through a coordinated reviewed migration/API cutover; preserve all historical deposit/order/contact evidence.
+
+
+## 27. December 2026 buyer-paid financial contract documents — superseded by January 2027 founder decisions
+
+**Documents affected:**
+- `docs/architecture/RINOVYX-FOUNDER-FINANCIAL-DECISIONS-001.md`
+- `docs/product/RINOVYX-V1-FOUNDER-APPROVED-CURRENT-MODEL-2026-12-20.md`
+- `docs/engineering/RINOVYX-BUYER-CREDIT-WALLET-ARCHITECTURE.md`
+- `docs/engineering/RINOVYX-BUYER-FEE-CHECKOUT-SPLIT-TENDER-DESIGN.md`
+- the related integration candidate and migrations 172–186 on the unmerged December staging lineage.
+
+**Status:** SUPERSEDED POLICY/DESIGN DOCUMENTS; HISTORICAL EVIDENCE TO PRESERVE. These documents describe a buyer-paid 7% platform fee/deposit, seller-direct 93%, immediate platform revenue after manual deposit verification, and a buyer wallet that can only offset the platform fee. They also contain an older gross/pre-discount commission basis. Those terms are not the current approved commercial model.
+
+**Current approved replacement (2027-01-01):**
+1. Seller pays RINOVYX a flat 7% commission.
+2. Commission basis is the final merchandise amount after seller discounts; tax and shipping are excluded.
+3. Commission is assessed once at seller acceptance, subject to the approved order/attribution and financial-evidence gates.
+4. Buyer pays the seller directly. RINOVYX does not collect the buyer's merchandise payment or operate a payment gateway.
+5. RINOVYX-funded buyer credit can be used toward eligible merchandise purchase value. It is not a seller-funded discount and does not reduce the commission basis.
+6. The seller remains entitled to the full merchandise value. When RINOVYX-funded credit is redeemed, the seller records a separate receivable from RINOVYX for the credit amount. Buyer wallet liability and seller redemption receivable are separate accounting scopes.
+7. Seller-funded discounts/credits remain a separate source and must not be conflated with RINOVYX-funded credit. Their full product/accounting lifecycle is not yet approved.
+
+**Engineering disposition:** Do not reactivate the old buyer-paid fee/deposit checkout, fee-only wallet redemption, old V5/V6 terms, old pre-discount commission logic, or fee-checkout split-tender flow. Do not repurpose migrations 172–186 as the new dual-wallet persistence layer. Preserve old schemas, policy versions, accepted terms, journal history and migration files until a complete migration-lineage, data, ACL and retention review supports a forward-only transition. The replacement needs its own buyer global-wallet ledger, tenant-scoped seller receivable ledger, balanced platform accounting, immutable source references and tested atomic posting. No payout automation, automatic netting, bank transfer or custody is authorized.
