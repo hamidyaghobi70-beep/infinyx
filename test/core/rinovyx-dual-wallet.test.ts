@@ -122,7 +122,7 @@ describe("RINOVYX dual-wallet projection core", () => {
   });
 
   it("rejects duplicate idempotency keys and over-redemption", () => {
-    const duplicate = [grant("grant-6", "100"), grant("grant-7", "100")];
+    const duplicate = [grant("grant-6", "100"), event({ type: "buyer_credit_granted", eventId: "grant-7", idempotencyKey: "grant-6", buyerUserId: buyer, currencyCode: currency, amountMinorUnits: "100", source: "rinovyx", occurredAt: at })];
     expect(() => rebuildRinovyxDualWalletSnapshot(duplicate, buyer, seller, currency))
       .toThrowError(new RinovyxDualWalletError("duplicate_idempotency_key"));
 
