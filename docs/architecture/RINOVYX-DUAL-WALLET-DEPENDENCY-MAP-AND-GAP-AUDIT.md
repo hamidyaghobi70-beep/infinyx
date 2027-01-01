@@ -785,12 +785,6 @@ The storefront UI has a quote request and an order-intent request. It does not c
 
 
 
-### 30.5 Seller panel policy copy and acceptance controls are stale
-
-`public/index.html` still displays the buyer-paid 7% / seller-direct 93% model and states that payment is disabled and no money should be transferred. It also contains a commission-policy acceptance panel. Its script requests `GET /commission/policy` and attempts `POST /commission/policy/accept`; current commission-router middleware returns HTTP 410 for both routes. The failed policy load leaves `commissionPolicy=null`, and the UI deliberately disables acceptance with a message that no matching policy version is published. The same panel still contains old seller receivable/statement/payment-submission UI and old buyer-paid explanations.
-
-**Finding:** this is not merely stale documentation. The seller-facing application still communicates the superseded buyer-paid model, while the corresponding policy read/accept APIs are fail-closed. Do not re-enable those APIs to make the old UI work. Replace the visible policy copy and controls as part of the coordinated seller-paid 7% acceptance-at-order-acceptance cutover, and ensure the UI binds only to the new versioned policy.
-
 ### 30.4 Dormant direct-settlement database path is not a ready replacement
 
 Migrations 079/084/100 define encrypted `storefront-direct-settlement-v1` order-intent functions, but no public router caller was found on current main. `src/core/rinovyx-business-readiness-modules.ts` only checks their presence through `to_regprocedure`; its own comment explicitly says this is a schema-presence check, not runtime grant/RLS/tenant authorization proof. The current public storefront route calls the deposit-v1 writer instead.
@@ -847,3 +841,9 @@ Read-only inspection of the populated staging database confirms:
 - The session-store source directly inserts, selects and updates `web_sessions` and reads the identity/security/outbox tables. The helper functions `user_session_security_generation_matches` and `lock_active_external_identity_lifecycle` are executable by `rinovyx_runtime`, but that alone does not replace the missing table privileges.
 
 **Finding:** The restricted runtime identity is not yet provisioned with the OIDC/session ACL contract in the integration branch's pending migration 201. The current main migration 201 is a different migration and cannot be substituted. Conversely, using `rinovyx_app` for application traffic would expose a highly privileged migration identity. Do not run the staging migration workflow or point Render at the privileged identity. Provision and independently verify a dedicated migration login and the exact runtime grants on the reconciled migration lineage first.
+
+### 30.5 Seller panel policy copy and acceptance controls are stale
+
+`public/index.html` still displays the buyer-paid 7% / seller-direct 93% model and states that payment is disabled and no money should be transferred. It also contains a commission-policy acceptance panel. Its script requests `GET /commission/policy` and attempts `POST /commission/policy/accept`; current commission-router middleware returns HTTP 410 for both routes. The failed policy load leaves `commissionPolicy=null`, and the UI deliberately disables acceptance with a message that no matching policy version is published. The same panel still contains old seller receivable/statement/payment-submission UI and old buyer-paid explanations.
+
+**Finding:** this is not merely stale documentation. The seller-facing application still communicates the superseded buyer-paid model, while the corresponding policy read/accept APIs are fail-closed. Do not re-enable those APIs to make the old UI work. Replace the visible policy copy and controls as part of the coordinated seller-paid 7% acceptance-at-order-acceptance cutover, and ensure the UI binds only to the new versioned policy.
