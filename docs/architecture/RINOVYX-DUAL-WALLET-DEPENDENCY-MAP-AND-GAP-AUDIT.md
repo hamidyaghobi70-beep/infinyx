@@ -1274,3 +1274,17 @@ For OFG-02 it additionally requires `completeness = COMPLETE` and reconciles `el
 **Current runtime:** seller payment receipt POST is 410-gated, and legacy commission assessment is also fail-closed. The current order-confirmation route does not call commission assessment. Thus this is not a live commission posting path today, but it is a hard compatibility blocker for any attempt to reuse the existing commission-assessment table/trigger unchanged.
 
 **Required cutover:** design a versioned seller-acceptance assessment contract/validator that requires the immutable complete discounted-merchandise snapshot, item-level net reconciliation, seller tenant/order identity, approved policy version, unique once-only assessment and atomic balanced journal—but does not require a buyer-to-seller payment receipt. Keep buyer payment evidence, if retained for another operational purpose, separate and never use it as the seller commission trigger. Preserve historical receipt and assessment records unchanged.
+
+
+## 54. Legacy deposit refund/reversal is not the new dual-wallet refund contract
+
+Current-main refund-related source is confined to the historical buyer-paid deposit model:
+
+- `src/core/rinovyx-deposit-ledger.ts` projects `refund_initiated` and `refund_completed` against a previously verified deposit. It refuses a refund after platform-share recognition unless the settlement reversal path is used.
+- Migration 122 permits a post-settlement refund only as a full-deposit reversal; partial post-settlement refunds remain blocked. Migration 121's accounting trigger creates the linked legacy commission-settlement reversal journal. This is a reversal of the old buyer deposit / platform-share flow, not a seller-paid 7% commission reversal under the January model.
+- `src/api/rinovyx-order-case-router.ts` explicitly states that seller case review does not perform refunds or order cancellation. `src/api/rinovyx-dispute-router.ts` handles tenant-scoped seller commission assessment disputes and does not post a financial adjustment. Current order route registration has no active order-refund endpoint; the existing seller payment receipt endpoint is 410.
+- The PR #428 dual-wallet event union has no buyer-credit refund/reversal event, no mixed-tender refund allocation and no verified seller-redemption reversal. A settlement reference in the projection is not a refund or payment proof.
+
+**Finding:** the repository contains legacy deposit refund and accounting-reversal logic, but no production refund contract for the approved dual-wallet model. Do not reuse migration 122's full-deposit reversal as the new seller commission reversal rule, and do not infer that a buyer merchandise refund, RINOVYX-funded credit restoration, seller redemption receivable reversal and seller commission reversal are one event.
+
+**Required replacement:** define separately, with versioned evidence and exact actor/authority boundaries, (1) buyer-to-seller merchandise refund responsibility and evidence, (2) restoration/reversal of RINOVYX-funded buyer credit when it was redeemed, (3) reversal of the seller's RINOVYX redemption receivable, and (4) seller commission reversal only under the approved narrow exception/adjudication rule. Preserve original order, wallet and journal events; use idempotent, immutable linked reversal entries and balanced postings. No automatic refund, credit restoration, payout or netting is activated by this audit.
