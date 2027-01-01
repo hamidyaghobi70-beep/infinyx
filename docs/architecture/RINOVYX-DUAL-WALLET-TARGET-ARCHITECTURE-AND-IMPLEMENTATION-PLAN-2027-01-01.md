@@ -75,8 +75,9 @@ No automatic offset between commission debt and redemption payable is allowed. N
 - Commission basis is final net merchandise after seller discounts; exclude tax and shipping. Buyer credit is tender and is not subtracted from the commission basis.
 - Seller acceptance is the approved commission assessment trigger. The order transition, immutable commission calculation, unique assessment and balanced journal posting must commit atomically.
 - Fulfillment, delivery confirmation and seller payment receipt are not commission triggers.
-- Buyer credit should be reserved against a server-generated order quote. The exact capture trigger remains a founder decision; seller acceptance is a candidate, not silently locked by this ADR.
-- Cancellation/rejection must release an unredeemed reservation. Captured credit must create an equal seller payable.
+- Buyer credit is reserved against a server-generated order quote. **The founder-approved capture trigger is seller acceptance:** at the atomic seller-acceptance transition, the reserved amount becomes captured buyer credit and an equal seller-redemption receivable/payable is recorded. The same transaction must enforce idempotency and prevent capture beyond the reservation.
+- This rule is intended to reduce buyer/seller circumvention: once the seller accepts, the seller has a platform obligation to fulfill the accepted order. Seller non-performance, cancellation, return or dispute must not silently erase the captured-credit and seller-payable evidence; each requires an explicit, authorized compensating workflow. The detailed refund/reversal policy remains unresolved and must not be invented.
+- A rejected or cancelled order before seller acceptance releases its unredeemed reservation. Post-acceptance cancellation or reversal is not an automatic reservation release; it requires a separately authorized, auditable compensating event.
 
 ## 7. Source and currency separation
 
@@ -97,11 +98,11 @@ No automatic offset between commission debt and redemption payable is allowed. N
 
 ## 9. Explicitly unresolved — do not infer
 
-1. Seller redemption receivable settlement method and timing.
+1. Seller redemption receivable settlement method and timing. The approved seller settlement cap is **2,000,000 toman per settlement** (20,000,000 IRR); the cap is a limit, not a promise of automatic payout. Any amount above the cap remains outstanding for a later separately authorized settlement.
 2. Buyer credit expiry and expiry treatment.
 3. Mixed-tender refund routing, including partial returns.
 4. Buyer mobile verification provider, account recovery, multiple contact points and number-reassignment disputes.
-5. Exact buyer-credit capture trigger in the order lifecycle.
+5. Detailed post-acceptance cancellation, seller non-performance, return and mixed-tender refund routing. The capture trigger itself is decided: seller acceptance.
 6. Detailed commission rounding/allocation for discounted totals, if no controlling accounting decision exists.
 7. Buyer-debt evidence, appeal, settlement and write-off accounting. The approved order gate compares independently confirmed debt with usable buyer credit; debt assessment itself must leave buyer credit unchanged. Automatic application/seizure of purchase credit to settle debt is not approved.
 
