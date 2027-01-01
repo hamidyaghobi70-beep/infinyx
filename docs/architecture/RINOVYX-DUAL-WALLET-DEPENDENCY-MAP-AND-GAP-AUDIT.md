@@ -1302,3 +1302,16 @@ A current-main call-site audit found these historical modules have no production
 Migration 132 retires the current-main database delivery-deadline workflow; these pure modules do not keep that workflow active. The public storefront still has a separate legacy deposit-v1 order-intent compatibility path, but it does not import these pure modules and returns `payment_not_enabled`.
 
 **Disposition:** classify the four modules as HISTORICAL TEST-ONLY / RETAIN, not as active current V1 services and not as safe deletion candidates. Their tests preserve historical semantics; do not wire them into the new order, commission, wallet, delivery or refund paths. The new seller-paid commission-at-acceptance and dual-wallet services are not implemented yet. Preserve all migration files and historical DB evidence.
+
+
+## 58. Do not conflate seller commission assessment with buyer-credit capture or invent a settlement cap
+
+A source-backed personal-decision check confirmed three separate policy states:
+
+- **Approved:** seller commission debt is assessed once at seller acceptance, using 7% of final merchandise value after seller discounts and excluding tax/shipping.
+- **Not approved / unresolved:** the trigger that converts a buyer's reserved RINOVYX credit into captured credit and an equal seller redemption payable. Seller acceptance is the commission-assessment trigger; it must not be silently reused as the buyer-credit capture trigger.
+- **Not approved / no amount set:** any seller redemption settlement cap, including the 2,000,000-toman / 20,000,000-IRR amount that appeared in an intermediate ADR revision. No per-settlement cap or payout promise is authorized.
+
+Post-acceptance cancellation, seller non-performance, returns, disputes, captured-credit release/reversal and mixed-tender refund routing also remain unresolved. Do not infer automatic reservation release, credit capture, seller payable settlement, refund or reversal semantics.
+
+**Correction recorded:** PR #430's intermediate commit `1aba51d76717a33ddb5cb767d5391f699b0a8165` incorrectly presented buyer-credit capture at seller acceptance and a 2,000,000-toman settlement cap as founder-approved. The latest ADR revision `258cc101c1569fcb4ff255e1f02d6b6737b3bf57` removes the unapproved cap and restores buyer-credit capture as unresolved. Treat the corrected ADR as the current draft, pending exact-head CI and review.
