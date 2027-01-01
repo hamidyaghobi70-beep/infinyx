@@ -1060,3 +1060,13 @@ A direct migration-tree comparison confirms a hard integration collision:
 - The staging database's recorded history currently ends at 199; its pending migration state must be reconciled against the exact target branch, not inferred from candidate numbering.
 
 **Disposition:** do not merge, cherry-pick, rename or renumber the candidate migrations. First reconcile the deployed database history, current-main migration tree, and each candidate migration's schema effects. Any genuinely required behavior must be re-authored as a new forward-only migration using the next valid current-main prefix after a full inventory and preflight.
+
+
+### 45.5 The code integration PR is separate from the audit PR, and its checks are not a clean release signal
+
+- Draft PR #381 is the code integration PR on this candidate lineage. It adds migrations 202–204 and related API/core/UI/tests on top of the candidate's migration 201.
+- Draft PR #388 is a documentation/staging audit PR on the candidate branch. It is not the code integration PR and does not make the candidate safe to promote.
+- At candidate HEAD `91eb24cd6ccd1f1e709e3a20aa5ec7b1ad0d2721`, the workflow history includes successful earlier runs for CI/Core Engine/Browser E2E, but later runs for the same SHA were cancelled (including the later CI/Core Engine/Browser runs). The migration-upgrade, RLS and interoperability jobs in the earlier full CI run did pass; this is still not current-main compatibility evidence and does not override the migration-prefix collision or policy incompatibility.
+- PR #381 remains Draft/open/unmerged. Do not interpret a successful isolated candidate run as a passing integration against current main or the deployed staging branch.
+
+**Disposition:** retain PR #381 and PR #388 as historical review artifacts. No merge, cherry-pick or migration application from this candidate lineage.
