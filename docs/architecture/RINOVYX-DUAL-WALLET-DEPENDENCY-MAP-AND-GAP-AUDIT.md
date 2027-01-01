@@ -1159,3 +1159,16 @@ Current-main source inspection of `src/api/rinovyx-order-router.ts` and `src/api
 **Finding:** there is currently no active seller-acceptance commission assessment, no seller payable/receivable posting, and no trusted discounted-net snapshot to supply the approved basis. The current seller confirmation route is a legacy deposit-gated order acceptance path, not the new commission-at-acceptance flow.
 
 **Required vertical slice:** replace the legacy deposit gate only through a reviewed, versioned cutover; connect authoritative order financial evidence and immutable discounted-merchandise snapshot; calculate the approved 700 bps seller commission using a separately approved rounding policy; assess exactly once inside the same seller-acceptance transaction; persist idempotent seller obligation and balanced platform/tenant accounting entries; and test rollback, duplicate acceptance, retries, RLS, tenant isolation and historical order compatibility. Do not activate a partial route that confirms an order without a complete financial assessment or double-recognizes old deposit revenue.
+
+
+## 46. Seller catalogue price mutation is not a discount engine — source-level route proof
+
+The current-main seller catalogue and order routes were re-read directly:
+
+- `POST /store/products` in `src/api/rinovyx-store-router.ts` accepts only `name`, `description`, `sku`, `price`, `categoryCode` and `stockQuantity`. It stores one `products.price_minor_units` value.
+- `PATCH /store/products/:productId` accepts only `name`, `description`, `sku`, `price` and `categoryCode`. Updating `price` replaces the catalogue unit price; there is no old-price/list-price pair, sale-price field, discount amount/percentage, coupon, promotion, campaign discount or discount provenance.
+- Seller-panel order creation and draft item replacement in `src/api/rinovyx-order-router.ts` read the current product `price_minor_units`, multiply by quantity and write that amount as the order-item line total. The order update contract accepts only customer, notes and item list; it has no discount input.
+- The deterministic OFG-02 calculation kernel accepts explicit fixed-discount inputs, stacking order, eligible item IDs and policy versions, but it is pure and performs no promotion discovery or I/O. Its interface is not evidence that any trusted discount source is connected.
+- The active seller-confirmation path still writes `legacy-subtotal-only-v1` with zero discount/tax/shipping after seller acknowledgement; no OFG-02 evidence repository, policy-version provider or production route consumer has been found.
+
+**Conclusion:** the currently implemented seller action is a catalogue-price change, not an evidenced discount. The approved 7% commission basis after seller discounts cannot yet be computed from the current production order flow. Do not infer a discount from a price edit, compare an undocumented former price, accept client-supplied discount totals, or silently treat missing discount evidence as zero. Before activation, design explicit seller discount mechanisms (item price reduction vs order-level discount vs promotion/coupon), actor permissions, stacking/eligibility, allocation/rounding, immutable provenance, and reconciliation into receipts/refunds/commission.
