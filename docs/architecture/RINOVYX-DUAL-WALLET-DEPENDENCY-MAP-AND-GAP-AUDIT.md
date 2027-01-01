@@ -433,3 +433,31 @@ The adjacent comment on the disabled seller payment-receipt endpoint is stale: t
 ### 19.4 Release and implementation boundary
 
 Do not bypass the deposit guard, seller receiving-details check or subtotal acknowledgement as an isolated patch. The safe cutover must replace the entire old storefront order contract with an approved checkout/order evidence contract, preserve historical deposit evidence, and add exact-head E2E and migration coverage. Until then, keep wallet redemption, seller receivable posting and new commission assessment behind a release hold.
+
+
+## 20. Commission policy seed versus active runtime — correction
+
+A further targeted inspection of the commission policy code and migration 112 refines the cutover finding in Section 19.3:
+
+- Migration `112_rinovyx_flat_7_percent_commission_policy.cjs` does seed an immutable policy row named `rinovyx-flat-7-percent-v1` and category rates of 700 basis points. This is a persisted policy seed; it is not proof that the current API presents or accepts that policy.
+- `src/api/rinovyx-commission-router.ts` imports `RINOVYX_COMMISSION_POLICY_V6_VERSION` and its digest/text for the policy handlers. Before those handlers, router middleware explicitly returns HTTP 410 (`commission_policy_superseded`) for both `GET /commission/policy` and `POST /commission/policy/accept`. Therefore the policy read/acceptance handlers below the middleware are not reachable through those routes.
+- The same route file still contains an old top-level comment describing the former buyer-paid 7% deposit and offset against seller commission. That comment is stale and conflicts with the approved current seller-paid 7% model.
+- The current V6 terms constant is not the approved current commercial contract; the old V4 constant for `rinovyx-flat-7-percent-v1` also contains the superseded pre-discount base and buyer-deposit model. Do not activate either simply because the policy seed exists.
+
+**Corrected conclusion:** the database contains a flat-7% policy seed, but the current policy API is deliberately fail-closed and the source terms/acceptance route are not aligned with the approved seller-paid 7% of final discounted merchandise net at seller acceptance. A new immutable policy/terms digest and a reviewed active acceptance path are still required. Historical versions and acceptances must remain intact. The commission assessment trigger and calculation integration remain separate unfinished work.
+
+### 20.1 Exact-head reducer CI refresh
+
+PR #428 head at this check: `7aaaf7db3313e33b166d0ab60c184fa7ab459578`. Workflow run `53158458763` status: `queued`, conclusion: `pending`.
+
+- Keycloak OIDC and PostgreSQL BFF Interoperability: completed (success)
+- Dependency Security Audit: completed (success)
+- PostgreSQL RLS Integration: completed (success)
+- verify (ubuntu-latest, 24): completed (success)
+- verify (macos-latest, 24): queued
+- PostgreSQL Historical Migration Upgrade: completed (success)
+- verify (windows-latest, 22): completed (success)
+- verify (windows-latest, 24): completed (success)
+- verify (ubuntu-latest, 22): completed (success)
+
+PR #429 documentation branch head at this check: `0b2dd7646bcc31c5a1cd6fd0048ca3d7d97ab5b0`. Its dependency-map file was updated by the present documentation commit; this is documentation-only and does not alter runtime behavior.
